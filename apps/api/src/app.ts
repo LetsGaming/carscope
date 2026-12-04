@@ -33,7 +33,7 @@ export async function build(opts: BuildOptions): Promise<FastifyInstance> {
   // ahead of the call: inlined, the union confuses Fastify's overload
   // resolution into picking the http2 instance type.
   const configuredTrustProxy = opts.config.trustProxy;
-  const trustProxy: boolean | number | string[] = typeof configuredTrustProxy === "object"
+  const trustProxy: boolean | string[] = typeof configuredTrustProxy === "object"
     ? [...configuredTrustProxy]
     : configuredTrustProxy;
 

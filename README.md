@@ -97,4 +97,5 @@ CI runs all four on Node 24 and a change lands when every one is green.
 
 There is no authentication. carscope is a single-user self-hosted tool and
 assumes a trusted network; exposing it publicly needs an authenticating proxy in
-front.
+front. Behind such a proxy, set `TRUST_PROXY` to its address or CIDR range. Hop
+counts are not accepted; see [docs/operating.md](docs/operating.md).

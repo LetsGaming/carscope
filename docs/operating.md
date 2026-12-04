@@ -103,7 +103,7 @@ changes that.
 | `WEB_ROOT` | unset | Serve a built SPA from this path |
 | `HTTPS` | `false` | Behind TLS; enables headers browsers ignore on plain HTTP |
 | `CORS_ORIGIN` | unset | Comma-separated allowed origins for `/api/*`; `/api/public/v1/*` always allows any origin |
-| `TRUST_PROXY` | `false` | `true`, a hop count, or a comma-separated CIDR/IP list — see the warning below |
+| `TRUST_PROXY` | `false` | Comma-separated addresses or CIDR ranges of your reverse proxy, or `true`/`false`. A hop count stops the server at startup; see the warning below |
 | `PUBLIC_API` | `true` | `false` removes `/api/public/v1/*` entirely |
 | `PUBLIC_DEFAULT_LIMIT` | `50` | Items per page on a public list when `?limit=` is absent |
 | `PUBLIC_MAX_LIMIT` | `200` | Hard cap on `?limit=`, regardless of what is asked for |
@@ -177,6 +177,23 @@ Setting it while the port is reachable by anything other than that proxy lets
 any caller spoof the header and pick their own bucket — strictly worse than
 not rate-limiting at all, because it looks protected and is not. Leave it
 unset unless you know exactly what sits between the internet and this port.
+
+Name the proxy by the address this process sees it connect from:
+
+```
+TRUST_PROXY=127.0.0.1                 # proxy on the same host, run from a checkout
+TRUST_PROXY=172.18.0.0/16             # proxy in a Docker network (use your subnet)
+TRUST_PROXY=192.168.2.10,10.0.0.0/8   # two proxies in a chain: list both
+```
+
+`loopback`, `linklocal` and `uniquelocal` also work as names for those ranges.
+`true` trusts every caller, so a client can choose its own address if the proxy
+appends to `x-forwarded-for` instead of replacing it. Prefer addresses.
+
+A hop count such as `TRUST_PROXY=1` is refused at startup. It cannot check who
+connects, and current Fastify versions trust nobody when given one. Replace the
+number with the proxy's address or range. An entry that is not an address, a
+range or one of the names above also stops the server.
 
 Keys are issued only by `npm run keys -- issue`, never through the API itself
 (see the CLI's own `--help` via `npm run keys` with no arguments). Revoke one

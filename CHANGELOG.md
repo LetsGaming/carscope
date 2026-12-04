@@ -3,6 +3,17 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+### Changed
+
+- **Breaking:** `TRUST_PROXY` no longer accepts a hop count. A bare number such as `1` now stops the server at startup. Set it to the address or CIDR range of your reverse proxy (for example `127.0.0.1` or `172.18.0.0/16`), or to `false`.
+- The Docker image installs from the committed `package-lock.json` with `npm ci`.
+
+### Security
+
+- Update fastify to 5.12.8. This fixes the `X-Forwarded-*` spoofing under hop-count trust (GHSA-3m5p-2c4r-xxw2) and further validation bypass and denial of service advisories.
+
 ## [0.1.0] - 2026-12-04
 
 First release. carscope is a self-hosted aggregator for used-car listings from German and neighbouring EU marketplaces.

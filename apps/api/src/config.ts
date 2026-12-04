@@ -30,7 +30,7 @@ export interface Config {
    * any caller spoof `x-forwarded-for` and pick their own rate-limit bucket —
    * strictly worse than not rate-limiting at all, because it looks protected.
    */
-  readonly trustProxy: boolean | number | readonly string[];
+  readonly trustProxy: boolean | readonly string[];
   readonly public: {
     readonly enabled: boolean;
     readonly defaultLimit: number;
@@ -109,14 +109,22 @@ const toBrowserMode = (value: string | undefined): BrowserMode =>
  * `trustProxy` decides which caller `request.ip` believes, and believing a
  * header nobody has to earn turns the rate limit into decoration.
  */
-function toTrustProxy(value: string | undefined): boolean | number | readonly string[] {
+function toTrustProxy(value: string | undefined): boolean | readonly string[] {
   const trimmed = value?.trim() ?? "";
   if (trimmed === "") return false;
   if (trimmed === "true") return true;
   if (trimmed === "false") return false;
-  const hops = Number.parseInt(trimmed, 10);
-  if (Number.isFinite(hops) && String(hops) === trimmed) return hops;
-  return list(value);
+  const entries = list(trimmed);
+  // The proxy matcher reads a bare number as an IPv4 address ("2" is 0.0.0.2),
+  // so a hop count would start cleanly and trust nobody.
+  const hopCount = entries.find((entry) => /^[+-]?\d+$/.test(entry));
+  if (hopCount !== undefined) {
+    throw new Error(
+      `TRUST_PROXY does not accept a hop count (got "${hopCount}"). Set it to the address or CIDR range `
+      + `of your reverse proxy, for example "127.0.0.1" or "172.16.0.0/12", or to "false" when there is no proxy.`,
+    );
+  }
+  return entries;
 }
 
 /**

@@ -59,8 +59,23 @@ test("TRUST_PROXY is false unless explicitly set — the only safe default behin
   assert.equal(loadConfig({ TRUST_PROXY: "" }).trustProxy, false);
   assert.equal(loadConfig({ TRUST_PROXY: "true" }).trustProxy, true);
   assert.equal(loadConfig({ TRUST_PROXY: "false" }).trustProxy, false);
-  assert.equal(loadConfig({ TRUST_PROXY: "2" }).trustProxy, 2);
   assert.deepEqual(loadConfig({ TRUST_PROXY: "10.0.0.0/8, 127.0.0.1" }).trustProxy, ["10.0.0.0/8", "127.0.0.1"]);
+});
+
+test("TRUST_PROXY refuses a hop count and says what to set instead", () => {
+  for (const value of ["1", "2", " 2 ", "0", "-1", "10.0.0.0/8, 2"]) {
+    assert.throws(
+      () => loadConfig({ TRUST_PROXY: value }),
+      /TRUST_PROXY.*hop count.*address.*CIDR.*false/s,
+      `expected ${JSON.stringify(value)} to be refused`,
+    );
+  }
+});
+
+test("TRUST_PROXY keeps single addresses, IPv6 ranges and named ranges", () => {
+  assert.deepEqual(loadConfig({ TRUST_PROXY: "172.18.0.1" }).trustProxy, ["172.18.0.1"]);
+  assert.deepEqual(loadConfig({ TRUST_PROXY: "fd00::/8,::1" }).trustProxy, ["fd00::/8", "::1"]);
+  assert.deepEqual(loadConfig({ TRUST_PROXY: "loopback" }).trustProxy, ["loopback"]);
 });
 
 test("a zero-meaning setting like a cache TTL is not treated as unset", () => {
