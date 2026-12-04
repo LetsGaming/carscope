@@ -1,11 +1,11 @@
 FROM node:24-bookworm-slim AS web
 WORKDIR /build
-COPY package.json ./
+COPY package.json package-lock.json .npmrc ./
 COPY apps/web/package.json apps/web/
 COPY apps/api/package.json apps/api/
 COPY packages/core/package.json packages/core/
 COPY packages/collector/package.json packages/collector/
-RUN npm install --no-audit --no-fund --ignore-scripts
+RUN npm ci --no-audit --no-fund --ignore-scripts
 COPY . .
 RUN npm -w @carscope/web run build
 
@@ -14,14 +14,15 @@ WORKDIR /app
 ENV NODE_ENV=production \
     PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 
-COPY package.json ./
+COPY package.json package-lock.json .npmrc ./
+COPY apps/web/package.json apps/web/
 COPY apps/api/package.json apps/api/
 COPY packages/core/package.json packages/core/
 COPY packages/collector/package.json packages/collector/
 
 # SQLite is built into Node, so nothing here compiles. Chromium is the only
 # system dependency, and Playwright installs it with the libraries it needs.
-RUN npm install --omit=dev --workspace @carscope/api --include-workspace-root \
+RUN npm ci --omit=dev --workspace @carscope/api --include-workspace-root \
       --no-audit --no-fund --ignore-scripts \
  && npx --yes playwright install --with-deps chromium chrome \
  && chmod -R a+rX /ms-playwright \
