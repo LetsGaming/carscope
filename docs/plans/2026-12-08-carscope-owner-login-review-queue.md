@@ -10,7 +10,7 @@
 
 **Spec:** [../specs/2026-12-08-owner-login-review-queue-design.md](../specs/2026-12-08-owner-login-review-queue-design.md)
 
-Status: waiting for review. This is the only plan to work from.
+Status: approved 2026-12-08, built with subagents. This is the only plan to work from.
 
 ## Order
 
@@ -21,6 +21,8 @@ in this order:
 |---|---|
 | 0 | Finish redesign step 5 and merge `redesign` into main |
 | 1 to 6 | Search cap, login, protection, review queue, web, docs |
+| 6a | Delisting per search (issue #1) |
+| 6b | Portals stop overwriting each other's photos (BUG-002) |
 | 7 | One price rule for a merged car (issue #2) |
 | 8 | Change marks (redesign step 6) |
 | 9 | Car page and charts (redesign step 7) |
@@ -181,6 +183,36 @@ The web app still works for the owner through the API key field until task 5.
 - [ ] Document `OWNER_PASSWORD`, the route table, `TRUST_PROXY` behind a proxy, and the breaking removal of `API_KEYS_REQUIRED` (CHANGELOG, under Unreleased). Add the missing `PUBLIC_*`, `RATE_LIMIT_*`, `WEBHOOK_*` keys to `.env.example` and remove `FX_BASE`.
 - [ ] Run the gates. Commit: `docs: describe the login and the review queue`
 
+## Task 6a: delisting per search (issue #1)
+
+**Files:** create `apps/api/src/db/migrations/010_listing_searches.sql`; modify `packages/collector/src/{runner,ports}.ts`, `apps/api/src/services/store.ts`, `repositories/{vehicles,searches}.ts`; test `tests/api/delisting.test.ts`.
+
+**Produces:**
+- Table `listing_searches(listing_id TEXT NOT NULL REFERENCES listings(id) ON DELETE CASCADE, search_id TEXT NOT NULL, PRIMARY KEY (listing_id, search_id))`.
+- `CollectorStore.upsertListing(vehicleId, raw, adapter, observedAt, searchId)` records the pair.
+- `CollectorStore.markDelisted(sourceId, searchId, seenIds, observedAt, runStartedAt): number` ends only listings of that source that this search recorded before and did not see now.
+- No sweep after a run that was skipped, covered no market or saw no listing.
+- Changing a saved search's criteria or deleting it removes its pairs.
+- Listings stored before the migration have no pair and stay live until a search records them.
+
+- [ ] Tests, each failing first: search B does not end search A's car; a car missing from a second run of A is ended; skipped, no-market and empty runs end nothing; editing A's criteria ends nothing on the next run.
+- [ ] Implement, run the gates, update the "Known defect" paragraph in `docs/domain.md`.
+- [ ] Commit: `fix: end an advert only when a search that saw it no longer does` (`Fixes #1`)
+
+## Task 6b: keep photos when a car is on two portals (BUG-002)
+
+**Files:** create `db/migrations/011_listing_image_hash.sql`; modify `packages/collector/src/{runner,ports}.ts`, `apps/api/src/services/store.ts`, `repositories/vehicles.ts`; test `tests/collector/photos.test.ts`, `tests/api/photos.test.ts`.
+
+**Produces:**
+- `listings.image_hash TEXT`. A source fetches photos again only when its own listing's set changed.
+- A gallery is replaced only by a longer one, or by a changed set from the same listing that is not shorter.
+- A failed download never replaces a stored `local_path` with null.
+- `vehicles.image_hash` stays the hash of the stored gallery, for matching.
+
+- [ ] Tests, each failing first: two sources with different sets download once each over two runs; a one-photo source does not shrink a six-photo gallery; a failed re-fetch keeps the local file.
+- [ ] Implement, run the gates.
+- [ ] Commit: `fix: keep the longer gallery when a car is on two portals`
+
 ## Task 7: one price rule for a merged car (issue #2)
 
 **Rule:** the price of a car is the lowest latest price among its live listings.
@@ -238,7 +270,7 @@ Covers L6, L7, S4, S5, A3, A8.
 
 User accounts, password change in the app, editing a submission, notification of new submissions, deploy.
 
-Still open from the code audit and not in this plan: wrong delisting across searches (issue #1, High), photo overwrites between portals (BUG-002, High) and the Medium and Low findings.
+Still open from the code audit and not in this plan: the Medium and Low findings.
 
 ## Deploy note
 
