@@ -6,7 +6,7 @@ import {
 } from "@carscope/core";
 import type { HttpClient } from "./http.ts";
 import { applyUnsupported } from "./filter.ts";
-import { imageSetHash } from "./images.ts";
+import { imageSetHash, MAX_PHOTOS_PER_VEHICLE } from "./images.ts";
 import { RUN_STATUS } from "./ports.ts";
 import type {
   CollectionRun, CollectorStore, LookupCache, PhotoFetcher, RunStatus, SavedSearch,
@@ -232,18 +232,9 @@ async function collectMarket(
         }
       }
 
-      // Hashed after enrichment, not before: the list page shows one picture and
-      // the detail page a gallery, so a hash of the former never changes and the
-      // gallery is never fetched.
-      const enrichedHash = imageSetHash(enriched.photoUrls);
-      const setChanged = resolved.created || resolved.vehicle.imageHash !== enrichedHash;
-      if (deps.photos && setChanged && enriched.photoUrls.length > 0) {
-        const stored = await deps.photos.ensure(resolved.vehicle.id, enriched.photoUrls);
-        deps.store.savePhotos(resolved.vehicle.id, stored);
-        deps.store.setImageHash(resolved.vehicle.id, enrichedHash);
-        totals.photos += stored.filter((p) => p.localPath !== null).length;
-      }
-
+      // After enrichment, not before: the list page shows one picture and the
+      // detail page a gallery.
+      totals.photos += await refreshGallery(deps, resolved.vehicle.id, adapter.id, enriched);
     }
 
     // A page with nothing new is the portal showing its last page again.
@@ -262,6 +253,39 @@ async function collectMarket(
     }
   }
   return { status: RUN_STATUS.ok, complete: true, note: null };
+}
+
+/** Returns how many files the run stored. */
+async function refreshGallery(
+  deps: RunnerDeps,
+  vehicleId: string,
+  sourceId: string,
+  listing: RawListing,
+): Promise<number> {
+  const urls = listing.photoUrls.slice(0, MAX_PHOTOS_PER_VEHICLE);
+  const hash = imageSetHash(urls);
+  if (deps.photos === undefined || hash === null) return 0;
+
+  const state = deps.store.galleryState(vehicleId, sourceId, listing.sourceListingId);
+  if (state.listingHash === hash) return 0;
+
+  const kept = state.photos.slice(0, MAX_PHOTOS_PER_VEHICLE);
+  const isStoredSet = state.galleryHash === hash
+    || (kept.length === urls.length && kept.every((p, i) => p.url === urls[i]));
+  if (isStoredSet && kept.every((p) => p.localPath !== null)) {
+    deps.store.setListingImageHash(sourceId, listing.sourceListingId, hash);
+    return 0;
+  }
+  // Another advert's set must be longer. The advert that supplied the gallery may also change it.
+  const supplied = state.listingHash !== null && state.listingHash === state.galleryHash;
+  if (!isStoredSet && urls.length <= kept.length && !(supplied && urls.length === kept.length)) return 0;
+
+  const stored = await deps.photos.ensure(vehicleId, urls);
+  deps.store.savePhotos(vehicleId, stored);
+  const saved = deps.store.galleryState(vehicleId, sourceId, listing.sourceListingId);
+  deps.store.setImageHash(vehicleId, imageSetHash(saved.photos.map((p) => p.url)));
+  deps.store.setListingImageHash(sourceId, listing.sourceListingId, hash);
+  return stored.filter((p) => p.localPath !== null).length;
 }
 
 type PartialRun = Omit<CollectionRun, "finishedAt" | "delisted"> & { delisted?: number };

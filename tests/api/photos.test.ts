@@ -3,7 +3,12 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { EMPTY_CRITERIA } from "@carscope/core";
+import { EMPTY_CRITERIA, ok, type RawListing, type SourceAdapter } from "@carscope/core";
+import { collect, mock, type HttpClient, type PhotoFetcher } from "@carscope/collector";
+import { openDatabase } from "../../apps/api/src/db/index.ts";
+import { VehicleRepository } from "../../apps/api/src/repositories/vehicles.ts";
+import { RunRepository } from "../../apps/api/src/repositories/runs.ts";
+import { SqliteCollectorStore } from "../../apps/api/src/services/store.ts";
 import { build } from "../../apps/api/src/app.ts";
 import { loadConfig } from "../../apps/api/src/config.ts";
 import { finish, ownerHeaders } from "./helpers.ts";
@@ -131,4 +136,92 @@ test("a fully illustrated car is left alone", async (t) => {
       .run(id, position, `https://x/${String(position)}.jpg`, `photos/x/${String(position)}.jpg`);
   }
   assert.equal(app.vehicles.needsDetail(id), false, "no reason to fetch it again");
+});
+
+function twoPortals(t: { after: (fn: () => unknown) => void }) {
+  const db = openDatabase(":memory:");
+  t.after(() => db.close());
+  const vehicles = new VehicleRepository(db);
+  const now = () => new Date("2026-11-20T12:00:00.000Z");
+  const store = new SqliteCollectorStore(vehicles, new RunRepository(db), now);
+  const downloads: string[] = [];
+  const net = { down: false };
+  const photos: PhotoFetcher = {
+    ensure(vehicleId, urls) {
+      downloads.push(urls.join(","));
+      return Promise.resolve(urls.map((url, position) => ({
+        url, position, localPath: net.down ? null : `photos/${vehicleId}/${url.split("/").slice(-2).join("-")}`,
+      })));
+    },
+  };
+  const run = (source: string, names: readonly string[]) => {
+    const listing: RawListing = {
+      sourceListingId: `${source}-1`, url: `https://${source}.example/1`, title: "Nissan Skyline R34",
+      price: 30_000, currency: "EUR",
+      photoUrls: names.map((n) => `https://${source}.example/img/${n}.jpg`),
+      attributes: {
+        make: "Nissan", model: "Skyline", market: "DE", mileageKm: 100_000,
+        firstRegistration: "1999-03", city: "Bonn", sellerName: "Haus",
+      },
+    };
+    const adapter: SourceAdapter = { ...mock, id: source, parseList: () => ok({ listings: [listing], hasMore: false }) };
+    const http = { getText: () => Promise.resolve(ok("")) } as unknown as HttpClient;
+    return collect({
+      http, store, photos, now,
+      options: {
+        maxPages: 1, sourceDeadlineMs: 30_000, maxDetails: 0, detailReserveMs: 1_000,
+        enrichDetails: false, solverSources: [], rateToBase: () => 1,
+      },
+    }, adapter, { id: "s1", name: "R34", criteria: EMPTY_CRITERIA });
+  };
+  const gallery = () => {
+    const [id, ...others] = vehicles.vehicleIds();
+    assert.equal(others.length, 0, "both adverts are one car");
+    return vehicles.findById(id ?? "")?.photos ?? [];
+  };
+  return { run, gallery, downloads, net };
+}
+
+test("two portals with different sets download once each over two runs", async (t) => {
+  const s = twoPortals(t);
+  for (let i = 0; i < 2; i += 1) {
+    await s.run("alpha", ["a1", "a2"]);
+    await s.run("beta", ["b1", "b2", "b3"]);
+  }
+  assert.equal(s.downloads.length, 2);
+  assert.equal(s.gallery().length, 3);
+});
+
+test("a portal with one photo does not shrink a gallery of six", async (t) => {
+  const s = twoPortals(t);
+  const six = ["a1", "a2", "a3", "a4", "a5", "a6"];
+  await s.run("alpha", six);
+  await s.run("beta", ["b1"]);
+  await s.run("alpha", six);
+  assert.equal(s.gallery().length, 6);
+  assert.equal(s.downloads.length, 1);
+});
+
+test("a changed set of equal length replaces the gallery only from the portal that supplied it", async (t) => {
+  const s = twoPortals(t);
+  await s.run("alpha", ["a1", "a2"]);
+  await s.run("beta", ["b1", "b2"]);
+  await s.run("beta", ["b3", "b4"]);
+  assert.equal(s.downloads.length, 1);
+  await s.run("alpha", ["a3", "a4"]);
+  assert.match(s.gallery()[0]?.url ?? "", /a3/);
+  assert.equal(s.downloads.length, 2);
+});
+
+test("a failed fetch keeps the files that are stored", async (t) => {
+  const s = twoPortals(t);
+  await s.run("alpha", ["a1", "a2"]);
+  const before = s.gallery();
+  s.net.down = true;
+
+  await s.run("alpha", ["a3", "a4"]);
+  assert.deepEqual(s.gallery(), before, "a changed set that fails to download");
+
+  await s.run("beta", ["b1", "b2", "b3"]);
+  assert.deepEqual(s.gallery().slice(0, 2), before, "a longer set that fails to download");
 });

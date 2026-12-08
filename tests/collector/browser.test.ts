@@ -80,7 +80,8 @@ test("a source that needs a browser and has none records a failed run, not an em
   const runs: { status: string; note: string | null }[] = [];
   const store: CollectorStore = {
     resolveVehicle: () => ({ vehicle: { id: "v" } as never, created: true }),
-    upsertListing() {}, recordPrice() {}, savePhotos() {}, setImageHash() {},
+    upsertListing() {}, recordPrice() {}, savePhotos() {}, setImageHash() {}, setListingImageHash() {},
+    galleryState: () => ({ listingHash: null, galleryHash: null, photos: [] }),
     saveDetail() {}, needsDetail: () => false,
     markDelisted: () => 0,
     recordRun: (r) => { runs.push({ status: r.status, note: r.note }); },

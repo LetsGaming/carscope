@@ -317,17 +317,22 @@ app.
 
 ## Photos
 
-Photos are downloaded on the run that first sees a vehicle, or when its image set
-changes, and written under `DATA_DIR/photos/<prefix>/<vehicle-id>/`. The API
-serves them from `/media/`, and the client only ever sees a local path.
+Photos are downloaded on the run that first sees a vehicle and written under
+`DATA_DIR/photos/<prefix>/<vehicle-id>/`, each file named by its position and
+content, so a new download never overwrites an old file. The API serves them from
+`/media/`.
+
+A car on two portals has one gallery. It is replaced only by a longer set, or by
+a changed set of the same length from the advert that supplied it. A failed
+download keeps the picture that is already stored.
 
 Only PNG, JPEG and WebP are stored, decided by the file's leading bytes rather
 than its URL or its `content-type`. Stored photos are served from the app's own
 origin, so an SVG accepted here would be script running as the app. Anything else
 keeps its remote URL and nothing is written to disk.
 
-The image-set hash is taken **after** enrichment. Hashing the list page's single
-picture never changes, so the gallery behind it never gets fetched.
+The image-set hash is taken **after** enrichment, so the gallery behind the list
+page's single picture is fetched.
 
 Photos are fetched together rather than one at a time, and paced by their own
 interval: the politeness delay that belongs on a search page turned six images
@@ -342,8 +347,8 @@ nobody browses a car that sold two years ago.
 
 Hot-linking would be simpler and useless: an advert takes its images offline the
 moment it is delisted, which is exactly when the price history becomes worth
-looking at. Re-fetching is keyed on the image-set hash, so an unchanged set costs
-nothing on later passes. `MAX_PHOTOS_PER_VEHICLE` caps storage at six per car.
+looking at. Re-fetching is keyed on the image-set hash of each advert, so an
+unchanged set costs nothing on later passes. `MAX_PHOTOS_PER_VEHICLE` caps storage at six per car.
 
 Set `COLLECT_STORE_PHOTOS=false` to record source URLs without downloading.
 

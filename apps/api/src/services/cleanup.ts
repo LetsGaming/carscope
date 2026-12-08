@@ -116,6 +116,9 @@ function relinkFromDisk(vehicles: VehicleRepository, dataDir: string): number {
     } catch {
       continue;
     }
+    // Only position-named files can be matched to a row. Beside a content-named
+    // file they are left over from an older gallery.
+    if (names.some((n) => /^\d+-/.test(n))) continue;
     const files = new Map<number, string>();
     for (const name of names) {
       const match = /^(\d+)\.(?:png|jpg|webp)$/.exec(name);

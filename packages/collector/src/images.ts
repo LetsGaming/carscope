@@ -109,7 +109,9 @@ export class PhotoStore {
       // Not a picture: the listing keeps the remote URL and nothing is stored.
       if (extension === null) return { url, localPath: null, position };
 
-      const relative = posix.join(photoDir(vehicleId), `${String(position)}.${extension}`);
+      // Named by content: a later gallery must not overwrite a file a stored row still points at.
+      const digest = createHash("sha1").update(res.value).digest("hex").slice(0, 16);
+      const relative = posix.join(photoDir(vehicleId), `${String(position)}-${digest}.${extension}`);
       await writeFile(join(this.#dataDir, relative), res.value);
       return { url, localPath: relative, position };
     }));

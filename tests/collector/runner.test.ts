@@ -21,7 +21,8 @@ function stubStore() {
     upsertListing() {},
     recordPrice(s) { prices.push(s); },
     markDelisted() { return 0; },
-    savePhotos() {}, setImageHash() {}, saveDetail() {}, needsDetail: () => false,
+    savePhotos() {}, setImageHash() {}, setListingImageHash() {},
+    galleryState: () => ({ listingHash: null, galleryHash: null, photos: [] }), saveDetail() {}, needsDetail: () => false,
     recordRun(r) { runs.push(r); },
   };
   return { store, prices, runs };

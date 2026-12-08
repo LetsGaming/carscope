@@ -32,11 +32,22 @@ export interface CollectorStore {
     observedAt: string,
     runStartedAt: string,
   ): number;
+  galleryState(vehicleId: string, sourceId: string, sourceListingId: string): GalleryState;
+  /** A photo without a file never displaces one that has a file. */
   savePhotos(vehicleId: string, photos: readonly StoredPhoto[]): void;
+  setListingImageHash(sourceId: string, sourceListingId: string, hash: string | null): void;
   setImageHash(vehicleId: string, hash: string | null): void;
   saveDetail(vehicleId: string, detail: Partial<RawListing>, at: string): void;
   needsDetail(vehicleId: string): boolean;
   recordRun(run: CollectionRun): void;
+}
+
+export interface GalleryState {
+  /** The image set this advert last supplied or matched. */
+  readonly listingHash: string | null;
+  /** The image set of the stored gallery. */
+  readonly galleryHash: string | null;
+  readonly photos: readonly { readonly url: string; readonly localPath: string | null }[];
 }
 
 export interface LookupCache {

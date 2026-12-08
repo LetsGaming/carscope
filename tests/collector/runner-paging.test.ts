@@ -29,7 +29,8 @@ function setup(pages: (page: number) => ListPage) {
     resolveVehicle: (raw) => ({ vehicle: { id: raw.sourceListingId } as never, created: true }),
     upsertListing() {}, recordPrice() {},
     markDelisted: (_s, _q, seen) => { delisted.push([...seen]); return 0; },
-    savePhotos() {}, setImageHash() {}, saveDetail() {}, needsDetail: () => false, recordRun() {},
+    savePhotos() {}, setImageHash() {}, setListingImageHash() {},
+    galleryState: () => ({ listingHash: null, galleryHash: null, photos: [] }), saveDetail() {}, needsDetail: () => false, recordRun() {},
   };
   const http = {
     async getText(url: string) {

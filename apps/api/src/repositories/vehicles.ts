@@ -6,7 +6,7 @@ import {
   type Photo, type PriceSnapshot, type RawListing, type SourceAdapter,
   type VehicleWithPrice, type Listing, type Criteria, type Market, type Vehicle,
 } from "@carscope/core";
-import { isKnownMake, splitMakeModel, type ResolvedVehicle } from "@carscope/collector";
+import { isKnownMake, splitMakeModel, type GalleryState, type ResolvedVehicle } from "@carscope/collector";
 import { allRows, changed, getRow, transaction, type Db, type SqlRow } from "../db/index.ts";
 import { buildFilter, HELD_EXCLUDED, HIDDEN_EXCLUDED, NOT_WANTED, textClause, type Param, type ResultRow } from "./filter.ts";
 import {
@@ -55,6 +55,7 @@ interface PriceRow extends SqlRow { id: string; at: string; amount: number }
 interface DetailStateRow extends SqlRow { detail_fetched_at: string | null; photos: number; bare: number; stale: number }
 interface ListingOwnerRow extends SqlRow { vehicle_id: string }
 interface CountRow extends SqlRow { n: number }
+interface HashRow extends SqlRow { image_hash: string | null }
 interface IdRow extends SqlRow { id: string }
 interface NameRow extends SqlRow {
   id: string; make: string; model: string; first_registration: string | null;
@@ -414,7 +415,7 @@ export class VehicleRepository {
       key, imageHash, a.description ?? null, a.firstListedAt ?? null, now, now,
     );
 
-    this.#replacePhotos(id, raw.photoUrls);
+    this.#recordPhotoUrls(id, raw.photoUrls);
     return { vehicle: toVehicle(this.#require(id)), created: true };
   }
 
@@ -636,7 +637,8 @@ export class VehicleRepository {
 
       this.#db.prepare("UPDATE listings SET vehicle_id = ? WHERE vehicle_id = ?").run(keepId, dropId);
       this.#moveSnapshots(keepId, dropId, dropFresher);
-      if (this.#photoCount(dropId) > this.#photoCount(keepId)) {
+      const takePhotos = this.#photoCount(dropId) > this.#photoCount(keepId);
+      if (takePhotos) {
         this.#db.prepare("DELETE FROM photos WHERE vehicle_id = ?").run(keepId);
         this.#db.prepare("UPDATE photos SET vehicle_id = ? WHERE vehicle_id = ?").run(keepId, dropId);
       }
@@ -663,7 +665,8 @@ export class VehicleRepository {
         pick(fresh.seller_type, stale.seller_type), pick(fresh.seller_name, stale.seller_name),
         pick(fresh.postal_code, stale.postal_code), pick(fresh.city, stale.city),
         pick(fresh.damaged, stale.damaged), pick(fresh.description, stale.description),
-        pick(fresh.image_hash, stale.image_hash), pick(fresh.detail_fetched_at, stale.detail_fetched_at),
+        takePhotos ? drop.image_hash : keep.image_hash ?? drop.image_hash,
+        pick(fresh.detail_fetched_at, stale.detail_fetched_at),
         earliest(keep.first_listed_at, drop.first_listed_at),
         earliest(keep.first_seen_at, drop.first_seen_at) ?? keep.first_seen_at,
         keep.last_seen_at > drop.last_seen_at ? keep.last_seen_at : drop.last_seen_at,
@@ -744,7 +747,7 @@ export class VehicleRepository {
         ORDER BY observed_at
       `), moved.vehicle_id, moved.source_id, amount, moved.first_seen_at, moved.last_seen_at);
 
-      this.#db.prepare("UPDATE listings SET vehicle_id = ? WHERE id = ?").run(target.vehicle_id, moved.id);
+      this.#db.prepare("UPDATE listings SET vehicle_id = ?, image_hash = NULL WHERE id = ?").run(target.vehicle_id, moved.id);
       this.#placeSnapshots(target.vehicle_id, prices, 1);
       const remove = this.#db.prepare(
         "DELETE FROM price_snapshots WHERE vehicle_id = ? AND source_id = ? AND observed_at = ?",
@@ -937,31 +940,50 @@ export class VehicleRepository {
     ).run(id)) > 0;
   }
 
-  /** Replaces the whole set: a changed image set is a new set, not an append. */
   setImageHash(vehicleId: string, hash: string | null): void {
     this.#db.prepare("UPDATE vehicles SET image_hash = ? WHERE id = ?").run(hash, vehicleId);
   }
 
+  galleryState(vehicleId: string, sourceId: string, sourceListingId: string): GalleryState {
+    const listing = getRow<HashRow>(this.#db.prepare(
+      "SELECT image_hash FROM listings WHERE source_id = ? AND source_listing_id = ?",
+    ), sourceId, sourceListingId);
+    return {
+      listingHash: listing?.image_hash ?? null,
+      galleryHash: this.#require(vehicleId).image_hash,
+      photos: this.#photoRows(vehicleId).map((p) => ({ url: p.url, localPath: p.local_path })),
+    };
+  }
+
+  setListingImageHash(sourceId: string, sourceListingId: string, hash: string | null): void {
+    this.#db.prepare("UPDATE listings SET image_hash = ? WHERE source_id = ? AND source_listing_id = ?")
+      .run(hash, sourceId, sourceListingId);
+  }
+
+  /**
+   * Replaces the whole set, but never trades a file on disk for nothing: a photo
+   * without a file takes the file stored for its URL, or else leaves the stored
+   * picture of its position in place.
+   */
   savePhotos(vehicleId: string, photos: readonly { url: string; localPath: string | null; position: number }[]): void {
+    const onDisk = this.#photoRows(vehicleId).filter((p) => p.local_path !== null);
+    const incoming = new Set(photos.map((p) => p.url));
     this.#db.prepare("DELETE FROM photos WHERE vehicle_id = ?").run(vehicleId);
     const insert = this.#db.prepare(
       "INSERT INTO photos (vehicle_id, position, url, local_path, width, height) VALUES (?,?,?,?,NULL,NULL)",
     );
-    for (const photo of photos) insert.run(vehicleId, photo.position, photo.url, photo.localPath);
+    for (const photo of photos) {
+      const same = onDisk.find((p) => p.url === photo.url);
+      const there = onDisk.find((p) => p.position === photo.position && !incoming.has(p.url));
+      const old = photo.localPath === null ? same ?? there : undefined;
+      insert.run(vehicleId, photo.position, old?.url ?? photo.url, old?.local_path ?? photo.localPath);
+    }
   }
 
-  /**
-   * A longer gallery replaces the stored one, but a picture that is already on
-   * disk keeps its file. Dropping the link left the files orphaned and the car
-   * pointing at a portal URL that is gone once the advert ends.
-   */
-  #replacePhotos(vehicleId: string, urls: readonly string[]): void {
-    const local = new Map(
-      allRows<PhotoRow>(this.#db.prepare("SELECT * FROM photos WHERE vehicle_id = ?"), vehicleId)
-        .filter((p) => p.local_path !== null)
-        .map((p) => [p.url, p.local_path] as const),
-    );
-    this.savePhotos(vehicleId, urls.map((url, position) => ({ url, localPath: local.get(url) ?? null, position })));
+  #photoRows(vehicleId: string): PhotoRow[] {
+    return allRows<PhotoRow>(this.#db.prepare(
+      "SELECT * FROM photos WHERE vehicle_id = ? ORDER BY position",
+    ), vehicleId);
   }
 
   /**
@@ -1077,10 +1099,16 @@ export class VehicleRepository {
       current.id,
     );
 
-    // A source with more pictures than the one we read first is worth keeping.
-    if (raw.photoUrls.length > this.#photoCount(current.id)) {
-      this.#replacePhotos(current.id, raw.photoUrls);
+    // A source with more pictures than the one we read first is worth keeping. A
+    // set that would drop a stored file waits until the collector has downloaded it.
+    const longer = raw.photoUrls.length > this.#photoCount(current.id);
+    if (longer && this.#photoRows(current.id).every((p) => p.local_path === null || raw.photoUrls.includes(p.url))) {
+      this.#recordPhotoUrls(current.id, raw.photoUrls);
     }
+  }
+
+  #recordPhotoUrls(vehicleId: string, urls: readonly string[]): void {
+    this.savePhotos(vehicleId, urls.map((url, position) => ({ url, localPath: null, position })));
   }
 
   #cleanVariant(variant: string | null | undefined, car: VehicleRow): string | null {

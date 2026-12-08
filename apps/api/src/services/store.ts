@@ -1,5 +1,5 @@
 import type { Market, PriceSnapshot, RawListing, SourceAdapter } from "@carscope/core";
-import type { CollectionRun, CollectorStore, ResolvedVehicle, StoredPhoto } from "@carscope/collector";
+import type { CollectionRun, CollectorStore, GalleryState, ResolvedVehicle, StoredPhoto } from "@carscope/collector";
 import type { VehicleRepository } from "../repositories/vehicles.ts";
 import type { RunRepository } from "../repositories/runs.ts";
 
@@ -57,6 +57,14 @@ export class SqliteCollectorStore implements CollectorStore {
 
   saveDetail(vehicleId: string, detail: Partial<RawListing>, at: string): void {
     this.#vehicles.saveDetail(vehicleId, { ...detail.attributes }, at);
+  }
+
+  galleryState(vehicleId: string, sourceId: string, sourceListingId: string): GalleryState {
+    return this.#vehicles.galleryState(vehicleId, sourceId, sourceListingId);
+  }
+
+  setListingImageHash(sourceId: string, sourceListingId: string, hash: string | null): void {
+    this.#vehicles.setListingImageHash(sourceId, sourceListingId, hash);
   }
 
   savePhotos(vehicleId: string, photos: readonly StoredPhoto[]): void {
