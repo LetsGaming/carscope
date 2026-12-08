@@ -139,11 +139,12 @@ export class VehicleRepository {
    * a precondition for looking at what is already there.
    */
   search(criteria: Criteria, activeOnly: boolean, held = false, lenient = false): ResultRow[] {
-    const { where, params } = buildFilter(
+    const { where, params, price } = buildFilter(
       criteria, activeOnly, held ? [] : this.periods(criteria, activeOnly), held, lenient,
     );
     return allRows<ResultRow>(this.#db.prepare(`
-      WITH ${carPrice()}
+      WITH candidate AS (SELECT v.id FROM vehicles v WHERE ${where}),
+      ${carPrice("IN (SELECT id FROM candidate)")}
       SELECT
         v.id, v.make, v.model, v.variant, v.body_style, v.first_registration,
         v.mileage_km, v.power_w, v.fuel, v.gearbox, v.seller_type, v.seller_name,
@@ -165,9 +166,9 @@ export class VehicleRepository {
         (SELECT l.url FROM listings l WHERE l.vehicle_id = v.id ORDER BY l.first_seen_at LIMIT 1) AS listing_url
       FROM vehicles v
       JOIN latest ON latest.vehicle_id = v.id AND latest.pick = 1
-      WHERE ${where}
-      ORDER BY v.last_seen_at DESC
-    `), ...params);
+      WHERE ${price.where}
+      ORDER BY v.last_seen_at DESC, v.rowid
+    `), ...params, ...price.params);
   }
 
   /** For each car, when its shown price last changed; cars whose price never did are absent. */
@@ -212,9 +213,10 @@ export class VehicleRepository {
    * for the browsing view, which would truncate the wrong end of a `LIMIT`.
    */
   since(criteria: Criteria, cursor: number, limit: number): { items: FeedRow[]; nextCursor: number | null } {
-    const { where, params } = buildFilter(criteria, true);
+    const { where, params, price } = buildFilter(criteria, true);
     const rows = allRows<FeedRow>(this.#db.prepare(`
-      WITH ${carPrice()}
+      WITH candidate AS (SELECT v.id FROM vehicles v WHERE v.rowid > ? AND ${where}),
+      ${carPrice("IN (SELECT id FROM candidate)")}
       SELECT
         v.rowid AS seq,
         v.id, v.make, v.model, v.variant, v.body_style, v.first_registration,
@@ -233,10 +235,10 @@ export class VehicleRepository {
         (SELECT l.url FROM listings l WHERE l.vehicle_id = v.id ORDER BY l.first_seen_at LIMIT 1) AS listing_url
       FROM vehicles v
       JOIN latest ON latest.vehicle_id = v.id AND latest.pick = 1
-      WHERE v.rowid > ? AND ${where}
+      WHERE ${price.where}
       ORDER BY v.rowid
       LIMIT ?
-    `), cursor, ...params, limit);
+    `), cursor, ...params, ...price.params, limit);
 
     const last = rows[rows.length - 1];
     return { items: rows, nextCursor: last === undefined ? null : last.seq };
@@ -251,12 +253,12 @@ export class VehicleRepository {
     const cars = allRows<SpanRow>(this.#db.prepare(`
       SELECT v.id AS id, COALESCE(v.first_listed_at, v.first_seen_at) AS from_at,
              COALESCE(v.delisted_at, v.last_seen_at) AS to_at
-      FROM vehicles v WHERE ${where.replaceAll("latest.amount", "NULL")}
+      FROM vehicles v WHERE ${where}
     `), ...params);
     const snapshots = allRows<PriceRow & { source_id: string }>(this.#db.prepare(`
       SELECT ps.vehicle_id AS id, ps.source_id, ps.observed_at AS at, ps.base_amount AS amount
       FROM price_snapshots ps JOIN vehicles v ON v.id = ps.vehicle_id
-      WHERE ${where.replaceAll("latest.amount", "NULL")} AND ps.base_amount >= ?
+      WHERE ${where} AND ps.base_amount >= ?
       ORDER BY ps.observed_at
     `), ...params, PLACEHOLDER_PRICE_BELOW_EUR);
 
@@ -908,7 +910,7 @@ export class VehicleRepository {
     const rows = allRows<PriceRow>(this.#db.prepare(`
       SELECT ps.vehicle_id AS id, ps.observed_at AS at, ps.base_amount AS amount
       FROM price_snapshots ps JOIN vehicles v ON v.id = ps.vehicle_id
-      WHERE ${where.replaceAll("latest.amount", "NULL")} AND ps.observed_at >= ? AND ps.base_amount >= ?
+      WHERE ${where} AND ps.observed_at >= ? AND ps.base_amount >= ?
     `), ...params, sinceIso, PLACEHOLDER_PRICE_BELOW_EUR);
     const { min, max } = criteria.priceEur;
     return rows
@@ -923,7 +925,7 @@ export class VehicleRepository {
    */
   #reassess(vehicleId: string): boolean {
     const row = getRow<HoldRow>(this.#db.prepare(`
-      WITH ${carPrice("WHERE vehicle_id = ?")}
+      WITH ${carPrice("= ?")}
       SELECT v.make, v.model, v.description, v.held_reason, v.held_released_at, latest.amount AS price
       FROM vehicles v LEFT JOIN latest ON latest.vehicle_id = v.id AND latest.pick = 1
       WHERE v.id = ?
@@ -1173,7 +1175,7 @@ export class VehicleRepository {
 
     const prices = snapshots.map(toSnapshot);
     const price = getRow<CarPriceRow>(this.#db.prepare(`
-      WITH ${carPrice("WHERE vehicle_id = ?")}
+      WITH ${carPrice("= ?")}
       SELECT source_id, at, first_at, changes FROM latest WHERE pick = 1
     `), row.id);
     const seenAt = (at: string | undefined): PriceSnapshot | undefined =>

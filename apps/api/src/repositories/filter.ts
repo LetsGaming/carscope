@@ -40,14 +40,17 @@ export const NOT_WANTED = `(v.held_reason IS NULL OR v.held_reason <> '${HOLD.wa
  * them when none does. `first_at` and `first_amount` belong to the portal that
  * gives the price, and changes are counted per portal, so two portals asking
  * different amounts are not a price change. Placeholder rows count only for a
- * car that has nothing else. `scope` narrows the snapshots read.
+ * car that has nothing else.
+ *
+ * `cars` names the vehicles to price. It is required: the windows below sort every
+ * snapshot they are given, so a query prices only the cars it can return.
  */
-export const carPrice = (scope: "" | "WHERE vehicle_id = ?" = ""): string => `
+export const carPrice = (cars: "= ?" | "IN (SELECT id FROM candidate)"): string => `
   snapshot AS (
     SELECT vehicle_id, source_id, observed_at, base_amount,
            base_amount >= ${PLACEHOLDER_PRICE_BELOW_EUR} AS is_real,
            MAX(base_amount >= ${PLACEHOLDER_PRICE_BELOW_EUR}) OVER (PARTITION BY vehicle_id) AS has_real
-    FROM price_snapshots ${scope}
+    FROM price_snapshots WHERE vehicle_id ${cars}
   ),
   step AS (
     SELECT vehicle_id, source_id, observed_at, base_amount,
@@ -97,6 +100,9 @@ export function textClause(word: string): { sql: string; params: Param[] } {
 /**
  * Turns neutral criteria into a parameterised WHERE clause. Every value is bound,
  * never interpolated, and the clause is the only place criteria become SQL.
+ *
+ * The price range comes back apart: it reads the CTE `latest`, while `where`
+ * reads the vehicle alone and so can choose the cars that get a price.
  */
 export function buildFilter(
   c: Criteria,
@@ -104,7 +110,7 @@ export function buildFilter(
   periods: readonly Period[] = [],
   held = false,
   lenient = false,
-): { where: string; params: Param[] } {
+): { where: string; params: Param[]; price: { where: string; params: Param[] } } {
   const clauses: string[] = [HIDDEN_EXCLUDED, held ? "v.held_reason IS NOT NULL" : HELD_EXCLUDED];
   const params: Param[] = [];
 
@@ -151,8 +157,9 @@ export function buildFilter(
   between("v.power_w", c.powerPs.min, c.powerPs.max, psToWatt);
   between(YEAR, c.registrationYear.min, c.registrationYear.max);
 
-  if (c.priceEur.min !== null) { clauses.push("latest.amount >= ?"); params.push(c.priceEur.min); }
-  if (c.priceEur.max !== null) { clauses.push("latest.amount <= ?"); params.push(c.priceEur.max); }
+  const price: { clauses: string[]; params: Param[] } = { clauses: ["1"], params: [] };
+  if (c.priceEur.min !== null) { price.clauses.push("latest.amount >= ?"); price.params.push(c.priceEur.min); }
+  if (c.priceEur.max !== null) { price.clauses.push("latest.amount <= ?"); price.params.push(c.priceEur.max); }
 
   const equals = (column: string, value: string | null): void => {
     if (value !== null && value !== "") { clauses.push(`${column} = ?`); params.push(value); }
@@ -168,7 +175,10 @@ export function buildFilter(
   }
   if (c.excludeDamaged) clauses.push("(v.damaged IS NULL OR v.damaged = 0)");
 
-  return { where: clauses.join(" AND "), params };
+  return {
+    where: clauses.join(" AND "), params,
+    price: { where: price.clauses.join(" AND "), params: price.params },
+  };
 }
 
 const escapeLike = (value: string): string => value.replace(/[\\%_]/g, (m) => `\\${m}`);
