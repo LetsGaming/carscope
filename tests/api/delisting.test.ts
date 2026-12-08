@@ -124,7 +124,13 @@ function world(t: { after: (fn: () => unknown) => void }) {
   const live = (): string[] => db.prepare(
     "SELECT source_listing_id AS id FROM listings WHERE delisted_at IS NULL ORDER BY id",
   ).all().map((row) => String(row["id"]));
-  return { searches, run, save, live };
+  /** The state of a database written before `listing_searches`. */
+  const forgetPairs = (): void => { db.prepare("DELETE FROM listing_searches").run(); };
+  const wait = (days: number): void => { clock += days * 86_400_000; };
+  const endedCars = (): number => Number(db.prepare(
+    "SELECT COUNT(*) AS n FROM vehicles WHERE delisted_at IS NOT NULL",
+  ).get()?.["n"]);
+  return { searches, run, save, live, forgetPairs, wait, endedCars };
 }
 
 test("one search does not end the car of another", async (t) => {
@@ -231,3 +237,78 @@ test("a deleted search no longer keeps a car alive", async (t) => {
   assert.deepEqual(live(), ["golf"]);
 });
 
+
+test("an advert no search tracks ends after 14 days without a sighting, and returns when seen", async (t) => {
+  const { run, save, live, forgetPairs, wait, endedCars } = world(t);
+  const a = save("a");
+  await run(a, ["skyline", "golf"]);
+  forgetPairs();
+
+  wait(13);
+  await run(a, ["golf"]);
+  assert.deepEqual(live(), ["golf", "skyline"], "13 days are not enough");
+
+  wait(2);
+  const later = await run(a, ["golf"]);
+  assert.equal(later.delisted, 1);
+  assert.deepEqual(live(), ["golf"]);
+  assert.equal(endedCars(), 1);
+
+  await run(a, ["golf", "skyline"]);
+  assert.deepEqual(live(), ["golf", "skyline"]);
+  assert.equal(endedCars(), 0);
+});
+
+test("the first run after an upgrade does not end an old advert it sees", async (t) => {
+  const { run, save, live, forgetPairs, wait } = world(t);
+  const a = save("a");
+  await run(a, ["skyline", "golf"]);
+  forgetPairs();
+  wait(60);
+
+  await run(a, ["skyline"]);
+  assert.deepEqual(live(), ["skyline"]);
+});
+
+test("a deleted search leaves its adverts to end by age", async (t) => {
+  const { searches, run, save, live, wait } = world(t);
+  const a = save("a");
+  const b = save("b");
+  await run(b, ["skyline"]);
+  searches.remove(b);
+  wait(15);
+  await run(a, ["golf"]);
+  assert.deepEqual(live(), ["golf"]);
+});
+
+test("age ends no advert that a search tracks, nor one of another source", async (t) => {
+  const { run, save, live, forgetPairs, wait } = world(t);
+  const a = save("a");
+  const b = save("b");
+  await run(a, ["supra"], { id: "other" });
+  forgetPairs();
+  await run(b, ["skyline"]);
+  wait(60);
+  await run(a, ["golf"]);
+  assert.deepEqual(live(), ["golf", "skyline", "supra"]);
+});
+
+test("an empty or incomplete run ends no untracked advert", async (t) => {
+  const { run, save, live, forgetPairs, wait } = world(t);
+  const a = save("a");
+  await run(a, ["skyline"]);
+  forgetPairs();
+  wait(15);
+  await run(a, []);
+  assert.deepEqual(live(), ["skyline"]);
+  await run(a, ["golf"], {
+    parseList: () => ok({
+      hasMore: true,
+      listings: [{
+        sourceListingId: "golf", url: "http://portal.invalid/golf", title: "golf",
+        price: 20_000, currency: "EUR", photoUrls: [], attributes: CARS["golf"] ?? {},
+      }],
+    }),
+  });
+  assert.deepEqual(live(), ["golf", "skyline"]);
+});

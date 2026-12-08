@@ -107,6 +107,9 @@ function isFresher(a: VehicleRow, b: VehicleRow): boolean {
   return a.last_seen_at > b.last_seen_at;
 }
 
+/** How long an advert that no search tracks may go unseen before a run of its source ends it. */
+const UNTRACKED_ADVERT_ENDS_AFTER_MS = 14 * DAY_MS;
+
 const VEHICLE_BY_ID = "SELECT * FROM vehicles WHERE id = ?";
 const SNAPSHOTS_BY_VEHICLE = "SELECT * FROM price_snapshots WHERE vehicle_id = ? ORDER BY observed_at";
 
@@ -508,6 +511,8 @@ export class VehicleRepository {
    * search recorded before. One it no longer sees is marked as missed, and ends
    * unless a saved search still has it. A one-off search never holds an advert
    * live: it may never run again.
+   *
+   * An advert without any pair can never be missed, so it ends by age instead.
    */
   markDelisted(
     sourceId: string,
@@ -537,6 +542,13 @@ export class VehicleRepository {
         )
     `).run(now, sourceId, searchId));
 
+    const untracked = changed(this.#db.prepare(`
+      UPDATE listings SET delisted_at = ?
+      WHERE source_id = ? AND delisted_at IS NULL AND last_seen_at < ?
+        AND source_listing_id NOT IN (${placeholders})
+        AND NOT EXISTS (SELECT 1 FROM listing_searches p WHERE p.listing_id = listings.id)
+    `).run(now, sourceId, new Date(Date.parse(now) - UNTRACKED_ADVERT_ENDS_AFTER_MS).toISOString(), ...seenIds));
+
     // Scoped to vehicles this run did not touch. Sources collect concurrently,
     // so an unscoped sweep retires a car another source is still writing.
     this.#db.prepare(`
@@ -546,7 +558,7 @@ export class VehicleRepository {
         AND NOT EXISTS (SELECT 1 FROM listings l WHERE l.vehicle_id = vehicles.id AND l.delisted_at IS NULL)
     `).run(now, runStartedAt);
 
-    return listings;
+    return listings + untracked;
   }
 
   /**
