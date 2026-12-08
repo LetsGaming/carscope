@@ -1,7 +1,7 @@
 import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
 import cors, { type FastifyCorsOptions } from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
-import { existsSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import helmet from "@fastify/helmet";
 import storage from "./plugins/db.ts";
@@ -17,6 +17,7 @@ import sources from "./routes/sources.ts";
 import webhooks from "./routes/webhooks.ts";
 import publicApi from "./routes/public/index.ts";
 import { HttpProblem } from "./errors.ts";
+import { MEDIA_PREFIX, PHOTOS_DIR } from "./routes/media.ts";
 import type { Config } from "./config.ts";
 
 export interface BuildOptions {
@@ -135,11 +136,14 @@ export async function build(opts: BuildOptions): Promise<FastifyInstance> {
     await app.register(publicApi, { config: opts.config, prefix: PUBLIC_PREFIX });
   }
 
-  // Stored photos are served from the data directory, never hot-linked back to
-  // the portal: a delisted advert takes its images with it.
+  // Stored photos are served locally, never hot-linked back to the portal: a
+  // delisted advert takes its images with it. The root must stay the photo
+  // folder: the data directory also holds the database and browser cookies.
+  const photoRoot = resolve(opts.config.dataDir, PHOTOS_DIR);
+  mkdirSync(photoRoot, { recursive: true });
   await app.register(fastifyStatic, {
-    root: resolve(opts.config.dataDir),
-    prefix: "/media/",
+    root: photoRoot,
+    prefix: `${MEDIA_PREFIX}${PHOTOS_DIR}/`,
     decorateReply: false,
     index: false,
     setHeaders: (res) => res.header("cache-control", "public, max-age=604800, immutable"),

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, existsSync } from "node:fs";
+import { mkdtempSync, mkdirSync, rmSync, existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { EMPTY_CRITERIA } from "@carscope/core";
@@ -51,17 +51,31 @@ test("photos are downloaded once and served from local storage", async (t) => {
   assert.equal(second[0]?.photos, 0, "an unchanged image set is not downloaded again");
 });
 
-test("media paths cannot escape the data directory", async (t) => {
+test("media serves photos and nothing else from the data directory", async (t) => {
   const { dir, cleanup } = workspace();
   t.after(cleanup);
+  mkdirSync(join(dir, "browser-profile"));
+  writeFileSync(join(dir, "browser-profile", "Cookies"), "secret");
+  writeFileSync(join(dir, "carscope.sqlite"), "secret");
+  writeFileSync(join(dir, "carscope.sqlite.bak"), "secret");
   const app = await build({
     config: loadConfig({ DATABASE_FILE: ":memory:", LOG_LEVEL: "silent", DATA_DIR: dir }),
     withScheduler: false,
   });
   t.after(() => app.close());
 
-  const res = await app.inject({ url: "/media/../carscope.sqlite" });
-  assert.notEqual(res.statusCode, 200);
+  for (const url of [
+    "/media/carscope.sqlite",
+    "/media/carscope.sqlite.bak",
+    "/media/browser-profile/Cookies",
+    "/media/../carscope.sqlite",
+    "/media/photos/../carscope.sqlite",
+    "/media/photos/..%2Fcarscope.sqlite",
+    "/media/photos/%2e%2e/carscope.sqlite",
+  ]) {
+    const res = await app.inject({ url });
+    assert.notEqual(res.statusCode, 200, url);
+  }
 });
 
 test("a car left with only a cover photo is revisited", async (t) => {
