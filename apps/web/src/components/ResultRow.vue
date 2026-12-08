@@ -45,7 +45,7 @@ const age = computed(() => {
 </script>
 
 <template>
-  <article :class="['row', { gone: result.delistedAt !== null }]">
+  <article :class="['row', { gone: result.delistedAt !== null, owned: owner }]">
     <RouterLink :to="page" class="photo" tabindex="-1" aria-hidden="true">
       <PhotoFrame :src="result.thumbnail" :seed="result.id" />
     </RouterLink>
@@ -89,12 +89,16 @@ const age = computed(() => {
 <style scoped>
 .row {
   display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1.4fr) minmax(10rem, 1fr) 10rem 5.5rem;
-  grid-template-areas: "photo car scale price remove";
+  grid-template-columns: 7.5rem minmax(0, 1.4fr) minmax(10rem, 1fr) 10rem;
+  grid-template-areas: "photo car scale price";
   align-items: center;
   gap: var(--s4);
   padding: var(--s3) 0;
   border-bottom: 1px solid var(--rule);
+}
+.row.owned {
+  grid-template-columns: 7.5rem minmax(0, 1.4fr) minmax(10rem, 1fr) 10rem 5.5rem;
+  grid-template-areas: "photo car scale price remove";
 }
 .photo { grid-area: photo; }
 .car { grid-area: car; min-width: 0; }
@@ -116,14 +120,19 @@ p { margin: 0; }
 @media (max-width: 64rem) {
   .row {
     grid-template-columns: 7.5rem minmax(0, 1fr) 9rem;
+    grid-template-areas: "photo car price" "photo scale scale";
+  }
+  .row.owned {
+    grid-template-columns: 7.5rem minmax(0, 1fr) 9rem;
     grid-template-areas: "photo car price" "photo scale remove";
   }
 }
 @media (max-width: 34rem) {
-  .row {
+  .row, .row.owned {
     grid-template-columns: 6rem minmax(0, 1fr);
-    grid-template-areas: "photo price" "car car" "scale scale" "remove remove";
+    grid-template-areas: "photo price" "car car" "scale scale";
     gap: var(--s2) var(--s3);
   }
+  .row.owned { grid-template-areas: "photo price" "car car" "scale scale" "remove remove"; }
 }
 </style>

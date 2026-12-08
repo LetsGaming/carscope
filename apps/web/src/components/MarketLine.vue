@@ -28,4 +28,10 @@ const set = computed(() =>
 <style scoped>
 .market { margin: 0; display: flex; flex-wrap: wrap; gap: 0 var(--s4); align-items: baseline; }
 strong { font-size: var(--t4); font-weight: 600; }
+/* Running text on a narrow screen, so that what follows the line can share its last row. */
+@media (max-width: 34rem) {
+  .market { display: inline; margin-right: var(--s3); }
+  strong { display: block; }
+  span { margin-right: var(--s2); }
+}
 </style>

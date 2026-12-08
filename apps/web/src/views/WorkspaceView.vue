@@ -26,6 +26,7 @@ const queue = useReviewQueue();
 const showQueue = ref(false);
 const showLogin = ref(false);
 const showTrend = ref(false);
+const showView = ref(false);
 const sort = ref<"vsMedian" | "price" | "days" | "mileage">("vsMedian");
 const onlyBelowMedian = ref(false);
 const sources = ref<Source[]>([]);
@@ -43,6 +44,12 @@ const visible = computed(() => {
   const rows = onlyBelowMedian.value ? ws.results.value.filter((r) => r.vsMedian !== null && r.vsMedian < 0) : ws.results.value;
   return [...rows].sort(SORTERS[sort.value]);
 });
+
+/** What the closed view controls of a narrow screen would otherwise hide. */
+const viewState = computed(() => [
+  ws.scope.value === "all" ? "auch beendete" : null,
+  onlyBelowMedian.value ? "nur unter Median" : null,
+].filter(Boolean).join(", "));
 
 const comparison = computed(() => ws.market.value?.comparison ?? null);
 const scale = computed(() => (comparison.value === null ? null : priceScale(comparison.value)));
@@ -143,9 +150,6 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
   <div>
     <header class="app">
       <h1>Fahrzeugmarkt</h1>
-      <button class="link status" :class="{ over: attention }" :aria-expanded="showSources" @click="showSources = !showSources">
-        Quellen: {{ summarise(sources) }}
-      </button>
       <p v-if="owner && ws.job.value && ws.collecting.value" class="progress" role="status">
         Fragt {{ ws.job.value.current ?? "Quellen" }} ab, {{ ws.job.value.done }} von {{ ws.job.value.total }} fertig<template
           v-if="ws.job.value.stored > 0">, {{ ws.job.value.stored }} Angebote</template>
@@ -170,6 +174,9 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
           Anmelden
         </button>
       </span>
+      <button class="link status" :class="{ over: attention }" :aria-expanded="showSources" @click="showSources = !showSources">
+        Quellen: {{ summarise(sources) }}
+      </button>
     </header>
 
     <LoginForm v-if="showLogin && !owner" :error="session.loginError.value" @login="login" />
@@ -226,19 +233,26 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
 
       <div class="toolbar">
         <h2>Angebote ({{ visible.length }})</h2>
-        <span class="segmented" role="group" aria-label="Zeitraum">
-          <button :aria-pressed="ws.scope.value === 'active'" @click="ws.setScope('active')">Aktiv</button>
-          <button :aria-pressed="ws.scope.value === 'all'" @click="ws.setScope('all')">Auch beendete</button>
-        </span>
-        <label class="check"><input v-model="onlyBelowMedian" type="checkbox"> Nur unter Median</label>
-        <label class="sort">Sortierung
-          <select v-model="sort">
-            <option value="vsMedian">Abweichung zum Median</option>
-            <option value="price">Preis aufsteigend</option>
-            <option value="days">Zuletzt eingestellt</option>
-            <option value="mileage">Kilometer</option>
-          </select>
-        </label>
+        <button
+          type="button" class="link view-toggle" aria-controls="view" :aria-expanded="showView"
+          @click="showView = !showView">
+          Ansicht{{ viewState ? `: ${viewState}` : " ändern" }}
+        </button>
+        <div id="view" class="view" :class="{ open: showView }">
+          <span class="segmented" role="group" aria-label="Zeitraum">
+            <button :aria-pressed="ws.scope.value === 'active'" @click="ws.setScope('active')">Aktiv</button>
+            <button :aria-pressed="ws.scope.value === 'all'" @click="ws.setScope('all')">Auch beendete</button>
+          </span>
+          <label class="check"><input v-model="onlyBelowMedian" type="checkbox"> Nur unter Median</label>
+          <label class="sort">Sortierung
+            <select v-model="sort">
+              <option value="vsMedian">Abweichung zum Median</option>
+              <option value="price">Preis aufsteigend</option>
+              <option value="days">Zuletzt eingestellt</option>
+              <option value="mileage">Kilometer</option>
+            </select>
+          </label>
+        </div>
       </div>
 
       <section id="inhalt" tabindex="-1" aria-label="Angebotsliste">
@@ -283,25 +297,27 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
 <style scoped>
 .app {
   display: flex; align-items: baseline; gap: var(--s1) var(--s4); flex-wrap: wrap;
-  padding: var(--s3) var(--s5) var(--s2); border-bottom: 1px solid var(--edge);
+  padding: var(--s2) var(--s5); border-bottom: 1px solid var(--edge);
 }
-h1 { margin: 0; font-size: var(--t3); font-weight: 600; }
+h1 { margin: 0 auto 0 0; font-size: var(--t3); font-weight: 600; }
 .status { font-size: var(--t1); color: var(--ink-2); }
 .status.over { color: var(--over); }
 .progress, .notice { margin: 0; font-size: var(--t1); }
-.account { display: flex; flex-wrap: wrap; gap: 0 var(--s4); margin-left: auto; font-size: var(--t1); }
+.account { display: flex; flex-wrap: wrap; gap: 0 var(--s4); font-size: var(--t1); }
 .err { margin: 0; padding: var(--s3) var(--s5); color: var(--over); font-weight: 600; }
 .summary {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s4);
-  padding: var(--s3) var(--s5); border-top: 1px solid var(--rule);
+  padding: var(--s2) var(--s5); border-top: 1px solid var(--rule);
 }
 .trend { flex-basis: 100%; }
-.left-out { padding: 0 var(--s5) var(--s2); font-size: var(--t1); color: var(--ink-2); }
+.left-out { padding: 0 var(--s5) var(--s1); font-size: var(--t1); color: var(--ink-2); }
 .left-out p { margin: 0; }
 .toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5);
   padding: var(--s2) var(--s5); border-top: 1px solid var(--edge); border-bottom: 1px solid var(--edge);
 }
+.view { display: contents; }
+.view-toggle { display: none; }
 h2 { margin: 0 auto 0 0; font-size: var(--t3); font-weight: 600; }
 .segmented { display: flex; border: 1px solid var(--edge); border-radius: var(--r); }
 .segmented button { padding: 0 var(--s3); }
@@ -314,5 +330,9 @@ select { padding: 0 var(--s2); border: 1px solid var(--edge); border-radius: var
 .pager { display: flex; justify-content: center; align-items: center; gap: var(--s4); padding-bottom: var(--s6); }
 @media (max-width: 34rem) {
   .app, .summary, .toolbar, .list, .left-out { padding-left: var(--s4); padding-right: var(--s4); }
+  .summary { display: block; }
+  .view-toggle { display: inline-flex; }
+  .view { display: none; }
+  .view.open { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); }
 }
 </style>

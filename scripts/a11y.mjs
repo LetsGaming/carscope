@@ -14,6 +14,8 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const WIDTHS = [360, 544, 1024, 1440];
 const SCENARIOS = ["few", "empty", "many"];
 const ROLES = ["visitor", "owner"];
+// docs/design.md, "Budgets (12 results)". FEW holds 4 active cars; "twelve" adds 8.
+const BUDGET = { firstCar: { 1440: 280, 360: 420 }, pageHeight: { 1440: 1600 }, tabs: 2 };
 const OWNER_PASSWORD = randomBytes(32).toString("base64url");
 if (shots) mkdirSync(shots, { recursive: true });
 
@@ -99,10 +101,50 @@ const inspect = () => {
   return [...found];
 };
 
+async function budgets(browser, role, cookie) {
+  for (const width of [1440, 360]) {
+    const page = await browser.newPage({ viewport: { width, height: 900 } });
+    if (cookie) await page.context().addCookies([cookie]);
+    const where = `budget ${role} ${width}`;
+    await page.goto(BASE, { waitUntil: "networkidle" });
+    await page.evaluate(() => document.fonts.ready);
+    const measured = await page.evaluate(() => ({
+      cars: document.querySelectorAll("article").length,
+      firstCar: Math.round((document.querySelector("article")?.getBoundingClientRect().top ?? Infinity) + scrollY),
+      pageHeight: document.documentElement.scrollHeight,
+    }));
+    if (shots) await page.screenshot({ path: join(shots, `twelve-${role}-${width}.png`), fullPage: true });
+    // Tab to the skip link, follow it, then Tab until the focus is in the first car.
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Enter");
+    let tabs = 1;
+    while (tabs <= BUDGET.tabs) {
+      await page.keyboard.press("Tab");
+      tabs += 1;
+      if (await page.evaluate(() => document.querySelector("article")?.contains(document.activeElement))) break;
+    }
+    console.log(`${where}: ${measured.cars} cars, first at y=${measured.firstCar}, height ${measured.pageHeight}, ${tabs} tabs`);
+    if (measured.cars !== 12) note("budget run does not show 12 cars", where);
+    if (measured.firstCar > BUDGET.firstCar[width]) note(`budget first car over ${BUDGET.firstCar[width]}px`, where);
+    if (measured.pageHeight > (BUDGET.pageHeight[width] ?? Infinity)) note(`budget page height over ${BUDGET.pageHeight[width]}px`, where);
+    if (tabs > BUDGET.tabs) note(`budget over ${BUDGET.tabs} tabs to the first car`, where);
+    await page.close();
+  }
+}
+
 const failures = new Map();
 const note = (finding, where) => failures.set(finding, [...(failures.get(finding) ?? []), where]);
 const browser = await chromium.launch();
 try {
+  for (const role of ROLES) {
+    const server = await serve("twelve", role);
+    try {
+      await budgets(browser, role, role === "owner" ? await ownerCookie() : null);
+    } finally {
+      server.kill();
+      await new Promise((done) => server.once("exit", done));
+    }
+  }
   for (const scenario of SCENARIOS) {
     for (const role of ROLES) {
       // A server per role: a visitor's reads are limited per minute.
@@ -133,7 +175,8 @@ try {
                 await page.keyboard.press("Tab");
                 const first = await page.evaluate(() => document.activeElement?.getAttribute("href"));
                 if (first !== "#inhalt") note("first focus is not the skip link", where);
-                await page.getByRole("button", { name: /Skyline R34/ }).first().click();
+                const pick = page.locator("button.pick", { hasText: "Skyline R34" });
+                if (await pick.isVisible()) await pick.click();
                 await page.waitForLoadState("networkidle");
               }
               titles.add(await page.title());
@@ -145,6 +188,10 @@ try {
               if (route === "/") {
                 await page.getByRole("button", { name: /^Quellen:/ }).click();
                 await page.getByRole("button", { name: role === "owner" ? /^Zur Prüfung \(/ : /^Anmelden$/ }).click();
+                // The disclosures a narrow screen has.
+                for (const toggle of await page.locator(".toggle, .view-toggle").all()) {
+                  if (await toggle.isVisible()) await toggle.click();
+                }
                 await check("-panels");
               }
             }

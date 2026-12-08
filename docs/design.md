@@ -62,8 +62,10 @@ criteria as one summary line that opens the form, market line (median, middle
 half, set and size, "Verlauf" disclosure), counts of adverts left out, list.
 
 Row columns: photo, car (title, data, place and age, portals), price strip, price
-and deviation, remove. Below 64rem the strip moves under the car. Below 34rem the
-row is one column with a small photo beside the price.
+and deviation, remove (owner only; a visitor row has no column for it). Below 64rem the strip moves under the car. Below 34rem the
+row is one column with a small photo beside the price, and saved searches and the
+list's view controls (period, below median, sort) are each behind a disclosure
+that names what is selected.
 
 **Car page**, in this order: title, price and market position, adverts (one row per
 portal: price, date seen, link), price history, photos, data, description.
@@ -101,3 +103,5 @@ colour, size or spacing values outside `tokens.css`.
 | First car, y at 1440 / 360 | 343 / 1162px | 280 / 420px |
 | Page height at 1440 | 2667px | 1600px |
 | Tab presses to the first car, with skip link | 41 | 2 |
+
+`npm run a11y` measures all four, for a visitor and for the owner.

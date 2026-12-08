@@ -125,15 +125,15 @@ function toggleCountry(code: Market): void {
 </template>
 
 <style scoped>
-.filters { padding: var(--s4) var(--s5) var(--s2); display: grid; gap: var(--s1); }
-.search { display: flex; gap: var(--s3); max-width: 48rem; }
+.filters { padding: var(--s3) var(--s5) var(--s2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); }
+.search { display: flex; flex: 1 1 20rem; gap: var(--s3); max-width: 48rem; }
 .search input { flex: 1; min-width: 0; }
 input:not([type="checkbox"]), select {
   padding: var(--s1) var(--s3); min-height: var(--target);
   border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg);
 }
 .summary { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); }
-.criteria { display: flex; flex-wrap: wrap; gap: var(--s4); padding: var(--s4); background: var(--sunk); }
+.criteria { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s4); padding: var(--s4); background: var(--sunk); }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 legend, .field { font-size: var(--t1); color: var(--ink-2); padding: 0; }
 .field { display: grid; gap: var(--s1); align-content: start; }
@@ -143,7 +143,8 @@ legend, .field { font-size: var(--t1); color: var(--ink-2); padding: 0; }
 .countries label { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--target); }
 .countries input { accent-color: var(--signal); }
 @media (max-width: 34rem) {
-  .filters { padding-left: var(--s4); padding-right: var(--s4); }
+  .filters { padding: var(--s2) var(--s4) var(--s1); }
+  .search { flex-basis: 100%; }
   .pair input { width: 5.5rem; }
 }
 </style>

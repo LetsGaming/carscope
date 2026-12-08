@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { nextTick, ref } from "vue";
+import { computed, nextTick, ref } from "vue";
 import type { SavedSearch } from "../lib/types";
 
 const props = defineProps<{
@@ -21,9 +21,20 @@ const emit = defineEmits<{
 const naming = ref(false);
 const draft = ref("");
 const field = ref<HTMLInputElement | null>(null);
+/** Only a narrow screen hides the list behind the toggle. */
+const open = ref(false);
+const toggle = ref<HTMLButtonElement | null>(null);
+const active = computed(() => props.searches.find((s) => s.id === props.activeId) ?? null);
 
 const countOf = (s: SavedSearch): number | undefined =>
   s.id === props.activeId && props.currentCount !== null ? props.currentCount : s.activeCount;
+
+async function pick(id: string): Promise<void> {
+  emit("select", id);
+  open.value = false;
+  await nextTick();
+  toggle.value?.focus();
+}
 
 async function openNaming(): Promise<void> {
   draft.value = props.savedName ?? "";
@@ -43,36 +54,44 @@ function confirm(): void {
 <template>
   <nav class="searches" aria-labelledby="searches-title">
     <h2 id="searches-title" class="sr-only">Gespeicherte Suchen</h2>
-    <ul v-if="searches.length > 0">
-      <li v-for="s in searches" :key="s.id" :class="{ on: s.id === activeId }">
-        <button class="pick" :aria-current="s.id === activeId" @click="emit('select', s.id)">
-          <span class="name">{{ s.name }}</span>
-          <span v-if="countOf(s) !== undefined" class="count">
-            {{ countOf(s) }}<span class="sr-only"> aktuelle Angebote</span>
-          </span>
-        </button>
-      </li>
-    </ul>
-    <p v-else class="dim">Noch keine gespeicherte Suche.</p>
+    <button
+      ref="toggle" type="button" class="link toggle" aria-controls="searches-body" :aria-expanded="open"
+      @click="open = !open">
+      <template v-if="active">Suche: {{ active.name }}<template v-if="countOf(active) !== undefined"> ({{ countOf(active) }})</template></template>
+      <template v-else>Gespeicherte Suchen ({{ searches.length }})</template>
+    </button>
+    <div id="searches-body" class="body" :class="{ open }">
+      <ul v-if="searches.length > 0">
+        <li v-for="s in searches" :key="s.id" :class="{ on: s.id === activeId }">
+          <button class="pick" :aria-current="s.id === activeId" @click="pick(s.id)">
+            <span class="name">{{ s.name }}</span>
+            <span v-if="countOf(s) !== undefined" class="count">
+              {{ countOf(s) }}<span class="sr-only"> aktuelle Angebote</span>
+            </span>
+          </button>
+        </li>
+      </ul>
+      <p v-else class="dim">Noch keine gespeicherte Suche.</p>
 
-    <span v-if="naming" class="actions">
-      <input
-        ref="field" v-model="draft" aria-label="Name der Suche" placeholder="Name der Suche" maxlength="80"
-        @keydown.enter.prevent="confirm()" @keydown.esc="naming = false">
-      <button class="btn" :disabled="draft.trim() === ''" @click="confirm()">
-        {{ owner ? "Sichern" : "Zur Prüfung senden" }}
-      </button>
-      <button class="link" @click="naming = false">Abbrechen</button>
-    </span>
-    <span v-else class="actions">
-      <button class="link" @click="openNaming()">
-        {{ !owner ? "Zur Prüfung senden" : savedName === null ? "Suche sichern" : "Umbenennen" }}
-      </button>
-      <template v-if="activeId !== null">
-        <button class="link" @click="emit('create')">Neue Suche</button>
-        <button v-if="owner" class="link" @click="emit('remove', activeId)">Löschen</button>
-      </template>
-    </span>
+      <span v-if="naming" class="actions">
+        <input
+          ref="field" v-model="draft" aria-label="Name der Suche" placeholder="Name der Suche" maxlength="80"
+          @keydown.enter.prevent="confirm()" @keydown.esc="naming = false">
+        <button class="btn" :disabled="draft.trim() === ''" @click="confirm()">
+          {{ owner ? "Sichern" : "Zur Prüfung senden" }}
+        </button>
+        <button class="link" @click="naming = false">Abbrechen</button>
+      </span>
+      <span v-else class="actions">
+        <button class="link" @click="openNaming()">
+          {{ !owner ? "Zur Prüfung senden" : savedName === null ? "Suche sichern" : "Umbenennen" }}
+        </button>
+        <template v-if="activeId !== null">
+          <button class="link" @click="emit('create')">Neue Suche</button>
+          <button v-if="owner" class="link" @click="emit('remove', activeId)">Löschen</button>
+        </template>
+      </span>
+    </div>
 
     <p v-if="sent" class="sent" role="status">Gesendet. Die Suche erscheint nach der Freigabe.</p>
 
@@ -88,6 +107,8 @@ function confirm(): void {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5);
   padding: var(--s2) var(--s5); border-bottom: 1px solid var(--rule);
 }
+.body { display: contents; }
+.toggle { display: none; }
 ul { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); list-style: none; margin: 0; padding: 0; min-width: 0; }
 li { border-bottom: 2px solid transparent; min-width: 0; }
 li.on { border-bottom-color: var(--signal); font-weight: 600; }
@@ -98,7 +119,10 @@ li.on { border-bottom-color: var(--signal); font-weight: 600; }
 .sent, .undo { flex-basis: 100%; margin: 0; }
 p { margin: 0; }
 @media (max-width: 34rem) {
-  .searches { padding-left: var(--s4); padding-right: var(--s4); }
+  .searches { padding: var(--s1) var(--s4); }
+  .toggle { display: inline-flex; min-width: 0; text-align: left; }
+  .body { display: none; }
+  .body.open { display: flex; flex-basis: 100%; flex-direction: column; align-items: flex-start; gap: var(--s2); }
   .actions { margin-left: 0; }
 }
 </style>

@@ -6,7 +6,7 @@ import { openDatabase, transaction } from "../apps/api/src/db/index.ts";
 import { SubmissionRepository } from "../apps/api/src/repositories/submissions.ts";
 
 /** Throwaway databases that force the states the UI has to show. */
-export const SCENARIOS = ["empty", "few", "many"] as const;
+export const SCENARIOS = ["empty", "few", "twelve", "many"] as const;
 
 const [dir, scenario = "few"] = process.argv.slice(2);
 if (dir === undefined || !SCENARIOS.some((s) => s === scenario)) {
@@ -90,7 +90,8 @@ transaction(db, () => {
   search.run("s1", "Skyline R34", JSON.stringify(criteria), ago(300), ago(0));
   search.run("s2", "Stagea Kombi mit sehr langem Namen für die Seitenleiste", JSON.stringify({ ...criteria, model: "Stagea" }), ago(100), ago(0));
 
-  const cars = scenario === "empty" ? [] : scenario === "few" ? FEW : [...FEW, ...generated(200)];
+  const cars = scenario === "empty" ? [] : scenario === "few" ? FEW
+    : scenario === "twelve" ? [...FEW, ...generated(8)] : [...FEW, ...generated(200)];
   cars.forEach((car, i) => add(`car-${String(i)}`, car));
 
   // mock: fresh. kleinanzeigen: stale. autoscout24: failed after a good run. autouncle: never run.
