@@ -1,4 +1,4 @@
-# Owner login and review queue implementation plan
+# Owner login, review queue and redesign plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task by task.
 
@@ -10,7 +10,49 @@
 
 **Spec:** [../specs/2026-12-08-owner-login-review-queue-design.md](../specs/2026-12-08-owner-login-review-queue-design.md)
 
-Status: waiting for review. Runs before the redesign plan.
+Status: waiting for review.
+
+## Combined order with the redesign
+
+This plan fixes the order of both pieces of work. The redesign steps themselves
+stay in [2026-12-08-carscope-redesign-ledger.md](2026-12-08-carscope-redesign-ledger.md)
+(approved 2026-12-08, rules in [../design.md](../design.md), findings in
+[../redesign-audit.md](../redesign-audit.md)). Do not redo or restate them here.
+
+| # | Work | State on 2026-12-08, 23:03 |
+|---|---|---|
+| A | Redesign steps 1 to 4 | Committed on branch `redesign` (`e1028f3`, `9cb3a33`, `6a04ee6`, `c15d05a`) |
+| B | Redesign step 5, row and price strip | In progress, uncommitted in `.claude/worktrees/redesign` |
+| C | Merge `redesign` into main | Open. Main has moved since the branch point (media fix, docs, license) |
+| D | Login tasks 1 to 6 below | Open |
+| E | Redesign steps 6 to 8 | Open |
+
+- B belongs to the session that is doing it. Start C only when that session has
+  committed and is idle. Never edit its worktree from another session.
+- After C, run all gates on main before task 1. The branch also changed
+  `routes/{market,searches,sources}.ts`, `schemas.ts` and `tests/api/search.test.ts`,
+  which tasks 1 and 3 touch.
+- Step 8 (verify and critique) covers the login screens and the review queue.
+
+### Redesign audit coverage
+
+Checked against branch `redesign` at `c15d05a` by reading the code, not by running
+the app. "Step" means the redesign step that owns the finding.
+
+| Findings | State |
+|---|---|
+| F1 to F5, C5 (false statements) | Done, step 2 |
+| A1, A2, C1 (contrast, type scale) | Done, step 3. Not measured here |
+| L1, L2, S1, S2, S3, A4, A6, C3 | Done, step 4 |
+| A5, A7, C2, L8 | Probably done, step 4. Needs the `a11y` run to confirm |
+| C4 (em dashes) | One file left, `lib/useApiKey.ts`; login task 5 deletes it |
+| L3, L4, L5 | In progress, step 5 |
+| "What changed since my last visit" (persona walk) | Open, step 6 |
+| L6, L7, S4, S5, A3, A8 | Open, step 7 |
+| C6 (stale docs) | Test count fixed on main (`9f8cd10`); the rest in step 8 |
+
+Related code audit items: step 7 shows a price per advert (L7). It must use the
+rule from issue #2 (lowest live price) where it names the price of the car.
 
 ## Global constraints
 
@@ -68,13 +110,14 @@ Status: waiting for review. Runs before the redesign plan.
 **Produces:**
 - `requireScope(scope)` always enforces. It passes for an owner session (any scope) or a key with the scope. A session on a non-GET request without `x-carscope-request` gets 403. No identity gets 401.
 - `Config.apiKeysRequired` and `API_KEYS_REQUIRED` are removed.
-- Owner only (`SCOPE.write`): `POST /api/collect`, `GET /api/collect`, `GET /api/events`, `GET /api/sources`, `PATCH /api/sources/:id`, all search and vehicle writes, `GET /api/vehicles?held=true`. Webhooks stay `SCOPE.admin`.
-- `GET /api/searches` returns `postalCode: null` and `radiusKm: null` to visitors.
+- Owner only (`SCOPE.write`): `POST /api/collect`, `GET /api/collect`, `GET /api/events`, `PATCH /api/sources/:id`, all search and vehicle writes, `GET /api/vehicles?held=true`. Webhooks stay `SCOPE.admin`.
+- `GET /api/searches` returns `postalCode: null` and `radiusKm: null` to visitors. Keep the per-search counts the redesign added.
+- `GET /api/sources` stays open. Visitors get the same shape with `note: null`, so state, times and failure counts show and error texts do not.
 - Anonymous reads of `/api/vehicles`, `/api/market`, `/api/searches*`, `/api/vehicles/:id*` are limited to 120 per minute per address. Owner and keys use `keyMax`.
 - Writes carry `rateLimitTiers.write` (audit SEC-004).
 - `tests/api/helpers.ts`: `ownerHeaders(app: FastifyInstance): { authorization: string }`, which inserts an `admin` key.
 
-- [ ] Rewrite `auth.test.ts`: a table of every owner-only route above, each 401 for a visitor and not 401/403 for the owner; a session write without the header is 403; visitor reads of cars, market and searches are 200; a visitor sees no postal code; `?held=true` is 401; the 121st anonymous read in a minute is 429. Run; it fails.
+- [ ] Rewrite `auth.test.ts`: a table of every owner-only route above, each 401 for a visitor and not 401/403 for the owner; a session write without the header is 403; visitor reads of cars, market, searches and sources are 200; a visitor sees no postal code and no source note, the owner sees the note; `?held=true` is 401; the 121st anonymous read in a minute is 429. Run; it fails.
 - [ ] Implement. `events` checks the identity before `reply.hijack()`.
 - [ ] Add `ownerHeaders` to the writing tests. Run the gates.
 - [ ] Commit: `feat: require the owner for every change and collection`
@@ -101,20 +144,22 @@ The web app still works for the owner through the API key field until task 5.
 
 ## Task 5: web app
 
+**Starts from the merged redesign.** Follow `docs/design.md`: tokens only (the design lint fails otherwise), one primary action per view, German without "dein", targets of 24px or more, no pills or cards. Extend `scripts/states.ts` with an owner and a visitor state, and let `scripts/a11y.mjs` cover both.
+
 **Files:**
 - Create: `lib/useSession.ts`, `lib/useReviewQueue.ts`, `components/LoginForm.vue`, `components/ReviewQueue.vue`
-- Modify: `lib/api.ts`, `lib/useWorkspace.ts`, `views/WorkspaceView.vue`, `views/VehicleView.vue`, `components/{FilterBar,SearchRail,ResultRow}.vue`
+- Modify: `lib/api.ts`, `lib/useWorkspace.ts`, `views/WorkspaceView.vue`, `views/VehicleView.vue`, `components/{FilterBar,SearchRail,ResultRow,SourcePanel,MarketLine}.vue` (as they are after the merge), `scripts/{states.ts,a11y.mjs}`
 - Delete: `components/ApiKeyField.vue`, `lib/useApiKey.ts`
 
 **Produces:**
 - `api.ts` sends `x-carscope-request: 1` on every request; adds `session`, `login(password)`, `logout`, `submitSearch(name, criteria)`, `submissions`, `acceptSubmission(id)`, `rejectSubmission(id)`.
 - `useSession(): { owner: Ref<boolean>, loginAvailable: Ref<boolean>, load(), login(password): Promise<boolean>, logout() }`. Any 401 from a request sets `owner` to false.
-- Visitor: "Suchen" refreshes the list only, no `collect` call; the save button reads "Zur Prüfung senden" and then shows "Gesendet. Die Suche erscheint nach der Freigabe."; no delete, hide, release, sources, held toggle or job progress.
+- Visitor: "Suchen" refreshes the list only, no `collect` call; the save button reads "Zur Prüfung senden" and then shows "Gesendet. Die Suche erscheint nach der Freigabe."; no delete, hide, release, source switches, source notes, held toggle or job progress. The source state summary stays visible.
 - Owner: as today, plus "Zur Prüfung (n)" with "Annehmen" and "Ablehnen", and "Abmelden".
 - Components take an `owner: boolean` prop and emit; they hold no rules.
 
 - [ ] Implement.
-- [ ] Run the gates. Then check by hand with `OWNER_PASSWORD` set and `COLLECT_ENABLED_SOURCES=mock`: visitor view, submit, login, accept, collect, logout, and review focus 5 (delete the session row, click "Suchen"). Check that the browser console shows no 401 loop.
+- [ ] Run the gates. Then check by hand with `OWNER_PASSWORD` set and `COLLECT_ENABLED_SOURCES=mock`: visitor view, submit, login, accept, collect, logout, and review focus 5 (delete the session row, click "Suchen"). Check that the browser console shows no 401 loop. Run `npm run a11y` for both states; no new failure.
 - [ ] Commit: `feat: add login, visitor view and review queue to the web app`
 
 ## Task 6: settings and docs
@@ -130,4 +175,4 @@ User accounts, password change in the app, editing a submission, notification of
 
 ## Deploy note
 
-Set `OWNER_PASSWORD` in the host's `.env` before the first start, or nobody can change anything. The redesign plan names `ApiKeyField.vue`; task 5 removes it.
+Set `OWNER_PASSWORD` in the host's `.env` before the first start, or nobody can change anything. Task 5 removes `ApiKeyField.vue`, which the redesign restyled.

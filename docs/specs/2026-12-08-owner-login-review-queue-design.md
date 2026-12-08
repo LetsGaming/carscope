@@ -29,7 +29,8 @@ visitors. No new npm dependency.
 | Collect from portals (button and routes) | no | yes |
 | Create, edit, delete saved searches | no | yes |
 | Hide, restore, release cars; see held cars | no | yes |
-| Sources, job progress, webhooks, review queue | no | yes |
+| Portal state and time of the last run | yes | yes |
+| Source error texts and switches, job progress, webhooks, review queue | no | yes |
 
 `/api/public/v1/*` does not change. API keys keep working for scripts: a `write`
 key counts as the owner, and webhooks still need `admin`.
@@ -76,8 +77,8 @@ sees the queue with a count. The API key field goes away.
 
 ## Order
 
-Before the redesign plan, with plain controls in the current style. The redesign
-then restyles them.
+After redesign step 5 and its merge, before redesign steps 6 to 8. The new
+controls follow [../design.md](../design.md).
 
 ## Left to the builder
 
