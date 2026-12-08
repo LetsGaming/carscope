@@ -191,3 +191,16 @@ Already against the tells, and worth keeping as behaviour: "beobachtet" versus "
 - Whether users read "x % zum Median" correctly on a mixed-trim search: show real Skyline results to the user and ask which cars are cheap.
 - How Keepa and camelcamelcamel draw gaps: open one product chart with a known out-of-stock period.
 - CLASSIC.COM and mobile.de result layouts: view them by hand.
+
+## 7. Visual check (2026-12-08, approved screenshot run)
+
+One load per page at 1440px, no clicks. This replaces "unverified" for these pages only.
+
+| Page | Seen | Decision for carscope |
+|---|---|---|
+| AutoTempest results | Three columns, real photos at about a quarter of the row, price in a small chip among other chips, one blue for everything | Price must not be one chip among several |
+| AutoScout24 results | Mostly behind a consent dialog. Filter column left, one teal action colour | Nothing about rows |
+| GOV.UK tables | Large heading, one ruled table, numbers right aligned, much space | Rules and alignment group enough without boxes |
+| Visor home | Photo hero, then market cards with "New" tags and green deltas | Marks for what is new are readable at small size |
+| McMaster-Carr | Login wall. Dense header, one green, square controls | Nothing about the catalogue |
+| Geizhals product | Bot check. Not bypassed | Nothing |
