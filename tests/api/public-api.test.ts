@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EMPTY_CRITERIA } from "@carscope/core";
 import { build } from "../../apps/api/src/app.ts";
 import { loadConfig } from "../../apps/api/src/config.ts";
-import { finish } from "./helpers.ts";
+import { finish, ownerHeaders } from "./helpers.ts";
 
 const config = loadConfig({
   DATABASE_FILE: ":memory:", LOG_LEVEL: "silent",
@@ -12,7 +12,7 @@ const config = loadConfig({
 
 async function withSearch(app: Awaited<ReturnType<typeof build>>): Promise<string> {
   const res = await app.inject({
-    method: "POST", url: "/api/searches", payload: { name: "R34", criteria: EMPTY_CRITERIA },
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches", payload: { name: "R34", criteria: EMPTY_CRITERIA },
   });
   return res.json<{ id: string }>().id;
 }
@@ -44,7 +44,7 @@ test("a public vehicle list is clamped to the configured maximum, never to whate
   const app = await build({ config, withScheduler: false });
   t.after(() => app.close());
   const searchId = await withSearch(app);
-  await app.inject({ method: "POST", url: `/api/searches/${searchId}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${searchId}/collect` });
   await finish(app);
 
   const res = await app.inject({ url: `/api/public/v1/searches/${searchId}/vehicles?limit=9999` });
@@ -64,7 +64,7 @@ test("the public vehicle DTO never carries a field the internal one added later"
   const app = await build({ config, withScheduler: false });
   t.after(() => app.close());
   const searchId = await withSearch(app);
-  await app.inject({ method: "POST", url: `/api/searches/${searchId}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${searchId}/collect` });
   await finish(app);
 
   const res = await app.inject({ url: `/api/public/v1/searches/${searchId}/vehicles` });

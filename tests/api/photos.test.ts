@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { EMPTY_CRITERIA } from "@carscope/core";
 import { build } from "../../apps/api/src/app.ts";
 import { loadConfig } from "../../apps/api/src/config.ts";
-import { finish } from "./helpers.ts";
+import { finish, ownerHeaders } from "./helpers.ts";
 
 function workspace(): { dir: string; cleanup: () => void } {
   const dir = mkdtempSync(join(tmpdir(), "carscope-"));
@@ -27,10 +27,10 @@ test("photos are downloaded once and served from local storage", async (t) => {
   t.after(() => app.close());
 
   const id = (await app.inject({
-    method: "POST", url: "/api/searches", payload: { name: "R34", criteria: EMPTY_CRITERIA },
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches", payload: { name: "R34", criteria: EMPTY_CRITERIA },
   })).json<{ id: string }>().id;
 
-  await app.inject({ method: "POST", url: `/api/searches/${id}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${id}/collect` });
   const first = await finish(app);
   assert.equal(first[0]?.photos, 2, "two of three mock cars have photos");
 
@@ -46,7 +46,7 @@ test("photos are downloaded once and served from local storage", async (t) => {
   assert.equal(served.statusCode, 200);
   assert.equal(String(served.headers["content-type"]), "image/png");
 
-  await app.inject({ method: "POST", url: `/api/searches/${id}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${id}/collect` });
   const second = await finish(app);
   assert.equal(second[0]?.photos, 0, "an unchanged image set is not downloaded again");
 });
@@ -91,7 +91,7 @@ test("a car left with only a cover photo is revisited", async (t) => {
   });
   t.after(() => app.close());
 
-  await app.inject({ method: "POST", url: "/api/collect?force=true" });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: "/api/collect?force=true" });
   await finish(app);
 
   const withPhotos = app.db
@@ -120,7 +120,7 @@ test("a fully illustrated car is left alone", async (t) => {
   });
   t.after(() => app.close());
 
-  await app.inject({ method: "POST", url: "/api/collect?force=true" });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: "/api/collect?force=true" });
   await finish(app);
 
   const id = (app.db.prepare("SELECT id FROM vehicles LIMIT 1").get() as { id: string }).id;

@@ -95,8 +95,8 @@ CI runs all four on Node 24 and a change lands when every one is green.
 | Photo download and local serving | Complete, tested |
 | Blocket / SE | Adapter not written. Nothing loads exchange rates yet, so a non-EUR price counts 1:1 as EUR |
 
-There is no authentication by default. `API_KEYS_REQUIRED=true` protects the
-write endpoints only; the read endpoints stay open. carscope is a single-user
-self-hosted tool and assumes a trusted network; exposing it publicly needs an
-authenticating proxy in front. Behind such a proxy, set `TRUST_PROXY` to its address or CIDR range. Hop
+Anyone who can reach carscope can look at the stored cars. Every change and
+every collection needs the owner: set `OWNER_PASSWORD` or issue an API key with
+`npm run keys -- issue <label>`. The web app takes the key under "Quellen".
+Behind a reverse proxy, set `TRUST_PROXY` to its address or CIDR range. Hop
 counts are not accepted; see [docs/operating.md](docs/operating.md).

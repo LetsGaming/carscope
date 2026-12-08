@@ -108,11 +108,11 @@ changes that.
 | `PUBLIC_DEFAULT_LIMIT` | `50` | Items per page on a public list when `?limit=` is absent |
 | `PUBLIC_MAX_LIMIT` | `200` | Hard cap on `?limit=`, regardless of what is asked for |
 | `PUBLIC_CACHE_TTL_MS` | `30000` | How long a public response is memoised; `0` disables caching |
-| `API_KEYS_REQUIRED` | `false` | `true` requires a key on every mutating endpoint (`write`; `admin` for webhooks). Reads stay open |
+| `OWNER_PASSWORD` | unset | The owner login, 12 to 200 characters. Unset: nobody can log in, and changes need an API key |
 | `RATE_LIMIT_WINDOW_MS` | `60000` | The window every rate-limit tier below counts against |
-| `RATE_LIMIT_ANON_MAX` | `30` | Requests per window with no API key |
+| `RATE_LIMIT_ANON_MAX` | `30` | Requests per window to `/api/public/v1/*` with no API key. The viewing routes of `/api/*` have a fixed 120 per minute |
 | `RATE_LIMIT_KEY_MAX` | `600` | Requests per window for any key, scoped or not |
-| `RATE_LIMIT_WRITE_MAX` | `60` | **Has no effect at present:** no route applies the write tier |
+| `RATE_LIMIT_WRITE_MAX` | `60` | Requests per window to each changing route |
 | `WEBHOOK_TIMEOUT_MS` | `10000` | Deadline for one webhook delivery attempt |
 | `WEBHOOK_MAX_ITEMS` | `50` | Vehicles included in one webhook payload |
 | `WEBHOOK_MAX_FAILURES` | `10` | Consecutive failures before a webhook disables itself |
@@ -166,7 +166,7 @@ where `/api/*` is not. Everything else assumes the trusted-network posture
 this project has always had, unless deliberately widened:
 
 ```
-API_KEYS_REQUIRED=true      # write endpoints now need a `write`-scoped key
+OWNER_PASSWORD=...          # at least 12 characters
 npm run keys -- issue "some-dashboard" --scope admin
 ```
 

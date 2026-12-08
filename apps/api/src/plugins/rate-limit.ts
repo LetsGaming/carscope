@@ -1,7 +1,9 @@
 import { isIPv6 } from "node:net";
 import fp from "fastify-plugin";
 import rateLimit from "@fastify/rate-limit";
-import type { FastifyInstance, FastifyRequest } from "fastify";
+import type { FastifyInstance, FastifyRequest, preHandlerAsyncHookHandler } from "fastify";
+import { MINUTE_MS } from "@carscope/core";
+import { isOwner } from "./auth.ts";
 import type { Config } from "../config.ts";
 
 export interface RateLimitTier {
@@ -13,6 +15,8 @@ declare module "fastify" {
   interface FastifyInstance {
     /** Route-level `config.rateLimit` values; a route opts in with one of these. */
     rateLimitTiers: { readonly read: RateLimitTier; readonly write: RateLimitTier };
+    /** The preHandler of the viewing routes. One budget across all of them. */
+    limitViewing: preHandlerAsyncHookHandler;
   }
 }
 
@@ -31,6 +35,8 @@ class RateLimited extends Error {
   readonly code = "rate_limited";
   constructor() { super("too many requests"); }
 }
+
+const VIEWING_ANON_MAX = 120;
 
 const MAPPED_IPV4_GROUPS = "0:0:0:0:0:ffff";
 
@@ -84,4 +90,12 @@ export default fp(async function rateLimitPlugin(app: FastifyInstance, opts: { c
     read: { max: (req: FastifyRequest) => (req.apiKey === null ? cfg.anonMax : cfg.keyMax), timeWindow: cfg.windowMs },
     write: { max: cfg.writeMax, timeWindow: cfg.windowMs },
   });
+
+  // Built once: a route-level `config.rateLimit` would give every route its own budget.
+  app.decorate("limitViewing", app.rateLimit({
+    max: (req: FastifyRequest) => (req.apiKey !== null || isOwner(req) ? cfg.keyMax : VIEWING_ANON_MAX),
+    timeWindow: MINUTE_MS,
+    keyGenerator: (req: FastifyRequest) =>
+      req.apiKey?.id ?? `${req.ownerSession ? "owner" : "ip"}:${addressKey(req.ip)}`,
+  }));
 }, { name: "rateLimit", dependencies: ["auth"] });

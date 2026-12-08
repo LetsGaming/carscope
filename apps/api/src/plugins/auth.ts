@@ -1,6 +1,6 @@
 import fp from "fastify-plugin";
-import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerHookHandler } from "fastify";
-import { hashToken, hasScope, parseScopes, type Scope } from "../services/api-keys.ts";
+import type { FastifyInstance, FastifyRequest, onRequestAsyncHookHandler } from "fastify";
+import { hashToken, hasScope, parseScopes, SCOPE, type Scope } from "../services/api-keys.ts";
 import { readSessionCookie, sessionHash } from "../services/sessions.ts";
 import { Forbidden, Unauthorized } from "../errors.ts";
 import type { Config } from "../config.ts";
@@ -18,12 +18,30 @@ declare module "fastify" {
     ownerSession: boolean;
   }
   interface FastifyInstance {
-    /** A preHandler that 401s with no key and 403s with the wrong scope. */
-    requireScope(scope: Scope): preHandlerHookHandler;
+    /** An `onRequest` hook, so a refused caller's body is never read. */
+    requireScope(scope: Scope): onRequestAsyncHookHandler;
   }
 }
 
 const BEARER_PREFIX = "Bearer ";
+/** Another site cannot send a custom header without a CORS preflight, so a forged write lacks it. */
+const OWNER_REQUEST_HEADER = "x-carscope-request";
+const SAFE_METHODS: ReadonlySet<string> = new Set(["GET", "HEAD"]);
+
+export function isOwner(req: FastifyRequest): boolean {
+  return req.ownerSession || (req.apiKey !== null && hasScope(req.apiKey.scopes, SCOPE.write));
+}
+
+/** An owner session carries every scope; a key only the ones it was issued with. */
+export function assertScope(req: FastifyRequest, scope: Scope): void {
+  if (req.apiKey !== null && hasScope(req.apiKey.scopes, scope)) return;
+  if (req.ownerSession) {
+    if (SAFE_METHODS.has(req.method) || req.headers[OWNER_REQUEST_HEADER] !== undefined) return;
+    throw new Forbidden(`a session write needs the ${OWNER_REQUEST_HEADER} header`);
+  }
+  if (req.apiKey === null) throw new Unauthorized();
+  throw new Forbidden();
+}
 
 export function loginWarnings(config: Config): string[] {
   if (config.ownerPassword === null) return ["OWNER_PASSWORD is not set; nobody can log in"];
@@ -37,9 +55,8 @@ export function loginWarnings(config: Config): string[] {
 /**
  * Resolves `Authorization: Bearer <token>` into `request.apiKey`, once per
  * request, before any route handler runs. A missing or unrecognised header
- * simply leaves `apiKey` null — anonymous access is the default everywhere
- * except behind `requireScope`, and most of the app stays reachable with no
- * key at all (see `Config.apiKeysRequired`).
+ * simply leaves `apiKey` null: anonymous access is for viewing, and everything
+ * else sits behind `requireScope`.
  */
 export default fp(async function auth(app: FastifyInstance, opts: { config: Config }) {
   app.decorateRequest("apiKey", null);
@@ -79,10 +96,6 @@ export default fp(async function auth(app: FastifyInstance, opts: { config: Conf
     req.apiKey = { id: row.id, prefix: row.prefix, scopes: parseScopes(row.scopes) };
   });
 
-  app.decorate("requireScope", (scope: Scope): preHandlerHookHandler =>
-    async (req: FastifyRequest, _reply: FastifyReply) => {
-      if (!opts.config.apiKeysRequired) return;
-      if (req.apiKey === null) throw new Unauthorized();
-      if (!hasScope(req.apiKey.scopes, scope)) throw new Forbidden();
-    });
+  app.decorate("requireScope", (scope: Scope): onRequestAsyncHookHandler =>
+    async (req: FastifyRequest) => { assertScope(req, scope); });
 }, { name: "auth", dependencies: ["storage"] });

@@ -165,14 +165,15 @@ saved-searches-only (no arbitrary criteria — see `docs/http-api.md` on why),
 when anonymous and by key id when keyed. The internal `/api/*` surface still has
 no CORS unless `CORS_ORIGIN` is set.
 
-`API_KEYS_REQUIRED` defaults **false** — every write stays open on the trusted
-network exactly as before, which is what keeps `npm run dev` and the whole
-existing test suite unauthenticated by default. Set it `true` only once the
-origin is actually exposed. Keys are issued only via `npm run keys -- issue`, a
-CLI against the database — never through the API itself, since a key is only as
-trustworthy as whoever can already reach the deployment. Scopes are `write` and
-`admin` (`admin` ⊃ `write`); there is deliberately no `read` scope — a key with
-neither just lifts its holder into the higher rate tier.
+Everything that is not viewing needs the owner: a session from `OWNER_PASSWORD`
+(a write also sends `x-carscope-request`) or a key. `requireScope` always
+enforces; there is no switch to turn it off. A new `/api` route goes into the
+table in `tests/api/auth.test.ts` as visitor or owner, or that test fails. Keys
+are issued only via `npm run keys -- issue`, a CLI against the database, never
+through the API itself, since a key is only as trustworthy as whoever can
+already reach the deployment. Scopes are `write` and `admin` (`admin` includes
+`write`); there is deliberately no `read` scope: a key with neither just lifts
+its holder into the higher rate tier. API tests use `ownerHeaders(app)`.
 
 New-advert notification (webhooks and the `?cursor=` feed) reads from
 `vehicles.rowid`, not `first_seen_at`. Several collector workers resolve
@@ -187,10 +188,8 @@ watermark in `services/webhooks.ts`, after `Promise.all(workers)`.
 
 ## Notes
 
-- Single-user, self-hosted, trusted-network assumption by default — but no
-  longer strictly "no authentication anywhere": see the section above.
-  Anything reachable only at `/api/*` (not `/api/public/v1/*`) still assumes a
-  trusted caller unless `API_KEYS_REQUIRED=true`.
+- Single-user, self-hosted. Visitors may look; only the owner changes data or
+  makes carscope contact a portal (see the section above).
 - Automated collection from these portals is against their terms of service;
   this is built for polite, single-user, self-hosted use — keep that in mind
   for anything touching request rate or concurrency.

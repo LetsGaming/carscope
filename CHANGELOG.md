@@ -8,6 +8,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - **Breaking:** `TRUST_PROXY` no longer accepts a hop count. A bare number such as `1` now stops the server at startup. Set it to the address or CIDR range of your reverse proxy (for example `127.0.0.1` or `172.18.0.0/16`), or to `false`.
+- **Breaking:** every change and every collection needs the owner (a session or an API key). `API_KEYS_REQUIRED` is removed. Visitors can still view, but see no source error texts, postal code or radius, and are limited to 120 requests per minute.
+- Changing routes are now limited by `RATE_LIMIT_WRITE_MAX`.
 - A search holds at most 8 words across make, model and text. A longer one is refused with status 400.
 - The Docker image installs from the committed `package-lock.json` with `npm ci`.
 

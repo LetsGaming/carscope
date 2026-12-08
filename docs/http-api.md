@@ -8,6 +8,9 @@ schema is the validator, the serialiser and the handler's types at once.
 | Method | Path | Returns |
 |---|---|---|
 | `GET` | `/api/health` | `{ status: "ok" }` |
+| `GET` | `/api/session` | `{ owner, loginAvailable }` |
+| `POST` | `/api/session` | Log in with `{ password }` (204, sets the cookie) |
+| `DELETE` | `/api/session` | Log out (204) |
 | `GET` | `/api/searches` | Saved searches |
 | `POST` | `/api/searches` | 201, the created search |
 | `PUT` | `/api/searches/:id` | The updated search |
@@ -141,9 +144,8 @@ app with a different config.
   then the database. The solver holds nothing to close; its clearances are
   in-memory and discarded with the process.
 
-There is no authentication on `/api/*` by default — carscope is still a
-single-user self-hosted tool and assumes a trusted network there. What changed
-is that a second, narrow surface now exists for exposing the data itself.
+Viewing on `/api/*` is open and everything else needs the owner; see "API keys"
+below. The public namespace is a second, narrow surface for the data itself.
 
 ## The public namespace
 
@@ -194,12 +196,17 @@ number and the cursor skips it.
 
 ## API keys
 
-`API_KEYS_REQUIRED` (default `false`) decides whether the write endpoints
-(`POST`/`PUT`/`DELETE /api/searches*`, `DELETE /api/vehicles/:id`,
-`POST /api/vehicles/:id/restore`, `POST /api/vehicles/:id/release`, `POST /api/collect`,
-`PATCH /api/sources/:id`, all of `/api/webhooks`) require a key. With it unset,
-nothing here changes from before — the bundled SPA and every existing script
-keep working on a trusted network exactly as they did.
+Viewing is open: saved searches, cars, car detail, price history, market,
+photos and source state. Everything else needs the owner (an owner session or a
+`write` key): `POST`/`PUT`/`DELETE /api/searches*`, the vehicle changes,
+`GET /api/vehicles?held=true`, `POST` and `GET /api/collect`, `GET /api/events`
+and `PATCH /api/sources/:id`. `/api/webhooks` needs `admin` or a session. No
+identity is 401, a key without the scope is 403, and a session change without
+the `x-carscope-request` header is 403. `EventSource` cannot send a key, so the
+web app polls `GET /api/collect` when the stream is refused.
+
+Visitors get saved searches without `postalCode` and `radiusKm`, and sources
+with `note: null`.
 
 A key is `Authorization: Bearer csk_<prefix>_<secret>`, issued only by
 `npm run keys -- issue <label> [--scope admin] [--expires <iso>]` — a CLI
@@ -255,9 +262,9 @@ plugin's default `errorResponseBuilder` throws whatever it returns, and a
 plain object with no `statusCode` falls through the shared error handler to a
 misleading 500.
 
-Exposing it publicly still needs an authenticating proxy in front if you want
-more than the public namespace reachable, and the write endpoints should stay
-behind `API_KEYS_REQUIRED=true` once they are internet-facing.
+The viewing routes of `/api/*` share one budget: 120 requests per minute per
+address for a visitor, `RATE_LIMIT_KEY_MAX` for the owner and keys. Each
+changing route allows `RATE_LIMIT_WRITE_MAX` per window.
 
 ## Held cars and the cursor
 

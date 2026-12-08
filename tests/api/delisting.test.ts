@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { build } from "../../apps/api/src/app.ts";
 import { loadConfig } from "../../apps/api/src/config.ts";
-import { finish } from "./helpers.ts";
+import { finish, ownerHeaders } from "./helpers.ts";
 
 const config = loadConfig({
   DATABASE_FILE: ":memory:", LOG_LEVEL: "silent",
@@ -13,7 +13,7 @@ test("a vehicle another source is still writing is not retired mid-run", async (
   const app = await build({ config, withScheduler: false });
   t.after(() => app.close());
 
-  await app.inject({ method: "POST", url: "/api/collect?force=true" });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: "/api/collect?force=true" });
   await finish(app);
   const before = (await app.inject({ url: "/api/vehicles" })).json<unknown[]>().length;
   assert.equal(before, 3);
@@ -39,7 +39,7 @@ test("a vehicle whose listings really are gone is retired", async (t) => {
   const app = await build({ config, withScheduler: false });
   t.after(() => app.close());
 
-  await app.inject({ method: "POST", url: "/api/collect?force=true" });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: "/api/collect?force=true" });
   await finish(app);
 
   // A run starting now: everything collected earlier is fair game.
@@ -56,7 +56,7 @@ test("the all-time list carries when an advert ended, the active list omits it",
   const app = await build({ config, withScheduler: false });
   t.after(() => app.close());
 
-  await app.inject({ method: "POST", url: "/api/collect?force=true" });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: "/api/collect?force=true" });
   await finish(app);
   const later = new Date(Date.now() + 60_000).toISOString();
   app.vehicles.markDelisted("mock", [], later, later);

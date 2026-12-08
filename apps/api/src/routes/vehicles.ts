@@ -51,8 +51,14 @@ const VehicleSchema = Type.Object({
 });
 
 const vehicles: FastifyPluginAsyncTypebox = async (app) => {
+  const write = {
+    onRequest: app.requireScope(SCOPE.write),
+    config: { rateLimit: app.rateLimitTiers.write },
+  };
+
   app.get("/:id", {
     schema: { params: IdParams, response: { 200: VehicleSchema, 404: ErrorSchema } },
+    preHandler: app.limitViewing,
   }, async (req) => {
     const vehicle = app.vehicles.findById(req.params.id);
     if (vehicle === null) throw new NotFound("vehicle");
@@ -61,7 +67,7 @@ const vehicles: FastifyPluginAsyncTypebox = async (app) => {
 
   app.delete("/:id", {
     schema: { params: IdParams, response: { 204: Type.Null(), 404: ErrorSchema } },
-    preHandler: app.requireScope(SCOPE.write),
+    ...write,
   }, async (req, reply) => {
     if (!app.vehicles.hide(req.params.id, new Date().toISOString())) throw new NotFound("vehicle");
     reply.code(204);
@@ -70,7 +76,7 @@ const vehicles: FastifyPluginAsyncTypebox = async (app) => {
 
   app.post("/:id/restore", {
     schema: { params: IdParams, response: { 204: Type.Null(), 404: ErrorSchema } },
-    preHandler: app.requireScope(SCOPE.write),
+    ...write,
   }, async (req, reply) => {
     if (!app.vehicles.unhide(req.params.id)) throw new NotFound("vehicle");
     reply.code(204);
@@ -79,7 +85,7 @@ const vehicles: FastifyPluginAsyncTypebox = async (app) => {
 
   app.post("/:id/release", {
     schema: { params: IdParams, response: { 204: Type.Null(), 404: ErrorSchema } },
-    preHandler: app.requireScope(SCOPE.write),
+    ...write,
   }, async (req, reply) => {
     if (!app.vehicles.release(req.params.id, new Date().toISOString())) throw new NotFound("vehicle");
     reply.code(204);
@@ -88,6 +94,7 @@ const vehicles: FastifyPluginAsyncTypebox = async (app) => {
 
   app.get("/:id/prices", {
     schema: { params: IdParams, response: { 200: Type.Array(PriceSchema), 404: ErrorSchema } },
+    preHandler: app.limitViewing,
   }, async (req) => {
     if (app.vehicles.findById(req.params.id) === null) throw new NotFound("vehicle");
     return app.vehicles.priceHistory(req.params.id).map((p) => ({

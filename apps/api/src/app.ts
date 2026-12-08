@@ -1,4 +1,6 @@
-import Fastify, { type FastifyError, type FastifyInstance, type FastifyRequest } from "fastify";
+import Fastify, {
+  type FastifyError, type FastifyInstance, type FastifyRequest, type RouteOptions,
+} from "fastify";
 import cors, { type FastifyCorsOptions } from "@fastify/cors";
 import fastifyStatic from "@fastify/static";
 import { existsSync, mkdirSync } from "node:fs";
@@ -24,6 +26,8 @@ import type { Config } from "./config.ts";
 export interface BuildOptions {
   readonly config: Config;
   readonly withScheduler?: boolean;
+  /** Sees every route as it is registered, so a test can hold the full list. */
+  readonly onRoute?: (route: RouteOptions) => void;
 }
 
 /** The only namespace meant to face the internet; everything else stays internal. */
@@ -47,6 +51,8 @@ export async function build(opts: BuildOptions): Promise<FastifyInstance> {
     ajv: { customOptions: { coerceTypes: false } },
     trustProxy,
   });
+
+  if (opts.onRoute !== undefined) app.addHook("onRoute", opts.onRoute);
 
   // One place maps failures to responses; routes only throw.
   app.setErrorHandler((error: FastifyError, request, reply) => {

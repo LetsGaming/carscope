@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EMPTY_CRITERIA } from "@carscope/core";
 import { build } from "../../apps/api/src/app.ts";
 import { loadConfig } from "../../apps/api/src/config.ts";
-import { finish } from "./helpers.ts";
+import { finish, ownerHeaders } from "./helpers.ts";
 
 const config = loadConfig({
   DATABASE_FILE: ":memory:", LOG_LEVEL: "silent",
@@ -14,10 +14,10 @@ async function seeded(t: { after: (fn: () => unknown) => void }) {
   const app = await build({ config, withScheduler: false });
   t.after(() => app.close());
   const id = (await app.inject({
-    method: "POST", url: "/api/searches",
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches",
     payload: { name: "R34", criteria: EMPTY_CRITERIA },
   })).json<{ id: string }>().id;
-  await app.inject({ method: "POST", url: `/api/searches/${id}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${id}/collect` });
   await finish(app);
   return { app, id };
 }
@@ -93,7 +93,7 @@ test("results carry the fields the list view renders", async (t) => {
 test("a saved search resolves to its own criteria", async (t) => {
   const { app } = await seeded(t);
   const saved = (await app.inject({
-    method: "POST", url: "/api/searches",
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches",
     payload: { name: "Nur günstig", criteria: { ...EMPTY_CRITERIA, priceEur: { min: null, max: 35_000 } } },
   })).json<{ id: string }>();
 
@@ -106,7 +106,7 @@ test("saving a search preserves nulls instead of coercing them to zero", async (
   t.after(() => app.close());
 
   const created = await app.inject({
-    method: "POST", url: "/api/searches",
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches",
     payload: {
       name: "R34",
       criteria: { ...EMPTY_CRITERIA, make: null, priceEur: { min: 25_000, max: null } },
@@ -129,7 +129,7 @@ test("saving a search preserves nulls instead of coercing them to zero", async (
 test("a saved search with an open bound still matches", async (t) => {
   const { app } = await seeded(t);
   const saved = (await app.inject({
-    method: "POST", url: "/api/searches",
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches",
     payload: { name: "offen", criteria: { ...EMPTY_CRITERIA, priceEur: { min: 30_000, max: null } } },
   })).json<{ id: string }>();
 
@@ -143,7 +143,7 @@ test("a search text over eight words is refused", async (t) => {
   const words = (n: number): string => Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
   const market = (n: number) => app.inject({ url: `/api/market?text=${encodeURIComponent(words(n))}` });
   const save = (criteria: object) => app.inject({
-    method: "POST", url: "/api/searches",
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches",
     payload: { name: "lang", criteria: { ...EMPTY_CRITERIA, ...criteria } },
   });
 

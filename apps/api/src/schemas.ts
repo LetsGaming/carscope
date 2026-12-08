@@ -64,10 +64,15 @@ export const ErrorSchema = Type.Object({
 export type SearchBodyType = Static<typeof SearchBody>;
 
 /** Domain objects are readonly; the wire contract is not. Map, never cast. */
-export function toSearchDto(search: SavedSearch): Static<typeof SearchSchema> {
+export function toSearchDto(search: SavedSearch, owner: boolean): Static<typeof SearchSchema> {
   return {
     id: search.id,
     name: search.name,
-    criteria: { ...search.criteria, markets: [...search.criteria.markets] },
+    criteria: {
+      ...search.criteria,
+      markets: [...search.criteria.markets],
+      // Where the owner lives is not for visitors, and stored cars are not filtered by it.
+      ...(owner ? {} : { postalCode: null, radiusKm: null }),
+    },
   };
 }

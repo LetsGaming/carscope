@@ -1,6 +1,8 @@
 import { EMPTY_CRITERIA, convert, identityKey, psToWatt, DAY_MS, HOUR_MS, type Criteria } from "@carscope/core";
 import { join } from "node:path";
 import { openDatabase, transaction } from "../apps/api/src/db/index.ts";
+import { ApiKeyRepository } from "../apps/api/src/repositories/api-keys.ts";
+import { hashToken, scopesToColumn, SCOPE } from "../apps/api/src/services/api-keys.ts";
 
 /** Throwaway databases that force the states the UI has to show. */
 export const SCENARIOS = ["empty", "few", "many"] as const;
@@ -97,5 +99,13 @@ transaction(db, () => {
   record("autoscout24", 30, "ok", null);
   record("autoscout24", 2, "blocked", "Das Portal hat mit einer Bot-Prüfung geantwortet.");
 });
+
+const ownerToken = process.env["STATES_OWNER_TOKEN"];
+if (ownerToken !== undefined) {
+  new ApiKeyRepository(db).insert({
+    prefix: "states", tokenHash: hashToken(ownerToken), label: "states",
+    scopes: scopesToColumn([SCOPE.admin]), expiresAt: null,
+  });
+}
 
 db.close();

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EMPTY_CRITERIA } from "@carscope/core";
 import { build } from "../../apps/api/src/app.ts";
 import { loadConfig } from "../../apps/api/src/config.ts";
-import { finish } from "./helpers.ts";
+import { finish, ownerHeaders } from "./helpers.ts";
 
 const BASE_ENV = { DATABASE_FILE: ":memory:", LOG_LEVEL: "silent", COLLECT_ENABLED_SOURCES: "mock" };
 const config = loadConfig(BASE_ENV);
@@ -13,13 +13,13 @@ test("full slice: create a search, collect, then read market and results", async
   t.after(() => app.close());
 
   const created = await app.inject({
-    method: "POST", url: "/api/searches",
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches",
     payload: { name: "R34 GT-T", criteria: { ...EMPTY_CRITERIA, make: "Nissan", model: "Skyline" } },
   });
   assert.equal(created.statusCode, 201);
   const searchId = created.json<{ id: string }>().id;
 
-  const collected = await app.inject({ method: "POST", url: `/api/searches/${searchId}/collect` });
+  const collected = await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${searchId}/collect` });
   assert.equal(collected.statusCode, 202, "the request returns before the portals do");
   const runs = await finish(app);
   assert.equal(runs[0]?.status, "ok");
@@ -45,14 +45,14 @@ test("collecting twice merges instead of duplicating", async (t) => {
   t.after(() => app.close());
 
   const created = await app.inject({
-    method: "POST", url: "/api/searches",
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches",
     payload: { name: "R34", criteria: EMPTY_CRITERIA },
   });
   const id = created.json<{ id: string }>().id;
 
-  await app.inject({ method: "POST", url: `/api/searches/${id}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${id}/collect` });
   await finish(app);
-  await app.inject({ method: "POST", url: `/api/searches/${id}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${id}/collect` });
   const run = (await finish(app))[0];
   assert.equal(run?.created, 0, "a second pass creates nothing");
   assert.equal(run?.merged, 3);
@@ -65,7 +65,7 @@ test("an inverted range is rejected at the boundary", async (t) => {
   const app = await build({ config, withScheduler: false });
   t.after(() => app.close());
   const res = await app.inject({
-    method: "POST", url: "/api/searches",
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches",
     payload: { name: "bad", criteria: { ...EMPTY_CRITERIA, priceEur: { min: 50_000, max: 10_000 } } },
   });
   assert.equal(res.statusCode, 400);
@@ -96,12 +96,12 @@ test("price history survives repeated collection of a photo-less listing", async
   t.after(() => app.close());
 
   const id = (await app.inject({
-    method: "POST", url: "/api/searches", payload: { name: "R34", criteria: EMPTY_CRITERIA },
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches", payload: { name: "R34", criteria: EMPTY_CRITERIA },
   })).json<{ id: string }>().id;
 
-  await app.inject({ method: "POST", url: `/api/searches/${id}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${id}/collect` });
   await finish(app);
-  await app.inject({ method: "POST", url: `/api/searches/${id}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${id}/collect` });
   await finish(app);
 
   const vehicles = await app.inject({ url: `/api/searches/${id}/vehicles` });
@@ -117,14 +117,14 @@ test("a POST with no body is a client error, not a server fault", async (t) => {
   t.after(() => app.close());
 
   const id = (await app.inject({
-    method: "POST", url: "/api/searches", payload: { name: "R34", criteria: EMPTY_CRITERIA },
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches", payload: { name: "R34", criteria: EMPTY_CRITERIA },
   })).json<{ id: string }>().id;
 
   // What the browser sent before: a JSON content type with nothing behind it.
   const res = await app.inject({
     method: "POST",
     url: `/api/searches/${id}/collect`,
-    headers: { "content-type": "application/json" },
+    headers: { ...ownerHeaders(app), "content-type": "application/json" },
     payload: "",
   });
   assert.equal(res.statusCode, 400, "an empty JSON body must not become a 500");
@@ -136,10 +136,10 @@ test("collecting with no content type at all succeeds", async (t) => {
   t.after(() => app.close());
 
   const id = (await app.inject({
-    method: "POST", url: "/api/searches", payload: { name: "R34", criteria: EMPTY_CRITERIA },
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches", payload: { name: "R34", criteria: EMPTY_CRITERIA },
   })).json<{ id: string }>().id;
 
-  const res = await app.inject({ method: "POST", url: `/api/searches/${id}/collect` });
+  const res = await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${id}/collect` });
   assert.equal(res.statusCode, 202);
 });
 

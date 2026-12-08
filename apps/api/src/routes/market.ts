@@ -10,6 +10,7 @@ import { NotFound } from "../errors.ts";
 import { assertCriteriaValid } from "../validation.ts";
 import { collectionKey, type CollectionJob } from "../plugins/collector.ts";
 import { SCOPE } from "../services/api-keys.ts";
+import { assertScope } from "../plugins/auth.ts";
 import type { MarketReport, PricedResult } from "../services/market.ts";
 
 const DistributionSchema = Type.Object({
@@ -195,7 +196,8 @@ const market: FastifyPluginAsyncTypebox = async (app) => {
    */
   app.post("/collect", {
     schema: { querystring: CriteriaQuery, response: { 202: JobSchema, 400: ErrorSchema } },
-    preHandler: app.requireScope(SCOPE.write),
+    onRequest: app.requireScope(SCOPE.write),
+    config: { rateLimit: app.rateLimitTiers.write },
   }, async (req, reply) => {
     const criteria = criteriaFromQuery(req.query);
     const job = app.startCollection(
@@ -208,6 +210,7 @@ const market: FastifyPluginAsyncTypebox = async (app) => {
 
   app.get("/collect", {
     schema: { response: { 200: Type.Union([JobSchema, Type.Null()]) } },
+    onRequest: app.requireScope(SCOPE.write),
   }, async () => {
     const job = app.currentJob();
     return job === null ? null : toJobDto(job);
@@ -215,6 +218,10 @@ const market: FastifyPluginAsyncTypebox = async (app) => {
 
   app.get("/vehicles", {
     schema: { querystring: CriteriaQuery, response: { 200: Type.Array(ResultSchema), 400: ErrorSchema } },
+    preHandler: [app.limitViewing, async (req) => {
+      // After validation and with the handler's own parser, so no spelling slips past.
+      if (flag(req.query.held, false)) assertScope(req, SCOPE.write);
+    }],
   }, async (req) => {
     const criteria = criteriaFromQuery(req.query);
     return app.market.priced(criteria, flag(req.query.active, true), flag(req.query.held, false)).map(toDto);
@@ -222,6 +229,7 @@ const market: FastifyPluginAsyncTypebox = async (app) => {
 
   app.get("/market", {
     schema: { querystring: CriteriaQuery, response: { 200: MarketSchema, 400: ErrorSchema } },
+    preHandler: app.limitViewing,
   }, async (req) => {
     const criteria = criteriaFromQuery(req.query);
     return toReportDto(app.market.report(criteria, int(req.query.months) ?? DEFAULT_WINDOW_MONTHS));
@@ -232,6 +240,7 @@ const market: FastifyPluginAsyncTypebox = async (app) => {
 export const searchScoped: FastifyPluginAsyncTypebox = async (app) => {
   app.get("/:id/vehicles", {
     schema: { params: IdParams, response: { 200: Type.Array(ResultSchema), 404: ErrorSchema } },
+    preHandler: app.limitViewing,
   }, async (req) => {
     const search = app.searches.findById(req.params.id);
     if (search === null) throw new NotFound("search");
@@ -240,6 +249,7 @@ export const searchScoped: FastifyPluginAsyncTypebox = async (app) => {
 
   app.get("/:id/market", {
     schema: { params: IdParams, response: { 200: MarketSchema, 404: ErrorSchema } },
+    preHandler: app.limitViewing,
   }, async (req) => {
     const search = app.searches.findById(req.params.id);
     if (search === null) throw new NotFound("search");

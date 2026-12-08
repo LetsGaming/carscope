@@ -37,7 +37,6 @@ export interface Config {
     readonly maxLimit: number;
     readonly cacheTtlMs: number;
   };
-  readonly apiKeysRequired: boolean;
   /** Null means nobody can log in. */
   readonly ownerPassword: string | null;
   readonly rateLimit: {
@@ -204,7 +203,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       maxLimit: int(env["PUBLIC_MAX_LIMIT"], 200),
       cacheTtlMs: nonNegativeInt(env["PUBLIC_CACHE_TTL_MS"], 30_000),
     },
-    apiKeysRequired: env["API_KEYS_REQUIRED"] === "true",
     ownerPassword: toOwnerPassword(env["OWNER_PASSWORD"]),
     rateLimit: {
       windowMs: int(env["RATE_LIMIT_WINDOW_MS"], 60_000),

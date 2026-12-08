@@ -1,4 +1,5 @@
 import { spawn, execSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -12,13 +13,17 @@ const PORT = 8400 + Math.floor(Math.random() * 400);
 const BASE = `http://127.0.0.1:${PORT}`;
 const WIDTHS = [360, 544, 1024, 1440];
 const SCENARIOS = ["few", "empty", "many"];
+// The pages are checked as the owner sees them, with every control and source note.
+const OWNER_TOKEN = randomBytes(32).toString("base64url");
 if (shots) mkdirSync(shots, { recursive: true });
 
 execSync(`npx vite build --outDir "${join(work, "web")}" --emptyOutDir`, { cwd: join(root, "apps/web"), stdio: "pipe" });
 
 async function serve(scenario) {
   const data = join(work, scenario);
-  execSync(`node --experimental-strip-types scripts/states.ts "${data}" ${scenario}`, { cwd: root, stdio: "pipe" });
+  execSync(`node --experimental-strip-types scripts/states.ts "${data}" ${scenario}`, {
+    cwd: root, stdio: "pipe", env: { ...process.env, STATES_OWNER_TOKEN: OWNER_TOKEN },
+  });
   const server = spawn(process.execPath, ["--experimental-strip-types", "apps/api/src/server.ts"], {
     cwd: root,
     stdio: "ignore",
@@ -92,6 +97,7 @@ try {
       for (const colorScheme of ["light", "dark"]) {
         for (const width of WIDTHS) {
           const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme });
+          await page.addInitScript((token) => localStorage.setItem("carscope.apiKey", token), OWNER_TOKEN);
           const routes = scenario === "empty" ? ["/"] : ["/", "/fahrzeug/car-2", "/fahrzeug/car-4"];
           const titles = new Set();
           for (const route of routes) {

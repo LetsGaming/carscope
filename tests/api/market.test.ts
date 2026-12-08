@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EMPTY_CRITERIA } from "@carscope/core";
 import { build } from "../../apps/api/src/app.ts";
 import { loadConfig } from "../../apps/api/src/config.ts";
-import { finish } from "./helpers.ts";
+import { finish, ownerHeaders } from "./helpers.ts";
 
 const config = loadConfig({
   DATABASE_FILE: ":memory:", LOG_LEVEL: "silent",
@@ -14,10 +14,10 @@ async function collected(t: { after: (fn: () => unknown) => void }) {
   const app = await build({ config, withScheduler: false });
   t.after(() => app.close());
   const id = (await app.inject({
-    method: "POST", url: "/api/searches",
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches",
     payload: { name: "R34", criteria: EMPTY_CRITERIA },
   })).json<{ id: string }>().id;
-  await app.inject({ method: "POST", url: `/api/searches/${id}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${id}/collect` });
   await finish(app);
   return app;
 }
@@ -66,7 +66,7 @@ test("a search text every stored car matches excludes none", async (t) => {
 test("each saved search reports its own count of cars", async (t) => {
   const app = await collected(t);
   await app.inject({
-    method: "POST", url: "/api/searches",
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches",
     payload: { name: "Nichts", criteria: { ...EMPTY_CRITERIA, text: "Zzz" } },
   });
 

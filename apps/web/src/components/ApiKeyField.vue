@@ -8,7 +8,7 @@ const emit = defineEmits<{ "update:apiKey": [value: string | null] }>();
     <label for="api-key">API-Schlüssel</label>
     <input
       id="api-key" type="password" autocomplete="off" spellcheck="false"
-      placeholder="nur nötig, wenn der Server Schlüssel verlangt"
+      placeholder="zum Suchen und Ändern nötig"
       :value="apiKey ?? ''"
       @change="emit('update:apiKey', ($event.target as HTMLInputElement).value || null)">
     <button v-if="apiKey" type="button" class="clear" @click="emit('update:apiKey', null)">

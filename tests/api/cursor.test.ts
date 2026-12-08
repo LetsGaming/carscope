@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { EMPTY_CRITERIA } from "@carscope/core";
 import { build } from "../../apps/api/src/app.ts";
 import { loadConfig } from "../../apps/api/src/config.ts";
-import { finish } from "./helpers.ts";
+import { finish, ownerHeaders } from "./helpers.ts";
 
 const config = loadConfig({
   DATABASE_FILE: ":memory:", LOG_LEVEL: "silent",
@@ -17,11 +17,11 @@ test("the feed is exactly-once: a second page after a second run returns only th
   t.after(() => app.close());
 
   const created = await app.inject({
-    method: "POST", url: "/api/searches", payload: { name: "x", criteria: EMPTY_CRITERIA },
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches", payload: { name: "x", criteria: EMPTY_CRITERIA },
   });
   const searchId = created.json<{ id: string }>().id;
 
-  await app.inject({ method: "POST", url: `/api/searches/${searchId}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${searchId}/collect` });
   await finish(app);
 
   const first = (await app.inject({ url: `/api/public/v1/searches/${searchId}/feed` })).json<Feed>();
@@ -44,10 +44,10 @@ test("limit truncation returns the remainder next time, with no gap and no repea
   t.after(() => app.close());
 
   const created = await app.inject({
-    method: "POST", url: "/api/searches", payload: { name: "x", criteria: EMPTY_CRITERIA },
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches", payload: { name: "x", criteria: EMPTY_CRITERIA },
   });
   const searchId = created.json<{ id: string }>().id;
-  await app.inject({ method: "POST", url: `/api/searches/${searchId}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${searchId}/collect` });
   await finish(app);
 
   const page1 = (await app.inject({ url: `/api/public/v1/searches/${searchId}/feed?limit=2` })).json<Feed>();

@@ -1,4 +1,5 @@
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
+import { SCOPE } from "../services/api-keys.ts";
 
 const HEARTBEAT_MS = 20_000;
 const TICK_MS = 500;
@@ -19,7 +20,7 @@ const events: FastifyPluginAsyncTypebox = async (app) => {
     open.clear();
   });
 
-  app.get("/events", (req, reply) => {
+  app.get("/events", { onRequest: app.requireScope(SCOPE.write) }, (req, reply) => {
     // Hijacking hands the socket over: Fastify stops tracking the reply, so an
     // open stream can never hold up a graceful shutdown.
     reply.hijack();

@@ -5,7 +5,7 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 import { EMPTY_CRITERIA } from "@carscope/core";
 import { build } from "../../apps/api/src/app.ts";
 import { loadConfig } from "../../apps/api/src/config.ts";
-import { finish } from "./helpers.ts";
+import { finish, ownerHeaders } from "./helpers.ts";
 
 const config = loadConfig({
   DATABASE_FILE: ":memory:", LOG_LEVEL: "silent",
@@ -36,10 +36,10 @@ async function registerSearchAndHook(
   app: Awaited<ReturnType<typeof build>>, url: string,
 ): Promise<{ searchId: string; secret: string }> {
   const created = await app.inject({
-    method: "POST", url: "/api/searches", payload: { name: "x", criteria: EMPTY_CRITERIA },
+    method: "POST", headers: ownerHeaders(app), url: "/api/searches", payload: { name: "x", criteria: EMPTY_CRITERIA },
   });
   const searchId = created.json<{ id: string }>().id;
-  const hook = await app.inject({ method: "POST", url: "/api/webhooks", payload: { searchId, url } });
+  const hook = await app.inject({ method: "POST", headers: ownerHeaders(app), url: "/api/webhooks", payload: { searchId, url } });
   assert.equal(hook.statusCode, 201);
   return { searchId, secret: hook.json<{ secret: string }>().secret };
 }
@@ -52,7 +52,7 @@ test("a collection run that creates cars delivers exactly one signed webhook", a
   t.after(() => app.close());
   const { searchId, secret } = await registerSearchAndHook(app, `http://127.0.0.1:${catcher.port}/hook`);
 
-  await app.inject({ method: "POST", url: `/api/searches/${searchId}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${searchId}/collect` });
   await finish(app);
 
   assert.equal(catcher.deliveries.length, 1);
@@ -79,14 +79,14 @@ test("a run with nothing new since the cursor delivers nothing", async (t) => {
   t.after(() => app.close());
   const { searchId } = await registerSearchAndHook(app, `http://127.0.0.1:${catcher.port}/hook`);
 
-  await app.inject({ method: "POST", url: `/api/searches/${searchId}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${searchId}/collect` });
   await finish(app);
   assert.equal(catcher.deliveries.length, 1);
 
   // The mock adapter's interval suppresses an immediate second run; force it,
   // exactly as the collector-level throttling test does. No new vehicles are
   // created because the same three listings are already known.
-  await app.inject({ method: "POST", url: `/api/searches/${searchId}/collect?force=true` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${searchId}/collect?force=true` });
   await finish(app);
   assert.equal(catcher.deliveries.length, 1, "nothing new means nothing delivered");
 });
@@ -99,7 +99,7 @@ test("a failing endpoint does not advance the cursor, and is retried on the next
   t.after(() => app.close());
   const { searchId } = await registerSearchAndHook(app, `http://127.0.0.1:${catcher.port}/hook`);
 
-  await app.inject({ method: "POST", url: `/api/searches/${searchId}/collect` });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: `/api/searches/${searchId}/collect` });
   await finish(app);
   assert.equal(catcher.deliveries.length, 1, "the delivery was attempted");
 
@@ -120,7 +120,7 @@ test("an ad-hoc collection job never triggers a webhook", async (t) => {
   // adhoc-* ids simply match no `webhooks.search_id`, no id-prefix check needed.
   await registerSearchAndHook(app, `http://127.0.0.1:${catcher.port}/hook`);
 
-  await app.inject({ method: "POST", url: "/api/collect?text=Skyline" });
+  await app.inject({ method: "POST", headers: ownerHeaders(app), url: "/api/collect?text=Skyline" });
   await finish(app);
 
   assert.equal(catcher.deliveries.length, 0);
@@ -130,7 +130,7 @@ test("registering a webhook against an unknown search is a 404", async (t) => {
   const app = await build({ config, withScheduler: false });
   t.after(() => app.close());
   const res = await app.inject({
-    method: "POST", url: "/api/webhooks", payload: { searchId: "nope", url: "http://127.0.0.1:1/hook" },
+    method: "POST", headers: ownerHeaders(app), url: "/api/webhooks", payload: { searchId: "nope", url: "http://127.0.0.1:1/hook" },
   });
   assert.equal(res.statusCode, 404);
 });

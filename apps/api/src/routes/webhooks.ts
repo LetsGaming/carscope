@@ -37,14 +37,19 @@ const toDto = (row: WebhookRow): Static<typeof WebhookSchema> => ({
  * merely-`write`-scoped caller must not have.
  */
 const webhooks: FastifyPluginAsyncTypebox = async (app) => {
+  const write = {
+    onRequest: app.requireScope(SCOPE.admin),
+    config: { rateLimit: app.rateLimitTiers.write },
+  };
+
   app.get("/", {
     schema: { response: { 200: Type.Array(WebhookSchema) } },
-    preHandler: app.requireScope(SCOPE.admin),
+    onRequest: app.requireScope(SCOPE.admin),
   }, async () => app.webhooks.list().map(toDto));
 
   app.post("/", {
     schema: { body: WebhookBody, response: { 201: CreatedWebhookSchema, 404: ErrorSchema } },
-    preHandler: app.requireScope(SCOPE.admin),
+    ...write,
   }, async (req, reply) => {
     if (app.searches.findById(req.body.searchId) === null) throw new NotFound("search");
     const secret = randomBytes(24).toString("base64url");
@@ -55,7 +60,7 @@ const webhooks: FastifyPluginAsyncTypebox = async (app) => {
 
   app.delete("/:id", {
     schema: { params: IdParams, response: { 204: Type.Null(), 404: ErrorSchema } },
-    preHandler: app.requireScope(SCOPE.admin),
+    ...write,
   }, async (req, reply) => {
     if (!app.webhooks.remove(req.params.id)) throw new NotFound("webhook");
     reply.code(204);

@@ -3,11 +3,11 @@ import { Type } from "@sinclair/typebox";
 import { MINUTE_MS } from "@carscope/core";
 import { ErrorSchema } from "../schemas.ts";
 import { Unauthorized } from "../errors.ts";
-import { hasScope, SCOPE } from "../services/api-keys.ts";
 import {
   newSessionToken, readSessionCookie, sessionHash, SESSION_COOKIE, SESSION_TTL_MS, verifyPassword,
 } from "../services/sessions.ts";
 import { addressKey } from "../plugins/rate-limit.ts";
+import { isOwner } from "../plugins/auth.ts";
 import { MAX_OWNER_PASSWORD_LENGTH, type Config } from "../config.ts";
 
 const LOGIN_LIMIT = { max: 5, timeWindow: 15 * MINUTE_MS } as const;
@@ -21,7 +21,7 @@ const session: FastifyPluginAsyncTypebox<{ config: Config }> = async (app, opts)
   app.get("/", {
     schema: { response: { 200: Type.Object({ owner: Type.Boolean(), loginAvailable: Type.Boolean() }) } },
   }, async (req) => ({
-    owner: req.ownerSession || (req.apiKey !== null && hasScope(req.apiKey.scopes, SCOPE.write)),
+    owner: isOwner(req),
     loginAvailable: ownerPassword !== null,
   }));
 
@@ -44,7 +44,10 @@ const session: FastifyPluginAsyncTypebox<{ config: Config }> = async (app, opts)
     return null;
   });
 
-  app.delete("/", { schema: { response: { 204: Type.Null() } } }, async (req, reply) => {
+  app.delete("/", {
+    schema: { response: { 204: Type.Null() } },
+    config: { rateLimit: app.rateLimitTiers.write },
+  }, async (req, reply) => {
     const token = readSessionCookie(req.headers.cookie);
     if (token !== null && ownerPassword !== null) app.sessions.remove(sessionHash(token, ownerPassword));
     reply.code(204).header("set-cookie", cookie("", 0));
