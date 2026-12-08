@@ -7,7 +7,8 @@ import { hasScope, SCOPE } from "../services/api-keys.ts";
 import {
   newSessionToken, readSessionCookie, sessionHash, SESSION_COOKIE, SESSION_TTL_MS, verifyPassword,
 } from "../services/sessions.ts";
-import type { Config } from "../config.ts";
+import { addressKey } from "../plugins/rate-limit.ts";
+import { MAX_OWNER_PASSWORD_LENGTH, type Config } from "../config.ts";
 
 const LOGIN_LIMIT = { max: 5, timeWindow: 15 * MINUTE_MS } as const;
 
@@ -26,11 +27,11 @@ const session: FastifyPluginAsyncTypebox<{ config: Config }> = async (app, opts)
 
   app.post("/", {
     schema: {
-      body: Type.Object({ password: Type.String({ maxLength: 200 }) }),
+      body: Type.Object({ password: Type.String({ maxLength: MAX_OWNER_PASSWORD_LENGTH }) }),
       response: { 204: Type.Null(), 401: ErrorSchema },
     },
     // By address even for a keyed caller: a key must not buy more password tries.
-    config: { rateLimit: { ...LOGIN_LIMIT, keyGenerator: (req) => `ip:${req.ip}` } },
+    config: { rateLimit: { ...LOGIN_LIMIT, keyGenerator: (req) => `ip:${addressKey(req.ip)}` } },
   }, async (req, reply) => {
     if (ownerPassword === null || !(await verifyPassword(req.body.password, ownerPassword))) {
       throw new Unauthorized("wrong password");

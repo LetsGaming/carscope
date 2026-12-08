@@ -1,3 +1,4 @@
+import { isIPv6 } from "node:net";
 import fp from "fastify-plugin";
 import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance, FastifyRequest } from "fastify";
@@ -31,6 +32,32 @@ class RateLimited extends Error {
   constructor() { super("too many requests"); }
 }
 
+const MAPPED_IPV4_GROUPS = "0:0:0:0:0:ffff";
+
+/**
+ * The caller a limit counts. One IPv6 client usually holds a whole /64, so
+ * counting full addresses would hand it a fresh budget on every request.
+ */
+export function addressKey(ip: string): string {
+  const [address = ip] = ip.split("%");
+  if (!isIPv6(address)) return ip;
+  // The URL parser writes every IPv6 spelling in one form, in hex groups only.
+  const canonical = new URL(`http://[${address}]`).hostname.slice(1, -1);
+  const [head = "", tail] = canonical.split("::");
+  const left = head === "" ? [] : head.split(":");
+  const right = tail === undefined || tail === "" ? [] : tail.split(":");
+  const groups = [...left, ...Array<string>(8 - left.length - right.length).fill("0"), ...right];
+  if (groups.slice(0, 6).join(":") === MAPPED_IPV4_GROUPS) {
+    return groups.slice(6)
+      .flatMap((group) => {
+        const value = Number.parseInt(group, 16);
+        return [value >> 8, value & 0xff];
+      })
+      .join(".");
+  }
+  return `${groups.slice(0, 4).join(":")}::/64`;
+}
+
 /**
  * Registered with `global: false`, so a route is limited only when it opts in
  * via `config: { rateLimit: … }` — not by an exclusion list. `/api/events`
@@ -47,7 +74,7 @@ export default fp(async function rateLimitPlugin(app: FastifyInstance, opts: { c
     // `request.apiKey` always exists by the time `keyGenerator` reads it.
     hook: "preHandler",
     timeWindow: cfg.windowMs,
-    keyGenerator: (req: FastifyRequest) => req.apiKey?.id ?? `ip:${req.ip}`,
+    keyGenerator: (req: FastifyRequest) => req.apiKey?.id ?? `ip:${addressKey(req.ip)}`,
     errorResponseBuilder: () => new RateLimited(),
   });
 

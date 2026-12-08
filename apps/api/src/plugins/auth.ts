@@ -25,6 +25,15 @@ declare module "fastify" {
 
 const BEARER_PREFIX = "Bearer ";
 
+export function loginWarnings(config: Config): string[] {
+  if (config.ownerPassword === null) return ["OWNER_PASSWORD is not set; nobody can log in"];
+  if (config.trustProxy !== true) return [];
+  return [
+    "TRUST_PROXY=true lets a caller forge its address and bypass the login limit; "
+    + "set TRUST_PROXY to the addresses or CIDR ranges of your reverse proxy",
+  ];
+}
+
 /**
  * Resolves `Authorization: Bearer <token>` into `request.apiKey`, once per
  * request, before any route handler runs. A missing or unrecognised header
@@ -37,7 +46,7 @@ export default fp(async function auth(app: FastifyInstance, opts: { config: Conf
   app.decorateRequest("ownerSession", false);
 
   const { ownerPassword } = opts.config;
-  if (ownerPassword === null) app.log.warn("OWNER_PASSWORD is not set; nobody can log in");
+  for (const warning of loginWarnings(opts.config)) app.log.warn(warning);
 
   app.addHook("onRequest", async (req: FastifyRequest) => {
     if (ownerPassword === null) return;

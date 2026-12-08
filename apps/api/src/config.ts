@@ -169,11 +169,16 @@ const optional = (value: string | undefined): string | null =>
   value === undefined || value.trim() === "" ? null : value.trim();
 
 const MIN_OWNER_PASSWORD_LENGTH = 12;
+/** Also the limit of the login body: a longer password could never be sent. */
+export const MAX_OWNER_PASSWORD_LENGTH = 200;
 
 function toOwnerPassword(value: string | undefined): string | null {
   const password = optional(value);
   if (password !== null && password.length < MIN_OWNER_PASSWORD_LENGTH) {
     throw new Error(`OWNER_PASSWORD needs at least ${MIN_OWNER_PASSWORD_LENGTH} characters`);
+  }
+  if (password !== null && password.length > MAX_OWNER_PASSWORD_LENGTH) {
+    throw new Error(`OWNER_PASSWORD allows at most ${MAX_OWNER_PASSWORD_LENGTH} characters`);
   }
   return password;
 }

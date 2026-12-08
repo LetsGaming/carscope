@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { FastifyInstance } from "fastify";
 import { build } from "../../apps/api/src/app.ts";
+import { addressKey } from "../../apps/api/src/plugins/rate-limit.ts";
+import { loginWarnings } from "../../apps/api/src/plugins/auth.ts";
 import { loadConfig } from "../../apps/api/src/config.ts";
 import { issueKey, scopesToColumn, SCOPE } from "../../apps/api/src/services/api-keys.ts";
 
@@ -150,4 +152,41 @@ test("the plaintext token is never stored", async (t) => {
   const token = (await cookieFor(app)).split("=")[1];
   const row = app.db.prepare("SELECT token_hash FROM sessions").get();
   assert.notEqual(row?.["token_hash"], token);
+});
+
+test("one IPv6 /64 is one address for the limit", () => {
+  assert.equal(addressKey("2001:db8::1"), addressKey("2001:db8:0:0:ffff::2"));
+  assert.equal(addressKey("2001:DB8:0000::1"), addressKey("2001:db8::1"));
+  assert.equal(addressKey("fe80::1%eth0"), addressKey("fe80::2"));
+  assert.notEqual(addressKey("2001:db8:0:1::1"), addressKey("2001:db8::1"));
+  assert.equal(addressKey("::ffff:192.0.2.7"), "192.0.2.7");
+  assert.equal(addressKey("::ffff:c000:207"), "192.0.2.7");
+  assert.equal(addressKey("192.0.2.7"), "192.0.2.7");
+  assert.equal(addressKey("not an address"), "not an address");
+});
+
+test("login tries from one /64 share the limit", async (t) => {
+  const app = await start(t);
+  const from = (remoteAddress: string) => app.inject({
+    method: "POST", url: "/api/session", remoteAddress, payload: { password: "wrong password here" },
+  });
+  for (let i = 1; i <= 5; i++) assert.equal((await from(`2001:db8::${i}`)).statusCode, 401);
+  assert.equal((await from("2001:db8:0:0:ffff::2")).statusCode, 429);
+  assert.equal((await from("2001:db8:0:1::1")).statusCode, 401);
+});
+
+test("an OWNER_PASSWORD the login body cannot carry stops the start", async (t) => {
+  assert.throws(() => config({ OWNER_PASSWORD: "x".repeat(201) }), /OWNER_PASSWORD/);
+  const longest = "x".repeat(200);
+  const app = await start(t, { OWNER_PASSWORD: longest });
+  assert.equal((await login(app, longest)).statusCode, 204);
+});
+
+test("trusting every proxy with a password set is warned about", () => {
+  const [warning, ...rest] = loginWarnings(config({ TRUST_PROXY: "true" }));
+  assert.match(warning ?? "", /TRUST_PROXY.*CIDR/);
+  assert.deepEqual(rest, []);
+  assert.deepEqual(loginWarnings(config({ TRUST_PROXY: "127.0.0.1" })), []);
+  assert.deepEqual(loginWarnings(config()), []);
+  assert.match(loginWarnings(config({ OWNER_PASSWORD: "", TRUST_PROXY: "true" })).join(), /nobody can log in/);
 });
