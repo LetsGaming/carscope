@@ -8,7 +8,7 @@ import {
 } from "@carscope/core";
 import { isKnownMake, splitMakeModel, type GalleryState, type ResolvedVehicle } from "@carscope/collector";
 import { allRows, changed, getRow, transaction, type Db, type SqlRow } from "../db/index.ts";
-import { buildFilter, HELD_EXCLUDED, HIDDEN_EXCLUDED, NOT_WANTED, textClause, type Param, type ResultRow } from "./filter.ts";
+import { buildFilter, carPrice, HELD_EXCLUDED, HIDDEN_EXCLUDED, NOT_WANTED, textClause, type Param, type ResultRow } from "./filter.ts";
 import {
   toListing, toPhoto, toSnapshot, toVehicle,
   type ListingRow, type PhotoRow, type SnapshotRow, type VehicleRow,
@@ -52,6 +52,8 @@ const CANDIDATE_COLUMNS = `
 export type FeedRow = ResultRow & { seq: number; first_seen_at: string };
 interface SpanRow extends SqlRow { id: string; from_at: string; to_at: string }
 interface PriceRow extends SqlRow { id: string; at: string; amount: number }
+interface EndedRow extends SqlRow { id: string; source_id: string; at: string }
+interface CarPriceRow extends SqlRow { source_id: string; at: string; first_at: string; changes: number }
 interface DetailStateRow extends SqlRow { detail_fetched_at: string | null; photos: number; bare: number; stale: number }
 interface ListingOwnerRow extends SqlRow { vehicle_id: string }
 interface CountRow extends SqlRow { n: number }
@@ -138,29 +140,14 @@ export class VehicleRepository {
       criteria, activeOnly, held ? [] : this.periods(criteria, activeOnly), held, lenient,
     );
     return allRows<ResultRow>(this.#db.prepare(`
-      WITH latest AS (
-        SELECT vehicle_id, base_amount AS amount, MAX(observed_at) AS at
-        FROM price_snapshots GROUP BY vehicle_id
-      ),
-      earliest AS (
-        SELECT vehicle_id, base_amount AS amount, MIN(observed_at) AS at
-        FROM price_snapshots GROUP BY vehicle_id
-      ),
-      changes AS (
-        SELECT vehicle_id, SUM(CASE WHEN prev IS NOT NULL AND prev <> base_amount THEN 1 ELSE 0 END) AS n
-        FROM (
-          SELECT vehicle_id, base_amount,
-                 LAG(base_amount) OVER (PARTITION BY vehicle_id ORDER BY observed_at) AS prev
-          FROM price_snapshots
-        ) GROUP BY vehicle_id
-      )
+      WITH ${carPrice()}
       SELECT
         v.id, v.make, v.model, v.variant, v.body_style, v.first_registration,
         v.mileage_km, v.power_w, v.fuel, v.gearbox, v.seller_type, v.seller_name,
         v.market, v.city, v.postal_code, v.held_reason, v.held_reason,
         latest.amount AS current_price,
-        earliest.amount AS first_price,
-        COALESCE(changes.n, 0) AS price_changes,
+        latest.first_amount AS first_price,
+        latest.changes AS price_changes,
         v.first_listed_at, v.delisted_at,
         CAST(julianday(COALESCE(v.delisted_at, v.last_seen_at))
              - julianday(COALESCE(v.first_listed_at, v.first_seen_at)) AS INTEGER) AS days_listed,
@@ -174,9 +161,7 @@ export class VehicleRepository {
          FROM listings l WHERE l.vehicle_id = v.id) AS sources,
         (SELECT l.url FROM listings l WHERE l.vehicle_id = v.id ORDER BY l.first_seen_at LIMIT 1) AS listing_url
       FROM vehicles v
-      JOIN latest ON latest.vehicle_id = v.id
-      LEFT JOIN earliest ON earliest.vehicle_id = v.id
-      LEFT JOIN changes ON changes.vehicle_id = v.id
+      JOIN latest ON latest.vehicle_id = v.id AND latest.pick = 1
       WHERE ${where}
       ORDER BY v.last_seen_at DESC
     `), ...params);
@@ -193,10 +178,7 @@ export class VehicleRepository {
   since(criteria: Criteria, cursor: number, limit: number): { items: FeedRow[]; nextCursor: number | null } {
     const { where, params } = buildFilter(criteria, true);
     const rows = allRows<FeedRow>(this.#db.prepare(`
-      WITH latest AS (
-        SELECT vehicle_id, base_amount AS amount, MAX(observed_at) AS at
-        FROM price_snapshots GROUP BY vehicle_id
-      )
+      WITH ${carPrice()}
       SELECT
         v.rowid AS seq,
         v.id, v.make, v.model, v.variant, v.body_style, v.first_registration,
@@ -214,7 +196,7 @@ export class VehicleRepository {
         (SELECT group_concat(DISTINCT l.source_id) FROM listings l WHERE l.vehicle_id = v.id) AS sources,
         (SELECT l.url FROM listings l WHERE l.vehicle_id = v.id ORDER BY l.first_seen_at LIMIT 1) AS listing_url
       FROM vehicles v
-      JOIN latest ON latest.vehicle_id = v.id
+      JOIN latest ON latest.vehicle_id = v.id AND latest.pick = 1
       WHERE v.rowid > ? AND ${where}
       ORDER BY v.rowid
       LIMIT ?
@@ -235,22 +217,32 @@ export class VehicleRepository {
              COALESCE(v.delisted_at, v.last_seen_at) AS to_at
       FROM vehicles v WHERE ${where.replaceAll("latest.amount", "NULL")}
     `), ...params);
-    const snapshots = allRows<PriceRow>(this.#db.prepare(`
-      SELECT ps.vehicle_id AS id, ps.observed_at AS at, ps.base_amount AS amount
+    const snapshots = allRows<PriceRow & { source_id: string }>(this.#db.prepare(`
+      SELECT ps.vehicle_id AS id, ps.source_id, ps.observed_at AS at, ps.base_amount AS amount
       FROM price_snapshots ps JOIN vehicles v ON v.id = ps.vehicle_id
       WHERE ${where.replaceAll("latest.amount", "NULL")} AND ps.base_amount >= ?
       ORDER BY ps.observed_at
     `), ...params, PLACEHOLDER_PRICE_BELOW_EUR);
 
-    const byCar = new Map<string, { observedAt: string; baseAmount: number }[]>();
+    const ended = allRows<EndedRow>(this.#db.prepare(`
+      SELECT vehicle_id AS id, source_id, MAX(delisted_at) AS at
+      FROM listings GROUP BY vehicle_id, source_id HAVING COUNT(*) = COUNT(delisted_at)
+    `));
+    const endedByCar = new Map<string, Map<string, string>>();
+    for (const r of ended) endedByCar.set(r.id, (endedByCar.get(r.id) ?? new Map()).set(r.source_id, r.at));
+
+    const byCar = new Map<string, { sourceId: string; observedAt: string; baseAmount: number }[]>();
     for (const r of snapshots) {
       const list = byCar.get(r.id) ?? [];
-      list.push({ observedAt: r.at, baseAmount: r.amount });
+      list.push({ sourceId: r.source_id, observedAt: r.at, baseAmount: r.amount });
       byCar.set(r.id, list);
     }
     const { min, max } = criteria.priceEur;
     return monthlyObservations(
-      cars.map((c) => ({ vehicleId: c.id, from: c.from_at, to: c.to_at, prices: byCar.get(c.id) ?? [] })),
+      cars.map((c) => ({
+        vehicleId: c.id, from: c.from_at, to: c.to_at,
+        prices: byCar.get(c.id) ?? [], endedAt: endedByCar.get(c.id) ?? new Map<string, string>(),
+      })),
       sinceIso,
     ).filter((o) => (min === null || o.baseAmount >= min) && (max === null || o.baseAmount <= max));
   }
@@ -891,11 +883,11 @@ export class VehicleRepository {
    */
   #reassess(vehicleId: string): boolean {
     const row = getRow<HoldRow>(this.#db.prepare(`
-      SELECT v.make, v.model, v.description, v.held_reason, v.held_released_at,
-        (SELECT ps.base_amount FROM price_snapshots ps
-         WHERE ps.vehicle_id = v.id ORDER BY ps.observed_at DESC LIMIT 1) AS price
-      FROM vehicles v WHERE v.id = ?
-    `), vehicleId);
+      WITH ${carPrice("WHERE vehicle_id = ?")}
+      SELECT v.make, v.model, v.description, v.held_reason, v.held_released_at, latest.amount AS price
+      FROM vehicles v LEFT JOIN latest ON latest.vehicle_id = v.id AND latest.pick = 1
+      WHERE v.id = ?
+    `), vehicleId, vehicleId);
     if (row === undefined) return false;
 
     const listings = allRows<HoldListingRow>(this.#db.prepare(
@@ -1140,24 +1132,23 @@ export class VehicleRepository {
     ), row.id).map((l) => toListing(l, photos));
 
     const prices = snapshots.map(toSnapshot);
-    const first = prices[0];
-    const current = prices[prices.length - 1];
+    const price = getRow<CarPriceRow>(this.#db.prepare(`
+      WITH ${carPrice("WHERE vehicle_id = ?")}
+      SELECT source_id, at, first_at, changes FROM latest WHERE pick = 1
+    `), row.id);
+    const seenAt = (at: string | undefined): PriceSnapshot | undefined =>
+      prices.find((p) => p.sourceId === price?.source_id && p.observedAt === at);
     const fallback: PriceSnapshot = {
       vehicleId: row.id, observedAt: row.first_seen_at, sourceId: UNKNOWN_SOURCE,
       amount: 0, currency: BASE_CURRENCY, baseAmount: 0, rate: 1,
     };
 
-    let changes = 0;
-    for (let i = 1; i < prices.length; i += 1) {
-      if (prices[i]?.baseAmount !== prices[i - 1]?.baseAmount) changes += 1;
-    }
-
     const end = row.delisted_at ?? row.last_seen_at;
     return {
       ...toVehicle(row),
-      currentPrice: current ?? fallback,
-      firstPrice: first ?? fallback,
-      priceChangeCount: changes,
+      currentPrice: seenAt(price?.at) ?? fallback,
+      firstPrice: seenAt(price?.first_at) ?? fallback,
+      priceChangeCount: price?.changes ?? 0,
       daysListed: Math.max(0, Math.round((Date.parse(end) - Date.parse(row.first_seen_at)) / DAY_MS)),
       listings,
       photos,

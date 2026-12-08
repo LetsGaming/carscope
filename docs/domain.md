@@ -72,6 +72,19 @@ flip between runs. The only exception is `first_registration`, where "1998-08"
 replaces "1998" because it is the same fact stated more precisely. Prices are
 never merged; they belong to a listing and live per source in `price_snapshots`.
 
+The price of a car is the lowest latest price among the portals that still have a
+live advert for it. For an ended car it is the lowest latest price of all its
+sources. The first price shown is the first one of the same portal, and price
+changes are counted per portal, so two portals that ask different amounts are not
+a change. A placeholder (under 100 EUR) counts only when the car has nothing
+else. The list, the public feed, the detail page, the price filter and the holds
+use one definition (`carPrice` in `apps/api/src/repositories/filter.ts`).
+
+Prices are stored per portal, not per advert. Two live adverts of one car on one
+portal share one series, and the one read last gives that portal's price.
+Duplicate matching does not use this rule: it compares with the price stored
+last.
+
 Location can be narrowed two ways, and they combine:
 
 Collecting is deliberately broader than searching. An adapter that cannot express
@@ -309,8 +322,8 @@ number on the windscreen. Watts round-trip both units exactly; the UI shows PS.
 - **History cannot be backfilled.** Nothing public exposes historical asking
   prices. The database starts empty and accumulates from the first run.
 - **A car counts once per month.** The monthly history takes, for each car and
-  each month it was for sale, the price in effect (the last one seen up to the
-  month end or the end of the sale). It used to count every sighting, so a car
+  each month it was for sale, the price in effect at the month end or the end of
+  the sale: the lowest among the portals listing it then. It used to count every sighting, so a car
   listed for 60 days weighed as much as thirty cars listed for two, and the
   median followed the car that stayed longest. The sample size and the
   confidence rating count cars too.

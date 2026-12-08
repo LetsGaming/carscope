@@ -1,4 +1,4 @@
-import { HOLD, modelTerms, psToWatt, searchWords, type Criteria, type Period } from "@carscope/core";
+import { HOLD, PLACEHOLDER_PRICE_BELOW_EUR, modelTerms, psToWatt, searchWords, type Criteria, type Period } from "@carscope/core";
 import { splitMakeModel } from "@carscope/collector";
 import type { SqlRow } from "../db/index.ts";
 
@@ -33,6 +33,48 @@ export const HELD_EXCLUDED = "v.held_reason IS NULL";
 
 /** A wanted ad never takes part in matching: it describes a search, not a car. */
 export const NOT_WANTED = `(v.held_reason IS NULL OR v.held_reason <> '${HOLD.wanted}')`;
+
+/**
+ * The one definition of what a car costs, as the CTE `latest` (take `pick = 1`):
+ * the lowest latest price among the portals that still list it, or among all of
+ * them when none does. `first_at` and `first_amount` belong to the portal that
+ * gives the price, and changes are counted per portal, so two portals asking
+ * different amounts are not a price change. Placeholder rows count only for a
+ * car that has nothing else. `scope` narrows the snapshots read.
+ */
+export const carPrice = (scope: "" | "WHERE vehicle_id = ?" = ""): string => `
+  snapshot AS (
+    SELECT vehicle_id, source_id, observed_at, base_amount,
+           base_amount >= ${PLACEHOLDER_PRICE_BELOW_EUR} AS is_real,
+           MAX(base_amount >= ${PLACEHOLDER_PRICE_BELOW_EUR}) OVER (PARTITION BY vehicle_id) AS has_real
+    FROM price_snapshots ${scope}
+  ),
+  step AS (
+    SELECT vehicle_id, source_id, observed_at, base_amount,
+           LAG(base_amount) OVER source AS previous,
+           FIRST_VALUE(base_amount) OVER source AS first_amount,
+           FIRST_VALUE(observed_at) OVER source AS first_at,
+           ROW_NUMBER() OVER (PARTITION BY vehicle_id, source_id ORDER BY observed_at DESC) AS age
+    FROM snapshot WHERE is_real = has_real
+    WINDOW source AS (PARTITION BY vehicle_id, source_id ORDER BY observed_at)
+  ),
+  per_source AS (
+    SELECT vehicle_id, source_id,
+           MAX(CASE WHEN age = 1 THEN base_amount END) AS amount,
+           MAX(CASE WHEN age = 1 THEN observed_at END) AS at,
+           MAX(first_amount) AS first_amount,
+           MAX(first_at) AS first_at,
+           SUM(previous IS NOT NULL AND previous <> base_amount) AS changes,
+           EXISTS (SELECT 1 FROM listings l WHERE l.vehicle_id = step.vehicle_id
+                   AND l.source_id = step.source_id AND l.delisted_at IS NULL) AS live
+    FROM step GROUP BY vehicle_id, source_id
+  ),
+  latest AS (
+    SELECT vehicle_id, source_id, amount, at, first_amount, first_at,
+           SUM(changes) OVER (PARTITION BY vehicle_id) AS changes,
+           ROW_NUMBER() OVER (PARTITION BY vehicle_id ORDER BY live DESC, amount, first_at, source_id) AS pick
+    FROM per_source
+  )`;
 
 const YEAR ="CAST(substr(v.first_registration, 1, 4) AS INTEGER)";
 

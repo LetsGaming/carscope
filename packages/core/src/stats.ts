@@ -71,7 +71,9 @@ export interface CarHistory {
   readonly from: string;
   readonly to: string;
   /** Asking prices over time, oldest first. */
-  readonly prices: readonly Observation[];
+  readonly prices: readonly (Observation & { readonly sourceId?: string })[];
+  /** When each source's last advert ended; a source that is absent still lists the car. */
+  readonly endedAt?: ReadonlyMap<string, string>;
 }
 
 const monthEnd = (month: string): string => {
@@ -85,8 +87,9 @@ const nextMonth = (month: string): string => {
 };
 
 /**
- * The price a car asked in each month it was for sale: the last price seen up to
- * the end of that month or the end of its sale, whichever comes first. A car
+ * The price a car asked in each month it was for sale, as of the end of that month
+ * or the end of its sale, whichever comes first: the lowest of the last prices of
+ * the sources listing it then, or of all sources when none did. A car
  * counts once per month however often it was seen. Counting sightings made a car
  * listed for 60 days weigh as much as thirty cars listed for two, and the
  * monthly median followed whichever car stayed longest.
@@ -106,12 +109,15 @@ export function monthlyObservations(
     const lastMonth = monthOf(car.to);
     for (let month = startMonth; month <= lastMonth; month = nextMonth(month)) {
       const cutoff = monthEnd(month) < car.to ? monthEnd(month) : car.to;
-      let asked = first;
+      const bySource = new Map<string, number>();
       for (const price of car.prices) {
-        if (price.observedAt <= cutoff) asked = price;
-        else break;
+        if (price.observedAt > cutoff) break;
+        bySource.set(price.sourceId ?? "", price.baseAmount);
       }
-      out.push({ vehicleId: car.vehicleId, baseAmount: asked.baseAmount, observedAt: `${month}-01T00:00:00.000Z` });
+      const listed = [...bySource].filter(([source]) => (car.endedAt?.get(source) ?? cutoff) >= cutoff);
+      const asked = (listed.length > 0 ? listed : [...bySource]).map(([, amount]) => amount);
+      const baseAmount = asked.length > 0 ? Math.min(...asked) : first.baseAmount;
+      out.push({ vehicleId: car.vehicleId, baseAmount, observedAt: `${month}-01T00:00:00.000Z` });
     }
   }
   return out;

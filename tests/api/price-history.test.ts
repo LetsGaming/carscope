@@ -72,3 +72,97 @@ test("a long-lived car does not outweigh short-lived ones in the monthly history
   assert.equal(Math.round(september?.p50 ?? 0), 40_000);
   assert.equal(report.confidence, 1, "four cars earn the lowest rating, not five stars");
 });
+
+/** One advert of the same car on `source`, put on `carId` when the car already exists. */
+function advert(
+  vehicles: VehicleRepository, source: string, price: number, atMs: number, carId?: string,
+): string {
+  const at = new Date(atMs).toISOString();
+  const raw: RawListing = {
+    sourceListingId: `${source}-car`, url: `https://example.test/${source}`, title: "Nissan Skyline R34 GTT",
+    price, currency: "EUR", photoUrls: [],
+    attributes: { make: "Nissan", model: "Skyline", market: "DE", mileageKm: 100_000, city: "Mainz" },
+  };
+  const id = carId ?? vehicles.resolve(raw, adapter(source), null, at, "DE").vehicle.id;
+  vehicles.upsertListing(id, raw, adapter(source), at, "s");
+  vehicles.recordPrice({
+    vehicleId: id, observedAt: at, sourceId: source, amount: price, currency: "EUR", baseAmount: price, rate: 1,
+  });
+  return id;
+}
+
+/** What the list, the feed and the detail each say the car costs. */
+function priced(vehicles: VehicleRepository, id: string) {
+  const row = vehicles.search(EMPTY_CRITERIA, false).find((r) => r.id === id);
+  const car = vehicles.findById(id);
+  return {
+    list: row?.current_price, listFirst: row?.first_price, listChanges: row?.price_changes,
+    feed: vehicles.since(EMPTY_CRITERIA, 0, 10).items.find((r) => r.id === id)?.current_price,
+    detail: car?.currentPrice.baseAmount, detailFirst: car?.firstPrice.baseAmount, detailChanges: car?.priceChangeCount,
+  };
+}
+
+const steady = (price: number) => ({
+  list: price, listFirst: price, listChanges: 0, feed: price, detail: price, detailFirst: price, detailChanges: 0,
+});
+
+for (const order of [["autoscout24", "kleinanzeigen"], ["kleinanzeigen", "autoscout24"]] as const) {
+  test(`a car on two portals costs the cheaper price and never changed, ${order[1]} read last`, (t) => {
+    const { vehicles } = setup(t);
+    const price = { autoscout24: 40_000, kleinanzeigen: 41_000 };
+    let id: string | undefined;
+    for (let run = 0; run < 3; run += 1) {
+      for (const [i, source] of order.entries()) id = advert(vehicles, source, price[source], START + run * DAY + i, id);
+    }
+    assert.ok(id);
+    assert.deepEqual(priced(vehicles, id), steady(40_000));
+  });
+}
+
+test("when the cheaper advert ends, the car costs what the live one asks", (t) => {
+  const { vehicles } = setup(t);
+  const id = advert(vehicles, "autoscout24", 40_000, START);
+  advert(vehicles, "kleinanzeigen", 41_000, START + 1, id);
+  const later = new Date(START + DAY).toISOString();
+
+  vehicles.markDelisted("autoscout24", "s", [], later, later);
+
+  assert.equal(priced(vehicles, id).list, 41_000);
+  assert.equal(priced(vehicles, id).detail, 41_000);
+  assert.equal(vehicles.search({ ...EMPTY_CRITERIA, priceEur: { min: null, max: 40_500 } }, false).length, 0);
+
+  vehicles.markDelisted("kleinanzeigen", "s", [], later, new Date(START + 2 * DAY).toISOString());
+  assert.equal(priced(vehicles, id).list, 40_000, "an ended car: the lowest of all its sources");
+  assert.equal(priced(vehicles, id).detail, 40_000);
+});
+
+test("a drop in one portal counts once", (t) => {
+  const { vehicles } = setup(t);
+  const id = advert(vehicles, "autoscout24", 40_000, START);
+  advert(vehicles, "kleinanzeigen", 41_000, START + 1, id);
+  advert(vehicles, "kleinanzeigen", 39_000, START + DAY, id);
+  advert(vehicles, "autoscout24", 40_000, START + DAY + 1, id);
+
+  assert.deepEqual(priced(vehicles, id), {
+    list: 39_000, listFirst: 41_000, listChanges: 1, feed: 39_000,
+    detail: 39_000, detailFirst: 41_000, detailChanges: 1,
+  });
+});
+
+test("a placeholder from one portal is not the cheapest price of a car with a real one", (t) => {
+  const { vehicles } = setup(t);
+  const id = advert(vehicles, "kleinanzeigen", 1, START);
+  advert(vehicles, "autoscout24", 40_000, START + 1, id);
+
+  assert.deepEqual(priced(vehicles, id), steady(40_000));
+});
+
+test("the monthly history takes the cheapest advert that was live, whichever ran last", (t) => {
+  const { vehicles, market } = setup(t);
+  const id = advert(vehicles, "autoscout24", 40_000, START);
+  advert(vehicles, "kleinanzeigen", 41_000, START + 1, id);
+  // Seen again as a known advert, which moves the car's last sighting past both prices.
+  advert(vehicles, "kleinanzeigen", 41_000, START + DAY);
+
+  assert.equal(market.report(EMPTY_CRITERIA, 24).series.find((p) => p.month === "2026-09")?.p50, 40_000);
+});

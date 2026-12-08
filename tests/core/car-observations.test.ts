@@ -84,3 +84,16 @@ test("months before the window are not reported", () => {
   assert.deepEqual(rows.map((r) => r.observedAt.slice(0, 7)), ["2026-03", "2026-04"]);
   assert.equal(summarise([]).n, 0);
 });
+
+test("a month is priced by the cheapest portal still listing the car then", () => {
+  const car: CarHistory = {
+    vehicleId: "x", from: "2026-08-01", to: "2026-10-20T00:00:00.000Z",
+    prices: [
+      { sourceId: "a", observedAt: "2026-08-01T10:00:00.000Z", baseAmount: 40_000 },
+      { sourceId: "b", observedAt: "2026-08-02T10:00:00.000Z", baseAmount: 41_000 },
+    ],
+    endedAt: new Map([["a", "2026-09-15T00:00:00.000Z"]]),
+  };
+
+  assert.deepEqual(monthlyObservations([car], "2026-01-01").map((r) => r.baseAmount), [40_000, 41_000, 41_000]);
+});
