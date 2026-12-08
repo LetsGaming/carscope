@@ -28,7 +28,7 @@ function setup(pages: (page: number) => ListPage) {
   const store: CollectorStore = {
     resolveVehicle: (raw) => ({ vehicle: { id: raw.sourceListingId } as never, created: true }),
     upsertListing() {}, recordPrice() {},
-    markDelisted: (_s, seen) => { delisted.push([...seen]); return 0; },
+    markDelisted: (_s, _q, seen) => { delisted.push([...seen]); return 0; },
     savePhotos() {}, setImageHash() {}, saveDetail() {}, needsDetail: () => false, recordRun() {},
   };
   const http = {

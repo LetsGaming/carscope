@@ -25,7 +25,7 @@ function twoAdverts(vehicles: VehicleRepository) {
       attributes: { make: "Nissan", model: "Skyline", market: "DE", postalCode: "42499", ...over },
     };
     const { vehicle } = vehicles.resolve(raw, adapter("autoscout24"), null, at, "DE");
-    vehicles.upsertListing(vehicle.id, raw, adapter("autoscout24"), at);
+    vehicles.upsertListing(vehicle.id, raw, adapter("autoscout24"), at, "s");
     vehicles.recordPrice({
       vehicleId: vehicle.id, observedAt: at, sourceId: "autoscout24",
       amount: price, currency: "EUR", baseAmount: price, rate: 1,
@@ -43,7 +43,7 @@ test("after a merge the live advert's facts win, the lower rowid survives", (t) 
   const vehicles = repo(t);
   const { older, live } = twoAdverts(vehicles);
   assert.notEqual(older, live);
-  vehicles.markDelisted("autoscout24", ["new"], LATER, LATER);
+  vehicles.markDelisted("autoscout24", "s", ["new"], LATER, LATER);
 
   vehicles.mergeInto(older, live);
 
@@ -75,7 +75,7 @@ test("two prices seen at the same instant both survive a merge", (t) => {
     vehicleId: older, observedAt: LATER, sourceId: "autoscout24",
     amount: 26_990, currency: "EUR", baseAmount: 26_990, rate: 1,
   });
-  vehicles.markDelisted("autoscout24", ["new"], LATER, LATER);
+  vehicles.markDelisted("autoscout24", "s", ["new"], LATER, LATER);
 
   vehicles.mergeInto(older, live);
 

@@ -199,6 +199,8 @@ The web app still works for the owner through the API key field until task 5.
 - [ ] Implement, run the gates, update the "Known defect" paragraph in `docs/domain.md`.
 - [ ] Commit: `fix: end an advert only when a search that saw it no longer does` (`Fixes #1`)
 
+Deviation: `listing_searches` also has `missed_at`. Without it, a car of two saved searches ends and revives from run to run. A miss ends an advert only when no saved search has an unmissed pair; one-off searches never hold an advert, because they may never run again.
+
 ## Task 6b: keep photos when a car is on two portals (BUG-002)
 
 **Files:** create `db/migrations/011_listing_image_hash.sql`; modify `packages/collector/src/{runner,ports}.ts`, `apps/api/src/services/store.ts`, `repositories/vehicles.ts`; test `tests/collector/photos.test.ts`, `tests/api/photos.test.ts`.

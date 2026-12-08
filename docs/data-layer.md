@@ -23,7 +23,7 @@ background rather than inside a handler.
 
 `searches`, `vehicles`, `listings`, `price_snapshots`, `photos`, `runs`,
 `fx_rates`, `source_settings`, `lookup_cache`, `api_keys`, `webhooks`,
-`sessions`, `search_submissions`, plus `schema_migrations`. Indexes cover the columns the filter sorts and searches on.
+`sessions`, `search_submissions`, `listing_searches`, plus `schema_migrations`. Indexes cover the columns the filter sorts and searches on.
 
 `api_keys` and `webhooks` were added in `002_public_api.sql` — `001_init.sql`
 is frozen by its checksum, so a schema change is always a new numbered file,
@@ -43,6 +43,10 @@ owner password, with its expiry. The token itself is not stored.
 `search_submissions` (`009_search_submissions.sql`) holds visitors' proposed
 searches. It is separate from `searches`, so nothing in it reaches the scheduler
 or the public list.
+`listing_searches` (`010_listing_searches.sql`) holds which search saw which
+advert, and when that search last missed it. `search_id` has no foreign key,
+because one-off searches have no row in `searches`. Delisting reads it (see
+`domain.md`).
 
 Two shapes carry the model:
 

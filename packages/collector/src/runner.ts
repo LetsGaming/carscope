@@ -101,7 +101,10 @@ export async function collect(
   }
 
   // A read that stopped early did not see every car, and a car it did not see is not a car that left.
-  const delisted = complete ? deps.store.markDelisted(adapter.id, seenIds, deps.now().toISOString(), startedAt) : 0;
+  // An empty answer is more often a broken parser or query than a market that emptied.
+  const delisted = complete && status === RUN_STATUS.ok && seenIds.length > 0
+    ? deps.store.markDelisted(adapter.id, search.id, seenIds, deps.now().toISOString(), startedAt)
+    : 0;
   if (totals.dropped > 0) {
     notes.push(`${String(totals.dropped)} Treffer nachträglich aussortiert`);
   }
@@ -193,7 +196,7 @@ async function collectMarket(
 
       // Recorded before anything slow: between creating a vehicle and giving it
       // a listing, it looks abandoned to the delisting sweep.
-      deps.store.upsertListing(resolved.vehicle.id, raw, adapter, observedAt);
+      deps.store.upsertListing(resolved.vehicle.id, raw, adapter, observedAt, search.id);
       const money = convert(raw.price, adapter.currency, deps.options.rateToBase(raw.currency));
       deps.store.recordPrice({
         vehicleId: resolved.vehicle.id,

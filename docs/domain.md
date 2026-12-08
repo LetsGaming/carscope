@@ -253,10 +253,34 @@ keep that from retiring cars that are simply mid-collection:
   collect concurrently, so an unscoped sweep lets one source retire a car another
   source is still writing.
 
-Known defect: the listing sweep is limited to the source, not to the search. A
-complete run of one search ends every listing of that source that it did not
-see, including the listings of other searches. A skipped source or an empty
-result does the same.
+A run can only end adverts that its own search has seen before.
+`listing_searches` records each such pair. After a complete run of one search on
+one source:
+
+1. Each advert the search recorded and did not see now is marked as missed. A
+   later sighting clears the mark.
+2. A missed advert ends when no saved search has an unmissed pair for it. So a
+   car that two saved searches saw ends only after both missed it, and does not
+   switch between ended and live from run to run.
+
+A one-off search (a manual "Suchen", id `adhoc-...`) never holds an advert live,
+because it may never run again. It can end an advert it saw before, if no saved
+search holds that advert.
+
+A run ends nothing when it was incomplete, skipped, covered no market or saw no
+advert. Changing the criteria of a saved search, or deleting it, removes its
+pairs.
+
+Limits:
+
+- A search whose last car is sold gets an empty result, so that car stays live.
+  Its pair stays unmissed and also holds the advert against other searches.
+- A saved search that never completes a run (page limit, blocked source) keeps
+  holding the adverts it saw once.
+- An advert that only one-off searches saw can end although another one-off
+  search with wider criteria would still find it. The next sighting revives it.
+- Adverts stored before `listing_searches` existed have no pair and stay live
+  until a search records them.
 
 Retiring a car removes it from active results and keeps every price ever observed
 for it, which is the part the market view is built on.

@@ -418,7 +418,13 @@ export class VehicleRepository {
     return { vehicle: toVehicle(this.#require(id)), created: true };
   }
 
-  upsertListing(vehicleId: string, raw: RawListing, adapter: SourceAdapter, now: string): void {
+  upsertListing(
+    vehicleId: string,
+    raw: RawListing,
+    adapter: SourceAdapter,
+    now: string,
+    searchId?: string,
+  ): void {
     this.#db.prepare(`
       INSERT INTO listings (id, vehicle_id, source_id, source_listing_id, url, title, first_seen_at, last_seen_at)
       VALUES (?,?,?,?,?,?,?,?)
@@ -431,6 +437,13 @@ export class VehicleRepository {
       randomUUID(), vehicleId, adapter.id,
       raw.sourceListingId, raw.url, raw.title, now, now,
     );
+    if (searchId !== undefined) {
+      this.#db.prepare(`
+        INSERT INTO listing_searches (listing_id, search_id)
+        SELECT id, ? FROM listings WHERE source_id = ? AND source_listing_id = ?
+        ON CONFLICT (listing_id, search_id) DO UPDATE SET missed_at = NULL
+      `).run(searchId, adapter.id, raw.sourceListingId);
+    }
     this.#reassess(vehicleId);
   }
 
@@ -469,12 +482,39 @@ export class VehicleRepository {
     this.#reassess(s.vehicleId);
   }
 
-  markDelisted(sourceId: string, seenIds: readonly string[], now: string, runStartedAt: string): number {
+  /**
+   * A complete run of `searchId` says something only about the adverts that
+   * search recorded before. One it no longer sees is marked as missed, and ends
+   * unless a saved search still has it. A one-off search never holds an advert
+   * live: it may never run again.
+   */
+  markDelisted(
+    sourceId: string,
+    searchId: string,
+    seenIds: readonly string[],
+    now: string,
+    runStartedAt: string,
+  ): number {
     const placeholders = seenIds.map(() => "?").join(",") || "''";
+    this.#db.prepare(`
+      UPDATE listing_searches SET missed_at = ?
+      WHERE search_id = ? AND listing_id IN (
+        SELECT id FROM listings WHERE source_id = ? AND source_listing_id NOT IN (${placeholders})
+      )
+    `).run(now, searchId, sourceId, ...seenIds);
+
     const listings = changed(this.#db.prepare(`
       UPDATE listings SET delisted_at = ?
-      WHERE source_id = ? AND delisted_at IS NULL AND source_listing_id NOT IN (${placeholders})
-    `).run(now, sourceId, ...seenIds));
+      WHERE source_id = ? AND delisted_at IS NULL
+        AND EXISTS (
+          SELECT 1 FROM listing_searches p
+          WHERE p.listing_id = listings.id AND p.search_id = ? AND p.missed_at IS NOT NULL
+        )
+        AND NOT EXISTS (
+          SELECT 1 FROM listing_searches p JOIN searches s ON s.id = p.search_id
+          WHERE p.listing_id = listings.id AND p.missed_at IS NULL
+        )
+    `).run(now, sourceId, searchId));
 
     // Scoped to vehicles this run did not touch. Sources collect concurrently,
     // so an unscoped sweep retires a car another source is still writing.

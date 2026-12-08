@@ -17,10 +17,17 @@ export interface CollectorStore {
     imageHash: string | null,
     market: Market,
   ): ResolvedVehicle;
-  upsertListing(vehicleId: string, raw: RawListing, adapter: SourceAdapter, observedAt: string): void;
+  upsertListing(
+    vehicleId: string,
+    raw: RawListing,
+    adapter: SourceAdapter,
+    observedAt: string,
+    searchId: string,
+  ): void;
   recordPrice(snapshot: PriceSnapshot): void;
   markDelisted(
     sourceId: string,
+    searchId: string,
     seenIds: readonly string[],
     observedAt: string,
     runStartedAt: string,

@@ -27,8 +27,14 @@ export class SqliteCollectorStore implements CollectorStore {
     return this.#vehicles.resolve(raw, adapter, imageHash, this.#now().toISOString(), market);
   }
 
-  upsertListing(vehicleId: string, raw: RawListing, adapter: SourceAdapter, observedAt: string): void {
-    this.#vehicles.upsertListing(vehicleId, raw, adapter, observedAt);
+  upsertListing(
+    vehicleId: string,
+    raw: RawListing,
+    adapter: SourceAdapter,
+    observedAt: string,
+    searchId: string,
+  ): void {
+    this.#vehicles.upsertListing(vehicleId, raw, adapter, observedAt, searchId);
   }
 
   recordPrice(snapshot: PriceSnapshot): void {
@@ -37,11 +43,12 @@ export class SqliteCollectorStore implements CollectorStore {
 
   markDelisted(
     sourceId: string,
+    searchId: string,
     seenIds: readonly string[],
     observedAt: string,
     runStartedAt: string,
   ): number {
-    return this.#vehicles.markDelisted(sourceId, seenIds, observedAt, runStartedAt);
+    return this.#vehicles.markDelisted(sourceId, searchId, seenIds, observedAt, runStartedAt);
   }
 
   needsDetail(vehicleId: string): boolean {
