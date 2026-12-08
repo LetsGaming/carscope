@@ -23,9 +23,10 @@ const REASON: Readonly<Record<string, string>> = {
 </template>
 
 <style scoped>
-.held { list-style: none; margin: 0; padding: var(--s2) var(--s5) var(--s4); display: grid; gap: var(--s2); }
-.held li { display: flex; gap: var(--s3); align-items: baseline; font-size: var(--t2); color: var(--ink-2); }
+.held { list-style: none; margin: 0; padding: var(--s2) 0; display: grid; gap: var(--s2); }
+.held li { flex-wrap: wrap; display: flex; gap: var(--s3); align-items: baseline; font-size: var(--t2); color: var(--ink-2); }
 .reason { font-size: var(--t1); border: 1px solid var(--edge); border-radius: var(--r); padding: 0 var(--s2); color: var(--ink-2); }
 .price { margin-left: auto; color: var(--ink-2); }
-.held button { color: var(--signal); text-decoration: underline; font-size: var(--t1); }
+.held a, .held button { display: inline-flex; align-items: center; min-height: var(--target); }
+.held button { color: var(--signal); text-decoration: underline; }
 </style>

@@ -15,5 +15,6 @@ onUnmounted(() => query.removeEventListener("change", apply));
 </script>
 
 <template>
+  <a class="skip" href="#inhalt">Zum Inhalt springen</a>
   <RouterView />
 </template>

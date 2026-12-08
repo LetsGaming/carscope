@@ -25,6 +25,7 @@ onMounted(async () => {
     const [v, h] = await Promise.all([vehicleApi.detail(id), vehicleApi.prices(id)]);
     vehicle.value = v;
     history.value = h;
+    document.title = `${title.value} | Fahrzeugmarkt`;
   } catch (e) {
     error.value = e instanceof Error ? e.message : "Fahrzeug nicht gefunden";
   }
@@ -34,10 +35,11 @@ onMounted(async () => {
 <template>
   <div>
     <header class="app">
-      <RouterLink to="/" class="btn">← Angebote</RouterLink>
+      <RouterLink to="/" class="btn">Alle Angebote</RouterLink>
       <h1 v-if="vehicle">{{ title }}</h1>
     </header>
 
+    <main id="inhalt" tabindex="-1">
     <p v-if="error" class="empty">{{ error }}</p>
     <p v-else-if="!vehicle" class="empty">Lädt …</p>
 
@@ -92,6 +94,7 @@ onMounted(async () => {
         </dl>
       </aside>
     </div>
+    </main>
   </div>
 </template>
 
@@ -105,7 +108,7 @@ onMounted(async () => {
 .detail { display: grid; grid-template-columns: 1fr 21rem; }
 .main { padding: var(--s5); min-width: 0; }
 .specs { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); color: var(--ink-2); margin: var(--s4) 0 0; }
-.place { color: var(--signal); text-decoration: none; }
+.place { display: inline-flex; align-items: center; min-height: var(--target); color: var(--signal); text-decoration: none; }
 .place:hover { text-decoration: underline; }
 .description { margin-top: var(--s5); }
 .description h2 { font-size: var(--t3); font-weight: 600; margin: 0 0 var(--s3); }

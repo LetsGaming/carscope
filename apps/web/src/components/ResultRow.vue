@@ -4,7 +4,7 @@ import PhotoFrame from "./PhotoFrame.vue";
 import { eur, num, pct, registration, relativeTime, wattToPs } from "../lib/format";
 import type { Result } from "../lib/types";
 
-const props = defineProps<{ result: Result; layout: "list" | "grid" }>();
+const props = defineProps<{ result: Result }>();
 const emit = defineEmits<{ remove: [id: string] }>();
 
 const title = computed(() =>
@@ -40,8 +40,8 @@ const flags = computed(() => {
 </script>
 
 <template>
-  <article :class="['row', layout, { gone: result.delistedAt !== null }]">
-    <RouterLink :to="`/fahrzeug/${result.id}`" class="photo">
+  <article :class="['row', { gone: result.delistedAt !== null }]">
+    <RouterLink :to="`/fahrzeug/${result.id}`" class="photo" tabindex="-1" aria-hidden="true">
       <PhotoFrame :src="result.thumbnail" :seed="result.id" :count="result.photoCount" />
     </RouterLink>
 
@@ -95,7 +95,7 @@ const flags = computed(() => {
 .photo { display: block; text-decoration: none; }
 .row.gone .photo, .row.gone .amount { opacity: .6; }
 .title { margin: 0 0 var(--s1); font-size: var(--t3); font-weight: 600; letter-spacing: -.011em; line-height: 1.3; }
-.title a { text-decoration: none; }
+.title a { display: inline-flex; align-items: center; min-height: var(--target); text-decoration: none; }
 .row:hover .title a { color: var(--signal); }
 .specs, .where, .flags { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); }
 .specs { color: var(--ink-2); font-size: var(--t2); }
@@ -113,24 +113,14 @@ const flags = computed(() => {
 .vs, .drop { font-size: var(--t1); }
 .remove { justify-self: end; margin-top: var(--s1); padding: 0; font-size: var(--t1); color: var(--ink-2); text-decoration: underline; }
 .remove:hover { color: var(--signal); }
-.row.grid .remove { justify-self: start; }
 
-.row.grid {
-  grid-template-columns: 1fr;
-  gap: var(--s2);
-  border-bottom: 0;
-}
-.row.grid .price { text-align: left; }
-.row.grid .amount { font-size: var(--t3); }
-.row.grid .title { font-size: var(--t2); }
-.row.grid .where, .row.grid .flags { display: none; }
 
 @media (max-width: 64rem) {
-  .row:not(.grid) { grid-template-columns: 9rem 1fr; }
-  .row:not(.grid) .price { grid-column: 2; text-align: left; }
+  .row { grid-template-columns: 9rem 1fr; }
+  .row .price { grid-column: 2; text-align: left; }
 }
 @media (max-width: 34rem) {
-  .row:not(.grid) { grid-template-columns: 1fr; }
-  .row:not(.grid) .price { grid-column: 1; }
+  .row { grid-template-columns: 1fr; }
+  .row .price { grid-column: 1; }
 }
 </style>

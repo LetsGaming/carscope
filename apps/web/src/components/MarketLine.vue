@@ -1,0 +1,31 @@
+<script setup lang="ts">
+import { computed } from "vue";
+import { COMPARISON } from "@carscope/core";
+import { eur } from "../lib/format";
+import type { MarketReport } from "../lib/types";
+
+const props = defineProps<{ report: MarketReport }>();
+
+const set = computed(() =>
+  props.report.comparison.basis === COMPARISON.active
+    ? `${String(props.report.comparison.n)} aktiven Angeboten dieser Suche`
+    : `${String(props.report.comparison.n)} Fahrzeugen der letzten 12 Monate, weil weniger als 5 aktiv sind`);
+</script>
+
+<template>
+  <p class="market">
+    <template v-if="report.comparison.basis === COMPARISON.none">
+      <span class="dim">Noch kein Median: weniger als 5 Fahrzeuge in den letzten 12 Monaten.</span>
+    </template>
+    <template v-else>
+      <strong>Median {{ eur(report.comparison.p50) }}</strong>
+      <span>mittlere Hälfte {{ eur(report.comparison.p25) }} bis {{ eur(report.comparison.p75) }}</span>
+      <span class="dim">aus {{ set }}</span>
+    </template>
+  </p>
+</template>
+
+<style scoped>
+.market { margin: 0; display: flex; flex-wrap: wrap; gap: 0 var(--s4); align-items: baseline; }
+strong { font-size: var(--t4); font-weight: 600; }
+</style>

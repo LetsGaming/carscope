@@ -97,7 +97,7 @@ export interface MarketReport {
 
 export interface Source {
   id: string; label: string; markets: string[]; enabled: boolean;
-  status: string; finishedAt: string | null; fetched: number;
+  status: string; finishedAt: string | null; fetched: number; lastOkAt: string | null;
   consecutiveFailures: number; note: string | null;
 }
 

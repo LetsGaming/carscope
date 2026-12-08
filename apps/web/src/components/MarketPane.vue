@@ -36,38 +36,16 @@ const daysCollected = computed(() => {
 
 <template>
   <div class="mkt">
-    <div class="headline">
-      <div class="stat">
-        <span class="k">Median Angebotspreis</span>
-        <span class="v">{{ report.current.n > 0 ? eur(report.current.p50) : "–" }}</span>
-        <span class="s" v-if="report.current.n > 0">
-          Hälfte liegt zwischen {{ eur(report.current.p25) }} und {{ eur(report.current.p75) }}
-        </span>
-      </div>
-      <div class="stat">
-        <span class="k">Gegenüber Vorjahr</span>
-        <span :class="['v', report.changeYearPct === null ? 'faint' : report.changeYearPct > 0 ? 'over' : 'under']">
-          {{ report.changeYearPct === null ? "–" : pct(report.changeYearPct) }}
-        </span>
-        <span class="s">{{ report.changeYearPct === null ? "noch keine Historie" : "auf Basis der Monatsmediane" }}</span>
-      </div>
-      <div class="stat">
-        <span class="k">Hälfte der Inserate endet nach</span>
-        <span class="v">
-          {{ report.timeOnMarket.medianDays ?? "–" }}
-          <small v-if="report.timeOnMarket.medianDays !== null">Tagen</small>
-        </span>
-        <span class="s">
-          {{ report.timeOnMarket.medianDays === null ? "noch nicht berechenbar, " : "" }}{{ report.timeOnMarket.ended }}
-          von {{ report.timeOnMarket.total }} beendet
-        </span>
-      </div>
-      <div class="stat">
-        <span class="k">Stichprobe</span>
-        <span class="v">{{ report.observationCount }}</span>
-        <span class="s">Fahrzeuge in der Historie · {{ report.activeCount }} aktuell gelistet</span>
-      </div>
-    </div>
+    <p class="facts">
+      <span v-if="report.timeOnMarket.medianDays !== null">
+        Die Hälfte der Inserate endet nach {{ report.timeOnMarket.medianDays }} Tagen.
+      </span>
+      <span v-else>Wie lange Inserate stehen, ist noch nicht berechenbar.</span>
+      <span class="dim">{{ report.timeOnMarket.ended }} von {{ report.timeOnMarket.total }} sind beendet. Beendet heißt nicht verkauft.</span>
+      <span v-if="report.changeYearPct !== null">
+        Gegenüber dem Vorjahr {{ pct(report.changeYearPct) }}, auf Basis der Monatsmediane.
+      </span>
+    </p>
 
     <section class="panel">
       <header class="chart-head">
@@ -137,13 +115,8 @@ const daysCollected = computed(() => {
 </template>
 
 <style scoped>
-.mkt { padding: var(--s5); display: grid; gap: var(--s5); }
-.headline { display: flex; gap: var(--s7); flex-wrap: wrap; align-items: flex-end; }
-.stat { display: grid; gap: 0; }
-.stat .k { font-size: var(--t1); color: var(--ink-2); }
-.stat .v { font-size: var(--t5); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
-.stat .v small { font-size: var(--t3); font-weight: 400; }
-.stat .s { font-size: var(--t1); color: var(--ink-2); }
+.mkt { padding: var(--s4) 0; display: grid; gap: var(--s5); }
+.facts { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); max-width: 90ch; }
 
 .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s4); }
 .chart-head h2 { margin: 0; font-size: var(--t3); font-weight: 600; }
@@ -177,7 +150,6 @@ const daysCollected = computed(() => {
 
 @media (max-width: 64rem) {
   .two { grid-template-columns: 1fr; }
-  .headline { gap: var(--s5); }
   .track { grid-template-columns: 8rem 1fr; }
   .track .s { grid-column: 2; }
 }

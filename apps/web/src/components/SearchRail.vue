@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import type { SavedSearch } from "../lib/types";
-
 import { nextTick, ref } from "vue";
+import type { SavedSearch } from "../lib/types";
 
 const props = defineProps<{
   searches: SavedSearch[];
@@ -9,8 +8,12 @@ const props = defineProps<{
   /** The cars the open search holds now; fresher than the count that came with the list. */
   currentCount: number | null;
   savedName: string | null;
+  /** Name of a search that was just deleted and can still be brought back. */
+  deletedName: string | null;
 }>();
-const emit = defineEmits<{ select: [id: string]; remove: [id: string]; create: []; save: [name: string] }>();
+const emit = defineEmits<{
+  select: [id: string]; remove: [id: string]; create: []; save: [name: string]; undo: [];
+}>();
 
 const naming = ref(false);
 const draft = ref("");
@@ -35,64 +38,58 @@ function confirm(): void {
 </script>
 
 <template>
-  <aside class="rail">
-    <h2>Gespeicherte Suchen</h2>
-    <p v-if="searches.length === 0" class="none">
-      Noch keine. Kriterien oben setzen und sichern.
-    </p>
-    <div class="list">
-      <div v-for="s in searches" :key="s.id" class="item" :class="{ on: s.id === activeId }">
+  <nav class="searches" aria-labelledby="searches-title">
+    <h2 id="searches-title" class="sr-only">Gespeicherte Suchen</h2>
+    <ul v-if="searches.length > 0">
+      <li v-for="s in searches" :key="s.id" :class="{ on: s.id === activeId }">
         <button class="pick" :aria-current="s.id === activeId" @click="emit('select', s.id)">
-          <span class="nm">{{ s.name }}</span>
-          <span v-if="countOf(s) !== undefined" class="mt">{{ countOf(s) }} aktuell</span>
+          <span class="name">{{ s.name }}</span>
+          <span v-if="countOf(s) !== undefined" class="count">
+            {{ countOf(s) }}<span class="sr-only"> aktuelle Angebote</span>
+          </span>
         </button>
-        <button class="del" :aria-label="`${s.name} löschen`" @click="emit('remove', s.id)">×</button>
-      </div>
-    </div>
-    <div class="foot">
-      <template v-if="naming">
-        <input
-          ref="field" v-model="draft" class="namefield" placeholder="Name der Suche"
-          @keydown.enter.prevent="confirm()" @keydown.esc="naming = false">
-        <span class="foot-actions">
-          <button class="btn primary" :disabled="draft.trim() === ''" @click="confirm()">Sichern</button>
-          <button class="btn" @click="naming = false">Abbrechen</button>
-        </span>
+      </li>
+    </ul>
+    <p v-else class="dim">Noch keine gespeicherte Suche.</p>
+
+    <span v-if="naming" class="actions">
+      <input
+        ref="field" v-model="draft" aria-label="Name der Suche" placeholder="Name der Suche"
+        @keydown.enter.prevent="confirm()" @keydown.esc="naming = false">
+      <button class="btn" :disabled="draft.trim() === ''" @click="confirm()">Sichern</button>
+      <button class="link" @click="naming = false">Abbrechen</button>
+    </span>
+    <span v-else class="actions">
+      <button class="link" @click="openNaming()">{{ savedName === null ? "Suche sichern" : "Umbenennen" }}</button>
+      <template v-if="activeId !== null">
+        <button class="link" @click="emit('create')">Neue Suche</button>
+        <button class="link" @click="emit('remove', activeId)">Löschen</button>
       </template>
-      <template v-else>
-        <button class="btn" @click="openNaming()">
-          {{ savedName === null ? "Aktuelle Suche sichern" : "Umbenennen" }}
-        </button>
-        <button v-if="savedName !== null" class="btn" @click="emit('create')">Neue Suche</button>
-      </template>
-    </div>
-  </aside>
+    </span>
+
+    <p v-if="deletedName !== null" class="undo" role="status">
+      Suche „{{ deletedName }}“ gelöscht.
+      <button class="link" @click="emit('undo')">Rückgängig</button>
+    </p>
+  </nav>
 </template>
 
 <style scoped>
-.rail { padding: var(--s4) 0 0; }
-h2 { margin: 0 var(--s4) var(--s2); font-size: var(--t1); font-weight: 500; color: var(--ink-2); }
-.none { margin: 0 var(--s4); font-size: var(--t1); color: var(--ink-2); }
-.item { display: flex; align-items: stretch; border-left: 2px solid transparent; }
-.item:hover { background: var(--bg); }
-.item.on { background: var(--bg); border-left-color: var(--signal); }
-.pick { flex: 1; text-align: left; padding: var(--s2) var(--s4); display: grid; gap: 0; }
-.nm { font-size: var(--t2); }
-.mt { font-size: var(--t1); color: var(--ink-2); }
-.del { padding: 0 var(--s3); color: var(--ink-2); font-size: var(--t3); }
-.del:hover { color: var(--signal); }
-.foot { margin: var(--s3) var(--s4) var(--s3); display: grid; gap: var(--s2); }
-.foot .btn { width: 100%; }
-.foot-actions { display: flex; gap: var(--s2); }
-.foot-actions .btn { flex: 1; }
-.namefield {
-  width: 100%; padding: var(--s2) var(--s2);
-  border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg);
+.searches {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5);
+  padding: var(--s2) var(--s5); border-bottom: 1px solid var(--rule);
 }
-
-@media (max-width: 64rem) {
-  .list { display: flex; overflow-x: auto; }
-  .item { border-left: 0; border-bottom: 2px solid transparent; min-width: 11rem; }
-  .item.on { border-left: 0; border-bottom-color: var(--signal); }
+ul { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); list-style: none; margin: 0; padding: 0; min-width: 0; }
+li { border-bottom: 2px solid transparent; min-width: 0; }
+li.on { border-bottom-color: var(--signal); font-weight: 600; }
+.pick { display: flex; gap: var(--s2); align-items: baseline; padding: var(--s1) 0; text-align: left; }
+.count { color: var(--ink-2); font-weight: 400; }
+.actions { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); align-items: center; margin-left: auto; }
+.actions input { padding: var(--s1) var(--s2); border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg); }
+.undo { flex-basis: 100%; margin: 0; }
+p { margin: 0; }
+@media (max-width: 34rem) {
+  .searches { padding-left: var(--s4); padding-right: var(--s4); }
+  .actions { margin-left: 0; }
 }
 </style>

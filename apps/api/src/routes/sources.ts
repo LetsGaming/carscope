@@ -13,6 +13,7 @@ const SourceSchema = Type.Object({
   status: Type.String(),
   finishedAt: Type.Union([Type.String(), Type.Null()]),
   fetched: Type.Integer(),
+  lastOkAt: Type.Union([Type.String(), Type.Null()]),
   consecutiveFailures: Type.Integer(),
   note: Type.Union([Type.String(), Type.Null()]),
 });
@@ -48,6 +49,7 @@ const sources: FastifyPluginAsyncTypebox = async (app) => {
         status,
         finishedAt: h?.finishedAt ?? null,
         fetched: h?.fetched ?? 0,
+        lastOkAt: h?.lastOkAt ?? null,
         consecutiveFailures: h?.consecutiveFailures ?? 0,
         note: (status === SOURCE_STATE.off ? null : h?.note) ?? STATUS_REASON[status] ?? null,
       };

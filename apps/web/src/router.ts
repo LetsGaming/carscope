@@ -10,3 +10,8 @@ export const router = createRouter({
     { path: "/:pathMatch(.*)*", redirect: "/" },
   ],
 });
+
+/** The car page replaces this with the car once it has loaded. */
+router.afterEach((to) => {
+  document.title = to.name === "vehicle" ? "Fahrzeug | Fahrzeugmarkt" : "Angebote | Fahrzeugmarkt";
+});
