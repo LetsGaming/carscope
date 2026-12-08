@@ -1,18 +1,21 @@
 import type {
   CollectionJob, EditableCriteria, MarketReport, Result, SavedSearch, Source,
 } from "./types";
-import { readStoredApiKey } from "./useApiKey";
 
 export class ApiError extends Error {
   readonly status: number;
-  /** True on 401/403, so a caller can prompt for a key rather than show a generic error. */
-  readonly unauthorized: boolean;
   constructor(status: number, message: string) {
     super(message);
     this.name = "ApiError";
     this.status = status;
-    this.unauthorized = status === 401 || status === 403;
   }
+}
+
+let unauthorized = (): void => {};
+
+/** Called on every 401, so a session that ended is noticed wherever it shows first. */
+export function onUnauthorized(listener: () => void): void {
+  unauthorized = listener;
 }
 
 /**
@@ -21,18 +24,25 @@ export class ApiError extends Error {
  * server; keeping the assertion here means no component or composable repeats it.
  */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const apiKey = readStoredApiKey();
   const res = await fetch(`/api${path}`, {
     ...init,
     headers: {
       ...(init?.body === undefined ? {} : { "content-type": "application/json" }),
-      ...(apiKey === null ? {} : { authorization: `Bearer ${apiKey}` }),
+      // The server refuses a cookie-authenticated write without it.
+      "x-carscope-request": "1",
       ...init?.headers,
     },
   });
-  if (res.status === 204) return undefined as T;
-  const body: unknown = await res.json().catch(() => null);
+  // 204 and the 202 of a submission have no body.
+  const text = await res.text();
+  let body: unknown;
+  try {
+    body = text === "" ? undefined : JSON.parse(text);
+  } catch {
+    body = undefined;
+  }
   if (!res.ok) {
+    if (res.status === 401) unauthorized();
     const message =
       typeof body === "object" && body !== null && "message" in body
         ? String((body as { message: unknown }).message)
@@ -65,6 +75,16 @@ export function queryString(
 }
 
 export const api = {
+  session: (): Promise<{ owner: boolean; loginAvailable: boolean }> => request("/session"),
+  login: (password: string): Promise<void> =>
+    request("/session", { method: "POST", body: JSON.stringify({ password }) }),
+  logout: (): Promise<void> => request("/session", { method: "DELETE" }),
+  submitSearch: (name: string, criteria: EditableCriteria): Promise<void> =>
+    request("/submissions", { method: "POST", body: JSON.stringify({ name, criteria }) }),
+  submissions: (): Promise<SavedSearch[]> => request("/submissions"),
+  acceptSubmission: (id: string): Promise<SavedSearch> =>
+    request(`/submissions/${id}/accept`, { method: "POST" }),
+  rejectSubmission: (id: string): Promise<void> => request(`/submissions/${id}`, { method: "DELETE" }),
   listSearches: (): Promise<SavedSearch[]> => request("/searches"),
   createSearch: (name: string, criteria: EditableCriteria): Promise<SavedSearch> =>
     request("/searches", { method: "POST", body: JSON.stringify({ name, criteria }) }),

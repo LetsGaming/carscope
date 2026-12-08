@@ -4,7 +4,7 @@ import { relativeTime } from "../lib/format";
 import { sourceState, STATE_LABELS, type SourceState } from "../lib/sourceState";
 import type { Source } from "../lib/types";
 
-const props = defineProps<{ sources: Source[] }>();
+const props = defineProps<{ sources: Source[]; owner: boolean }>();
 const emit = defineEmits<{ toggle: [id: string, enabled: boolean] }>();
 
 const rows = computed(() => props.sources.map((source) => ({ source, state: sourceState(source) })));
@@ -25,10 +25,10 @@ function onToggle(id: string, event: Event): void {
     </p>
     <ul>
       <li v-for="{ source, state } in rows" :key="source.id">
-        <label>
-          <input type="checkbox" :checked="source.enabled" @change="onToggle(source.id, $event)">
+        <component :is="owner ? 'label' : 'p'" class="name">
+          <input v-if="owner" type="checkbox" :checked="source.enabled" @change="onToggle(source.id, $event)">
           <span>{{ source.label }} <span class="dim">{{ source.markets.join(" ") }}</span></span>
-        </label>
+        </component>
         <p :class="['state', TONE[state]]">
           {{ STATE_LABELS[state] }}
           <template v-if="state === 'failed'">
@@ -36,7 +36,7 @@ function onToggle(id: string, event: Event): void {
           </template>
           <template v-else-if="source.enabled && source.finishedAt">({{ relativeTime(source.finishedAt) }})</template>
         </p>
-        <p v-if="state === 'failed' && source.note" class="dim note">{{ source.note }}</p>
+        <p v-if="owner && state === 'failed' && source.note" class="dim note">{{ source.note }}</p>
       </li>
     </ul>
     <p v-if="sources.every((s) => !s.enabled)" class="over">
@@ -52,7 +52,8 @@ ul {
   list-style: none; margin: var(--s3) 0 0; padding: 0;
   display: grid; grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr)); gap: var(--s3) var(--s5);
 }
-label { display: flex; align-items: center; gap: var(--s2); min-height: var(--target); font-size: var(--t2); cursor: pointer; }
+.name { display: flex; align-items: center; gap: var(--s2); min-height: var(--target); font-size: var(--t2); }
+label.name { cursor: pointer; }
 input { accent-color: var(--signal); }
-.state, .note { padding-left: var(--s5); }
+label ~ .state, label ~ .note { padding-left: var(--s5); }
 </style>

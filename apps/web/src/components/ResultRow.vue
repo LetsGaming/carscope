@@ -7,7 +7,7 @@ import { eur, num, pct, registration, relativeTime, wattToPs } from "../lib/form
 import type { PriceScale } from "../lib/priceScale";
 import type { Result } from "../lib/types";
 
-const props = defineProps<{ result: Result; comparison: Comparison | null; scale: PriceScale | null }>();
+const props = defineProps<{ result: Result; comparison: Comparison | null; scale: PriceScale | null; owner: boolean }>();
 const emit = defineEmits<{ remove: [id: string] }>();
 
 const title = computed(() =>
@@ -68,7 +68,7 @@ const age = computed(() => {
     </p>
 
     <button
-      type="button" class="link remove"
+      v-if="owner" type="button" class="link remove"
       :aria-label="`${title} entfernen`"
       title="Passt nicht? Aus der Liste entfernen. Bleibt auch nach einer neuen Abfrage entfernt."
       @click="emit('remove', result.id)">

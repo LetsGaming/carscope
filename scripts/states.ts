@@ -3,8 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OFFLINE_MARKER } from "../apps/api/src/config.ts";
 import { openDatabase, transaction } from "../apps/api/src/db/index.ts";
-import { ApiKeyRepository } from "../apps/api/src/repositories/api-keys.ts";
-import { hashToken, scopesToColumn, SCOPE } from "../apps/api/src/services/api-keys.ts";
+import { SubmissionRepository } from "../apps/api/src/repositories/submissions.ts";
 
 /** Throwaway databases that force the states the UI has to show. */
 export const SCENARIOS = ["empty", "few", "many"] as const;
@@ -104,12 +103,9 @@ transaction(db, () => {
   record("autoscout24", 2, "blocked", "Das Portal hat mit einer Bot-Prüfung geantwortet.");
 });
 
-const ownerToken = process.env["STATES_OWNER_TOKEN"];
-if (ownerToken !== undefined) {
-  new ApiKeyRepository(db).insert({
-    prefix: "states", tokenHash: hashToken(ownerToken), label: "states",
-    scopes: scopesToColumn([SCOPE.admin]), expiresAt: null,
-  });
-}
+// What the owner finds in the review queue.
+const submissions = new SubmissionRepository(db);
+submissions.add("Silvia S15", { ...EMPTY_CRITERIA, make: "Nissan", model: "Silvia" });
+submissions.add("Vorschlag mit einem sehr langen Namen für die schmale Ansicht", { ...criteria, markets: ["DE", "AT"] });
 
 db.close();

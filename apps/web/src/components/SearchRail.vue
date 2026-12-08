@@ -10,6 +10,9 @@ const props = defineProps<{
   savedName: string | null;
   /** Name of a search that was just deleted and can still be brought back. */
   deletedName: string | null;
+  owner: boolean;
+  /** The search on screen was just proposed for review. */
+  sent: boolean;
 }>();
 const emit = defineEmits<{
   select: [id: string]; remove: [id: string]; create: []; save: [name: string]; undo: [];
@@ -56,16 +59,22 @@ function confirm(): void {
       <input
         ref="field" v-model="draft" aria-label="Name der Suche" placeholder="Name der Suche"
         @keydown.enter.prevent="confirm()" @keydown.esc="naming = false">
-      <button class="btn" :disabled="draft.trim() === ''" @click="confirm()">Sichern</button>
+      <button class="btn" :disabled="draft.trim() === ''" @click="confirm()">
+        {{ owner ? "Sichern" : "Zur Prüfung senden" }}
+      </button>
       <button class="link" @click="naming = false">Abbrechen</button>
     </span>
     <span v-else class="actions">
-      <button class="link" @click="openNaming()">{{ savedName === null ? "Suche sichern" : "Umbenennen" }}</button>
+      <button class="link" @click="openNaming()">
+        {{ !owner ? "Zur Prüfung senden" : savedName === null ? "Suche sichern" : "Umbenennen" }}
+      </button>
       <template v-if="activeId !== null">
         <button class="link" @click="emit('create')">Neue Suche</button>
-        <button class="link" @click="emit('remove', activeId)">Löschen</button>
+        <button v-if="owner" class="link" @click="emit('remove', activeId)">Löschen</button>
       </template>
     </span>
+
+    <p v-if="sent" class="sent" role="status">Gesendet. Die Suche erscheint nach der Freigabe.</p>
 
     <p v-if="deletedName !== null" class="undo" role="status">
       Suche „{{ deletedName }}“ gelöscht.
@@ -86,7 +95,7 @@ li.on { border-bottom-color: var(--signal); font-weight: 600; }
 .count { color: var(--ink-2); font-weight: 400; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); align-items: center; margin-left: auto; }
 .actions input { padding: var(--s1) var(--s2); border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg); }
-.undo { flex-basis: 100%; margin: 0; }
+.sent, .undo { flex-basis: 100%; margin: 0; }
 p { margin: 0; }
 @media (max-width: 34rem) {
   .searches { padding-left: var(--s4); padding-right: var(--s4); }

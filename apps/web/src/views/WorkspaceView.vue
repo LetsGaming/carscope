@@ -3,20 +3,26 @@ import { computed, onMounted, ref, watch } from "vue";
 import FilterBar from "../components/FilterBar.vue";
 import SearchRail from "../components/SearchRail.vue";
 import SourcePanel from "../components/SourcePanel.vue";
-import ApiKeyField from "../components/ApiKeyField.vue";
+import LoginForm from "../components/LoginForm.vue";
+import ReviewQueue from "../components/ReviewQueue.vue";
 import ResultRow from "../components/ResultRow.vue";
 import HeldList from "../components/HeldList.vue";
 import MarketPane from "../components/MarketPane.vue";
 import MarketLine from "../components/MarketLine.vue";
 import { useWorkspace } from "../lib/useWorkspace";
-import { useApiKey } from "../lib/useApiKey";
+import { useSession } from "../lib/useSession";
+import { useReviewQueue } from "../lib/useReviewQueue";
 import { api } from "../lib/api";
 import type { Source } from "../lib/types";
 import { sourceState, summarise } from "../lib/sourceState";
 import { priceScale } from "../lib/priceScale";
 
 const ws = useWorkspace();
-const { apiKey } = useApiKey();
+const session = useSession();
+const owner = session.owner;
+const queue = useReviewQueue();
+const showQueue = ref(false);
+const showLogin = ref(false);
 const showTrend = ref(false);
 const sort = ref<"vsMedian" | "price" | "days" | "mileage">("vsMedian");
 const onlyBelowMedian = ref(false);
@@ -95,9 +101,38 @@ function create(): void {
   void ws.refresh();
 }
 
+async function login(password: string): Promise<void> {
+  if (await session.login(password)) showLogin.value = false;
+}
+
+async function logout(): Promise<void> {
+  // A delete still waiting for its undo time would be refused after the logout.
+  await ws.commitRemove();
+  await session.logout();
+}
+
+async function accept(id: string): Promise<void> {
+  await queue.accept(id);
+  await ws.loadSearches();
+}
+
+/** False until the first load, so that learning the session is not a change of it. */
+let ready = false;
+
 onMounted(async () => {
+  await session.load();
+  ready = true;
   await ws.loadSearches();
   await loadSources();
+  if (owner.value) await queue.load();
+});
+watch(owner, async (is) => {
+  if (!ready) return;
+  showQueue.value = false;
+  if (!is) queue.clear();
+  await ws.ownerChanged();
+  await loadSources();
+  if (is) await queue.load();
 });
 watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
 </script>
@@ -109,24 +144,43 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
       <button class="link status" :class="{ over: attention }" :aria-expanded="showSources" @click="showSources = !showSources">
         Quellen: {{ summarise(sources) }}
       </button>
-      <p v-if="ws.job.value && ws.collecting.value" class="progress" role="status">
+      <p v-if="owner && ws.job.value && ws.collecting.value" class="progress" role="status">
         Fragt {{ ws.job.value.current ?? "Quellen" }} ab, {{ ws.job.value.done }} von {{ ws.job.value.total }} fertig<template
           v-if="ws.job.value.stored > 0">, {{ ws.job.value.stored }} Angebote</template>
       </p>
-      <p v-else-if="ws.job.value?.timedOut" class="progress over" role="status">
+      <p v-else-if="owner && ws.job.value?.timedOut" class="progress over" role="status">
         Abfrage nach Zeitlimit abgebrochen. Die Ergebnisse sind unvollständig.
       </p>
+      <p v-if="session.expired.value" class="notice over" role="status">Die Anmeldung ist abgelaufen.</p>
+      <span class="account">
+        <template v-if="owner">
+          <button
+            v-if="queue.submissions.value.length > 0 || showQueue" class="link" :aria-expanded="showQueue"
+            @click="showQueue = !showQueue">
+            Zur Prüfung ({{ queue.submissions.value.length }})
+          </button>
+          <button class="link" @click="logout">Abmelden</button>
+        </template>
+        <button
+          v-else-if="session.loginAvailable.value" class="link" :aria-expanded="showLogin"
+          @click="showLogin = !showLogin">
+          Anmelden
+        </button>
+      </span>
     </header>
 
-    <template v-if="showSources">
-      <SourcePanel :sources="sources" @toggle="toggleSource" />
-      <ApiKeyField class="key" :api-key="apiKey" @update:api-key="apiKey = $event" />
-    </template>
+    <LoginForm v-if="showLogin && !owner" :error="session.loginError.value" @login="login" />
+    <ReviewQueue
+      v-if="owner && showQueue" :submissions="queue.submissions.value" :error="queue.error.value"
+      @accept="accept" @reject="queue.reject" />
+
+    <SourcePanel v-if="showSources" :sources="sources" :owner="owner" @toggle="toggleSource" />
 
     <SearchRail
       :searches="ws.searches.value" :active-id="ws.activeId.value"
       :current-count="ws.market.value?.activeCount ?? null"
       :saved-name="savedName" :deleted-name="ws.deleting.value?.name ?? null"
+      :owner="owner" :sent="ws.sent.value"
       @select="ws.select" @remove="ws.remove" @create="create" @save="ws.save" @undo="ws.undoRemove" />
 
     <main>
@@ -153,11 +207,11 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
         </p>
         <p v-if="held > 0">
           {{ held }} {{ held === 1 ? "Anzeige" : "Anzeigen" }} zurückgehalten (Gesuche, Platzhalterpreise).
-          <button type="button" class="link" :aria-expanded="ws.showHeld.value" @click="ws.toggleHeld">
+          <button v-if="owner" type="button" class="link" :aria-expanded="ws.showHeld.value" @click="ws.toggleHeld">
             {{ ws.showHeld.value ? "Ausblenden" : "Ansehen" }}
           </button>
         </p>
-        <HeldList v-if="ws.showHeld.value" :results="ws.heldResults.value" @release="ws.releaseHeld" />
+        <HeldList v-if="owner && ws.showHeld.value" :results="ws.heldResults.value" @release="ws.releaseHeld" />
         <p v-if="unknown > 0">
           {{ unknown }} ohne Angabe zu Leistung, Erstzulassung oder Kilometerstand, für die die Suche einen Bereich setzt.
         </p>
@@ -197,10 +251,10 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
         <p v-if="ws.loading.value && visible.length === 0" class="empty">Lädt …</p>
         <p v-else-if="visible.length === 0" class="empty">
           <template v-if="enabled.length === 0">
-            Keine Quelle ist aktiv. Oben unter „Quellen“ mindestens ein Portal einschalten.
+            Keine Quelle ist aktiv.<template v-if="owner"> Oben unter „Quellen“ mindestens ein Portal einschalten.</template>
           </template>
           <template v-else-if="allFailed">
-            Alle aktiven Quellen sind gestört, neue Inserate kommen nicht herein. „Quellen“ oben nennt den Grund.
+            Alle aktiven Quellen sind gestört, neue Inserate kommen nicht herein.<template v-if="owner"> „Quellen“ oben nennt den Grund.</template>
           </template>
           <template v-else>
             Keine Treffer. Entweder gibt es das Fahrzeug gerade nicht, oder die Filter sind zu eng.
@@ -208,7 +262,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
         </p>
         <div v-else class="list">
           <ResultRow
-            v-for="r in paged" :key="r.id" :result="r" :comparison="comparison" :scale="scale"
+            v-for="r in paged" :key="r.id" :result="r" :comparison="comparison" :scale="scale" :owner="owner"
             @remove="ws.hideResult" />
         </div>
         <nav v-if="pageCount > 1" class="pager" aria-label="Seiten">
@@ -229,8 +283,8 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
 h1 { margin: 0; font-size: var(--t3); font-weight: 600; }
 .status { font-size: var(--t1); color: var(--ink-2); }
 .status.over { color: var(--over); }
-.progress { margin: 0 0 0 auto; font-size: var(--t1); }
-.key { padding: var(--s3) var(--s5); }
+.progress, .notice { margin: 0; font-size: var(--t1); }
+.account { display: flex; flex-wrap: wrap; gap: 0 var(--s4); margin-left: auto; font-size: var(--t1); }
 .err { margin: 0; padding: var(--s3) var(--s5); color: var(--over); font-weight: 600; }
 .summary {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s4);

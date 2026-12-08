@@ -13,16 +13,16 @@ const PORT = 8400 + Math.floor(Math.random() * 400);
 const BASE = `http://127.0.0.1:${PORT}`;
 const WIDTHS = [360, 544, 1024, 1440];
 const SCENARIOS = ["few", "empty", "many"];
-// The pages are checked as the owner sees them, with every control and source note.
-const OWNER_TOKEN = randomBytes(32).toString("base64url");
+const ROLES = ["visitor", "owner"];
+const OWNER_PASSWORD = randomBytes(32).toString("base64url");
 if (shots) mkdirSync(shots, { recursive: true });
 
 execSync(`npx vite build --outDir "${join(work, "web")}" --emptyOutDir`, { cwd: join(root, "apps/web"), stdio: "pipe" });
 
-async function serve(scenario) {
-  const data = join(work, scenario);
+async function serve(scenario, role) {
+  const data = join(work, `${scenario}-${role}`);
   execSync(`node --experimental-strip-types scripts/states.ts "${data}" ${scenario}`, {
-    cwd: root, stdio: "pipe", env: { ...process.env, STATES_OWNER_TOKEN: OWNER_TOKEN },
+    cwd: root, stdio: "pipe",
   });
   const server = spawn(process.execPath, ["--experimental-strip-types", "apps/api/src/server.ts"], {
     cwd: root,
@@ -30,7 +30,7 @@ async function serve(scenario) {
     env: {
       ...process.env, ENV_FILE: join(work, "none"), DATA_DIR: data, WEB_ROOT: join(work, "web"),
       PORT: String(PORT), HOST: "127.0.0.1", COLLECT_ENABLED_SOURCES: "mock", COLLECT_INTERVAL_MINUTES: "0",
-      COLLECT_BROWSER: "never",
+      COLLECT_BROWSER: "never", OWNER_PASSWORD,
     },
   });
   for (let i = 0; i < 100; i += 1) {
@@ -39,6 +39,17 @@ async function serve(scenario) {
   }
   server.kill();
   throw new Error("the server did not start");
+}
+
+/** One login per server: the tries are limited. */
+async function ownerCookie() {
+  const res = await fetch(`${BASE}/api/session`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ password: OWNER_PASSWORD }),
+  });
+  const [name, value] = (res.headers.get("set-cookie") ?? "").split(";")[0].split("=");
+  if (!res.ok || !value) throw new Error("the login failed");
+  return { name, value, url: BASE };
 }
 
 const inspect = () => {
@@ -93,39 +104,54 @@ const note = (finding, where) => failures.set(finding, [...(failures.get(finding
 const browser = await chromium.launch();
 try {
   for (const scenario of SCENARIOS) {
-    const server = await serve(scenario);
-    try {
-      for (const colorScheme of ["light", "dark"]) {
-        for (const width of WIDTHS) {
-          const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme });
-          await page.addInitScript((token) => localStorage.setItem("carscope.apiKey", token), OWNER_TOKEN);
-          const routes = scenario === "empty" ? ["/"] : ["/", "/fahrzeug/car-2", "/fahrzeug/car-4"];
-          const titles = new Set();
-          for (const route of routes) {
-            const where = `${scenario} ${route} ${width} ${colorScheme}`;
-            await page.goto(BASE + route, { waitUntil: "networkidle" });
-            if (route === "/") {
-              // The first Tab is judged before anything has been clicked.
-              await page.keyboard.press("Tab");
-              const first = await page.evaluate(() => document.activeElement?.getAttribute("href"));
-              if (first !== "#inhalt") note("first focus is not the skip link", where);
-              await page.getByRole("button", { name: /Skyline R34/ }).first().click();
-              await page.waitForLoadState("networkidle");
+    for (const role of ROLES) {
+      // A server per role: a visitor's reads are limited per minute.
+      const server = await serve(scenario, role);
+      try {
+        const cookie = role === "owner" ? await ownerCookie() : null;
+        for (const colorScheme of ["light", "dark"]) {
+          for (const width of WIDTHS) {
+            const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme });
+            if (cookie) await page.context().addCookies([cookie]);
+            page.on("response", (res) => {
+              if (res.status() >= 400) note(`status ${res.status()} ${new URL(res.url()).pathname}`, `${scenario} ${role}`);
+            });
+            const routes = scenario === "empty" ? ["/"] : ["/", "/fahrzeug/car-2", "/fahrzeug/car-4"];
+            const titles = new Set();
+            for (const route of routes) {
+              const where = `${scenario} ${role} ${route} ${width} ${colorScheme}`;
+              const check = async (suffix) => {
+                for (const finding of await page.evaluate(inspect)) note(finding, where + suffix);
+                if (shots) {
+                  const name = `${scenario}-${role}${route.replaceAll("/", "-")}${suffix}-${width}-${colorScheme}.png`;
+                  await page.screenshot({ path: join(shots, name), fullPage: true });
+                }
+              };
+              await page.goto(BASE + route, { waitUntil: "networkidle" });
+              if (route === "/") {
+                // The first Tab is judged before anything has been clicked.
+                await page.keyboard.press("Tab");
+                const first = await page.evaluate(() => document.activeElement?.getAttribute("href"));
+                if (first !== "#inhalt") note("first focus is not the skip link", where);
+                await page.getByRole("button", { name: /Skyline R34/ }).first().click();
+                await page.waitForLoadState("networkidle");
+              }
+              titles.add(await page.title());
+              await check("");
+              if (route === "/") {
+                await page.getByRole("button", { name: /^Quellen:/ }).click();
+                await page.getByRole("button", { name: role === "owner" ? /^Zur Prüfung \(/ : /^Anmelden$/ }).click();
+                await check("-panels");
+              }
             }
-            titles.add(await page.title());
-            for (const finding of await page.evaluate(inspect)) note(finding, where);
-            if (shots) {
-              const name = `${scenario}${route.replaceAll("/", "-")}-${width}-${colorScheme}.png`;
-              await page.screenshot({ path: join(shots, name), fullPage: true });
-            }
+            if (titles.size !== routes.length) note("routes share a page title", `${scenario} ${width}`);
+            await page.close();
           }
-          if (titles.size !== routes.length) note("routes share a page title", `${scenario} ${width}`);
-          await page.close();
         }
+      } finally {
+        server.kill();
+        await new Promise((done) => server.once("exit", done));
       }
-    } finally {
-      server.kill();
-      await new Promise((done) => server.once("exit", done));
     }
   }
 } finally {

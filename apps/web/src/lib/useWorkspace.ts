@@ -1,7 +1,8 @@
 import { ref, shallowRef, type Ref } from "vue";
 import { DEFAULT_WINDOW_MONTHS } from "@carscope/core";
-import { api } from "./api";
+import { api, ApiError } from "./api";
 import { useCollectionProgress } from "./useCollectionProgress";
+import { useSession } from "./useSession";
 import {
   copyCriteria, emptyCriteria,
   type EditableCriteria, type MarketReport, type Result, type SavedSearch,
@@ -16,6 +17,9 @@ const UNDO_MS = 8_000;
  */
 export function useWorkspace() {
   const progress = useCollectionProgress();
+  const { owner } = useSession();
+  /** True after a visitor proposed the search on screen. */
+  const sent = ref(false);
   const searches = shallowRef<SavedSearch[]>([]);
   const activeId = ref<string | null>(null);
   const criteria = ref<EditableCriteria>(emptyCriteria());
@@ -38,6 +42,8 @@ export function useWorkspace() {
     try {
       await work();
     } catch (e) {
+      // 401: the session ended, which the session state reports itself.
+      if (e instanceof ApiError && e.status === 401) return;
       error.value = e instanceof Error ? e.message : "Anfrage fehlgeschlagen";
     }
   }
@@ -52,6 +58,7 @@ export function useWorkspace() {
   const select = (id: string): Promise<void> => guard(async () => {
     activeId.value = id;
     removed.value = null;
+    sent.value = false;
     const found = searches.value.find((s) => s.id === id);
     // A copy, not a reference: the form writes into its ranges, and a shallow
     // copy would edit the entry still sitting in the rail.
@@ -92,7 +99,23 @@ export function useWorkspace() {
     }
   });
 
+  /** A visitor cannot save: the search goes to the owner's review queue. */
+  const submit = async (name: string): Promise<void> => {
+    sent.value = false;
+    try {
+      await api.submitSearch(name, criteria.value);
+      sent.value = true;
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 429) {
+        throw new Error("Gerade werden keine weiteren Vorschläge angenommen. Bitte später erneut versuchen.");
+      }
+      if (e instanceof ApiError && e.status === 413) throw new Error("Die Suche ist zu lang zum Senden.");
+      throw e;
+    }
+  };
+
   const save = (name: string): Promise<void> => guard(async () => {
+    if (!owner.value) return submit(name);
     const id = activeId.value;
     const saved = id === null
       ? await api.createSearch(name, criteria.value)
@@ -181,6 +204,26 @@ export function useWorkspace() {
     activeId.value = null;
     criteria.value = emptyCriteria();
     removed.value = null;
+    sent.value = false;
+  };
+
+  /**
+   * Visitors and the owner get different data and controls, so a login or a
+   * logout drops what only the owner may see and reads the searches again.
+   */
+  const ownerChanged = async (): Promise<void> => {
+    sent.value = false;
+    if (!owner.value) {
+      clearTimeout(deleteTimer);
+      deleting.value = null;
+      removed.value = null;
+      showHeld.value = false;
+      heldResults.value = [];
+      progress.stop();
+    }
+    await loadSearches();
+    // The stored postal code is the owner's alone, so the form is filled again.
+    if (activeId.value !== null) await select(activeId.value);
   };
 
   /**
@@ -189,7 +232,9 @@ export function useWorkspace() {
    * results appear as each source finishes rather than after all of them.
    */
   const search = (): Promise<void> => guard(async () => {
+    sent.value = false;
     await refresh();
+    if (!owner.value) return;
     collecting.value = true;
     try {
       await progress.follow(await api.collect(criteria.value, false), refresh);
@@ -201,7 +246,7 @@ export function useWorkspace() {
 
   return {
     searches, activeId, criteria, results, market, removed, scope, heldResults, showHeld,
-    loading, collecting, deleting, undoRemove,
+    loading, collecting, deleting, undoRemove, commitRemove, sent, ownerChanged,
     job: progress.job, error,
     loadSearches, select, refresh, save, remove, hideResult, undoHide, setScope, toggleHeld, releaseHeld, reset, search,
   };

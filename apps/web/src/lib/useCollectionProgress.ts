@@ -1,5 +1,6 @@
 import { shallowRef, type ShallowRef } from "vue";
 import { api } from "./api";
+import { useSession } from "./useSession";
 import type { CollectionJob } from "./types";
 
 /** Long enough that a burst of stored offers costs one refresh, not one each. */
@@ -14,6 +15,8 @@ export interface CollectionProgress {
   readonly job: ShallowRef<CollectionJob | null>;
   /** Watches a started run to completion, calling `onProgress` as offers land. */
   follow(started: CollectionJob, onProgress: () => Promise<void> | void): Promise<void>;
+  /** Stops watching: the job and its stream are for the owner only. */
+  stop(): void;
 }
 
 /**
@@ -24,6 +27,15 @@ export interface CollectionProgress {
  */
 export function useCollectionProgress(): CollectionProgress {
   const job = shallowRef<CollectionJob | null>(null);
+  const session = useSession();
+  let generation = 0;
+  let halt = (): void => {};
+
+  function stop(): void {
+    generation += 1;
+    halt();
+    job.value = null;
+  }
 
   async function follow(started: CollectionJob, onProgress: () => Promise<void> | void): Promise<void> {
     job.value = started;
@@ -40,10 +52,12 @@ export function useCollectionProgress(): CollectionProgress {
 
     let seen = alreadySeen;
     let lastRefresh = 0;
+    const watched = generation;
 
-    await new Promise<void>((resolve) => {
-      const stop = (): void => { stream.close(); resolve(); };
-      const timer = setTimeout(stop, WATCH_CEILING_MS);
+    await new Promise<void>((resolve, reject) => {
+      const end = (): void => { stream.close(); resolve(); };
+      const timer = setTimeout(end, WATCH_CEILING_MS);
+      halt = (): void => { clearTimeout(timer); end(); };
 
       stream.addEventListener("job", (event) => {
         const next = readJob(event);
@@ -57,7 +71,7 @@ export function useCollectionProgress(): CollectionProgress {
           lastRefresh = Date.now();
           void onProgress();
         }
-        if (next.finishedAt !== null) { clearTimeout(timer); stop(); }
+        if (next.finishedAt !== null) { clearTimeout(timer); end(); }
       });
 
       stream.onerror = () => {
@@ -65,10 +79,13 @@ export function useCollectionProgress(): CollectionProgress {
         stream.close();
         // A dev-server restart drops the stream. Reconnect a couple of times
         // before falling back, rather than polling for the rest of the run.
-        const next = attempt < STREAM_RETRIES
-          ? watchStream(seen, onProgress, attempt + 1)
-          : watchPoll(seen, onProgress);
-        void next.then(resolve);
+        // An ended session drops it too, so that is ruled out first.
+        void session.load().then(async () => {
+          if (watched !== generation || !session.owner.value) return;
+          await (attempt < STREAM_RETRIES
+            ? watchStream(seen, onProgress, attempt + 1)
+            : watchPoll(seen, onProgress));
+        }).then(resolve, reject);
       };
     });
   }
@@ -77,9 +94,11 @@ export function useCollectionProgress(): CollectionProgress {
     let seen = alreadySeen;
     let wait = POLL_START_MS;
     const until = Date.now() + WATCH_CEILING_MS;
+    const watched = generation;
 
     while (job.value !== null && job.value.finishedAt === null && Date.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, wait));
+      if (watched !== generation) return;
       job.value = await api.job();
       if (job.value !== null && job.value.done !== seen) {
         seen = job.value.done;
@@ -91,7 +110,7 @@ export function useCollectionProgress(): CollectionProgress {
     }
   }
 
-  return { job, follow };
+  return { job, follow, stop };
 }
 
 /** Stream payloads are the same contract the polling endpoint serves. */
