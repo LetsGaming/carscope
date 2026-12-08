@@ -1,4 +1,4 @@
-# Owner login, review queue and redesign plan
+# carscope implementation plan: redesign, owner login, review queue
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task by task.
 
@@ -10,29 +10,26 @@
 
 **Spec:** [../specs/2026-12-08-owner-login-review-queue-design.md](../specs/2026-12-08-owner-login-review-queue-design.md)
 
-Status: waiting for review.
+Status: waiting for review. This is the only plan to work from.
 
-## Combined order with the redesign
+## Order
 
-This plan fixes the order of both pieces of work. The redesign steps themselves
-stay in [2026-12-08-carscope-redesign-ledger.md](2026-12-08-carscope-redesign-ledger.md)
-(approved 2026-12-08, rules in [../design.md](../design.md), findings in
-[../redesign-audit.md](../redesign-audit.md)). Do not redo or restate them here.
+The redesign session was cancelled on 2026-12-08, so one executor does all of it,
+in this order:
 
-| # | Work | State on 2026-12-08, 23:03 |
-|---|---|---|
-| A | Redesign steps 1 to 4 | Committed on branch `redesign` (`e1028f3`, `9cb3a33`, `6a04ee6`, `c15d05a`) |
-| B | Redesign step 5, row and price strip | In progress, uncommitted in `.claude/worktrees/redesign` |
-| C | Merge `redesign` into main | Open. Main has moved since the branch point (media fix, docs, license) |
-| D | Login tasks 1 to 6 below | Open |
-| E | Redesign steps 6 to 8 | Open |
+| Task | Work |
+|---|---|
+| 0 | Finish redesign step 5 and merge `redesign` into main |
+| 1 to 6 | Search cap, login, protection, review queue, web, docs |
+| 7 | One price rule for a merged car (issue #2) |
+| 8 | Change marks (redesign step 6) |
+| 9 | Car page and charts (redesign step 7) |
+| 10 | Verify, critique, docs (redesign step 8) |
 
-- B belongs to the session that is doing it. Start C only when that session has
-  committed and is idle. Never edit its worktree from another session.
-- After C, run all gates on main before task 1. The branch also changed
-  `routes/{market,searches,sources}.ts`, `schemas.ts` and `tests/api/search.test.ts`,
-  which tasks 1 and 3 touch.
-- Step 8 (verify and critique) covers the login screens and the review queue.
+Redesign steps 1 to 4 are committed (`e1028f3`, `9cb3a33`, `6a04ee6`, `c15d05a`).
+Their text and the approval decisions stay in
+[2026-12-08-carscope-redesign-ledger.md](2026-12-08-carscope-redesign-ledger.md).
+Rules: [../design.md](../design.md). Findings: [../redesign-audit.md](../redesign-audit.md).
 
 ### Redesign audit coverage
 
@@ -73,6 +70,21 @@ rule from issue #2 (lowest live price) where it names the price of the car.
 3. A malformed `Cookie` header: treated as a visitor. (Task 2)
 4. The owner accepts the same submission twice (two tabs): second call 404, one saved search. (Task 4)
 5. A session that expires while the owner's page is open: the page falls back to the visitor view. (Task 5)
+
+## Task 0: finish step 5 and merge
+
+**State:** uncommitted in `.claude/worktrees/redesign`: `ResultRow.vue`,
+`WorkspaceView.vue`, new `PriceStrip.vue` and `lib/priceScale.ts`, two tests.
+On 2026-12-08 `tsc`, `vue-tsc` and the web build passed, 353 of 356 tests passed
+(the 3 known Windows failures), and a trial merge into main had no conflict.
+
+**Done when** (from step 5): page height at 1440 with 12 results is at most 1600px,
+the scale logic is unit tested, and 0, 4 and 200 cars have been looked at.
+
+- [ ] In the worktree run `npm run a11y -- <scratch dir>`. Look at the screenshots for `empty`, `few` and `many`. Fix findings that belong to steps 1 to 5. Record those that belong to later steps here.
+- [ ] Run the gates. Commit: `feat: show each car on one price scale`
+- [ ] On main: `git merge --no-ff redesign -m "feat: merge the ledger redesign"`, then run the gates and `npm run a11y` again.
+- [ ] Remove the worktree and the branch only after the owner confirms.
 
 ## Task 1: cap the search text
 
@@ -169,9 +181,64 @@ The web app still works for the owner through the API key field until task 5.
 - [ ] Document `OWNER_PASSWORD`, the route table, `TRUST_PROXY` behind a proxy, and the breaking removal of `API_KEYS_REQUIRED` (CHANGELOG, under Unreleased). Add the missing `PUBLIC_*`, `RATE_LIMIT_*`, `WEBHOOK_*` keys to `.env.example` and remove `FX_BASE`.
 - [ ] Run the gates. Commit: `docs: describe the login and the review queue`
 
+## Task 7: one price rule for a merged car (issue #2)
+
+**Rule:** the price of a car is the lowest latest price among its live listings.
+For an ended car it is the lowest latest price of all its sources. Price changes
+are counted per source.
+
+**Files:** `apps/api/src/repositories/vehicles.ts` (`search`, `since`, `#hydrate`); test `tests/api/price-history.test.ts`.
+
+**Produces:** `current_price`, `currentPrice` and `priceChangeCount` follow the rule in the list, the feed and the detail. One SQL definition, shared by `search` and `since`.
+
+- [ ] Tests: two sources at a constant 40000 and 41000 give price 40000 and 0 changes, whichever ran last; when the 40000 listing ends, the price is 41000; a drop in one source counts 1. Run; they fail.
+- [ ] Implement, run the gates.
+- [ ] Commit: `fix: price a merged car by its cheapest live advert` (`Fixes #2`)
+
+## Task 8: change marks (redesign step 6)
+
+**Files:** `services/market.ts`, `routes/market.ts`, `repositories/{vehicles,filter}.ts`; create `apps/web/src/lib/useLastVisit.ts`; modify `lib/types.ts`, `components/ResultRow.vue`, `views/WorkspaceView.vue`; test `tests/web/workspace-lib.test.ts`, `tests/api/market.test.ts`.
+
+**Produces:**
+- `Result` gains `firstSeenAt: string` and `priceChangedAt: string | null` (latest time a source reported a price different from its previous one).
+- `nextVisit(stored: Visit | null, now: Date): Visit` with `Visit = { visitAt: string; since: string | null }`. No stored visit: `since` is null. Under 6 hours after `visitAt`: unchanged. Later: `{ visitAt: now, since: stored.visitAt }`.
+- Stored in `localStorage` per saved search id, read through a checked parser. Works for visitors and the owner.
+- Row mark: "Neu" when `firstSeenAt > since`, else "Preis geändert" when `priceChangedAt > since`. Signal-colour text before the title.
+
+- [ ] Tests for the three `nextVisit` cases, a damaged stored value (treated as none), and the two new fields. Run; they fail.
+- [ ] Implement. First visit shows no mark.
+- [ ] Run the gates. Commit: `feat: mark what changed since the last visit`
+
+## Task 9: car page and charts (redesign step 7)
+
+Covers L6, L7, S4, S5, A3, A8.
+
+**Files:** `routes/vehicles.ts`, `views/VehicleView.vue`, `components/{ResultRow,PriceHistory,PriceChart,PhotoGallery}.vue`, `lib/api.ts`; test `tests/api/search.test.ts`.
+
+**Produces:**
+- Vehicle detail gains `delistedAt: string | null`; each listing gains `price: number | null` (latest price of its source).
+- Order on the page: title, price and market position, adverts (one row per portal with price, date seen, link), price history, photos, data, description.
+- Market position: the list links to `/fahrzeug/:id?suche=<searchId>`, and the page reads `/api/searches/:id/market`. Without `suche` it says that no comparison set is chosen.
+- Ended cars say "Inserat beendet" (never "verkauft").
+- Charts draw to their measured width, text 13px or more at 360, every value also as text reachable by keyboard. Every thin month is marked.
+
+- [ ] API test for the two new fields; run, it fails; implement.
+- [ ] Web changes. `npm run a11y` shows no `chart-text` finding.
+- [ ] Run the gates. Commit: `feat: lead the car page with price, market position and adverts`
+
+## Task 10: verify, critique, docs (redesign step 8)
+
+- [ ] `npm run a11y` with 0 findings, for visitor and owner states.
+- [ ] Screenshots of all states, widths and themes. Check the budgets in `docs/design.md`.
+- [ ] Two isolated reviews (judgement, measurement) compared with the redesign audit.
+- [ ] Update `docs/{frontend,testing,domain}.md` and `CHANGELOG.md`. Commit: `docs: describe the redesigned app`
+- [ ] **Stop for the owner's direction on the reviews.**
+
 ## Not included
 
-User accounts, password change in the app, editing a submission, notification of new submissions, the other audit findings (issues #1 and #2, BUG-002), deploy.
+User accounts, password change in the app, editing a submission, notification of new submissions, deploy.
+
+Still open from the code audit and not in this plan: wrong delisting across searches (issue #1, High), photo overwrites between portals (BUG-002, High) and the Medium and Low findings.
 
 ## Deploy note
 
