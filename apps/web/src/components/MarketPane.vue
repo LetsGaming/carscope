@@ -139,39 +139,39 @@ const daysCollected = computed(() => {
 <style scoped>
 .mkt { padding: var(--s5); display: grid; gap: var(--s5); }
 .headline { display: flex; gap: var(--s7); flex-wrap: wrap; align-items: flex-end; }
-.stat { display: grid; gap: 1px; }
-.stat .k { font-size: .8125rem; color: var(--ink-3); }
-.stat .v { font-size: 1.75rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
-.stat .v small { font-size: 1rem; font-weight: 400; }
-.stat .s { font-size: .8125rem; color: var(--ink-3); }
+.stat { display: grid; gap: 0; }
+.stat .k { font-size: var(--t1); color: var(--ink-2); }
+.stat .v { font-size: var(--t5); font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
+.stat .v small { font-size: var(--t3); font-weight: 400; }
+.stat .s { font-size: var(--t1); color: var(--ink-2); }
 
 .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s4); }
-.chart-head h2 { margin: 0; font-size: 1rem; font-weight: 600; }
-.legend { margin: 0; display: flex; gap: var(--s4); flex-wrap: wrap; font-size: .8125rem; color: var(--ink-2); }
-.legend span { display: inline-flex; align-items: center; gap: 6px; }
-.sw { width: 16px; height: 8px; border-radius: 2px; }
+.chart-head h2 { margin: 0; font-size: var(--t3); font-weight: 600; }
+.legend { margin: 0; display: flex; gap: var(--s4); flex-wrap: wrap; font-size: var(--t1); color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: var(--s2); }
+.sw { width: 16px; height: 8px; border-radius: var(--r); }
 .sw.ink { background: var(--ink); }
-.sw.mid { background: var(--ink-3); opacity: .55; }
-.sw.soft { background: var(--ink-3); opacity: .25; }
+.sw.mid { background: var(--ink-2); opacity: .55; }
+.sw.soft { background: var(--ink-2); opacity: .25; }
 
-.cold h3 { margin: 0 0 var(--s2); font-size: 1.0625rem; font-weight: 600; }
+.cold h3 { margin: 0 0 var(--s2); font-size: var(--t3); font-weight: 600; }
 .cold p { margin: 0; color: var(--ink-2); max-width: 62ch; }
 .runway { display: grid; gap: var(--s3); margin-top: var(--s5); }
-.track { display: grid; grid-template-columns: 9.5rem 1fr 8rem; gap: var(--s4); align-items: center; font-size: .875rem; }
-.track .bar { height: 6px; border-radius: 99px; background: var(--sunk); overflow: hidden; }
-.track .bar i { display: block; height: 100%; background: var(--under); border-radius: 99px; }
-.track .bar i.wait { background: var(--line-2); }
-.track .s { color: var(--ink-3); font-size: .8125rem; }
+.track { display: grid; grid-template-columns: 9.5rem 1fr 8rem; gap: var(--s4); align-items: center; font-size: var(--t2); }
+.track .bar { height: 6px; border-radius: var(--r); background: var(--sunk); overflow: hidden; }
+.track .bar i { display: block; height: 100%; background: var(--under); border-radius: var(--r); }
+.track .bar i.wait { background: var(--edge); }
+.track .s { color: var(--ink-2); font-size: var(--t1); }
 
-.caveat { font-size: .8125rem; color: var(--ink-3); margin: var(--s3) 0 0; max-width: 62ch; }
+.caveat { font-size: var(--t1); color: var(--ink-2); margin: var(--s3) 0 0; max-width: 62ch; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); }
-.panel h2 { margin: 0 0 var(--s4); font-size: 1rem; font-weight: 600; }
-.band { display: grid; grid-template-columns: 5.75rem 1fr 1.75rem; gap: var(--s3); align-items: center; margin-bottom: 7px; font-size: .875rem; }
+.panel h2 { margin: 0 0 var(--s4); font-size: var(--t3); font-weight: 600; }
+.band { display: grid; grid-template-columns: 5.75rem 1fr 1.75rem; gap: var(--s3); align-items: center; margin-bottom: var(--s2); font-size: var(--t2); }
 .band .r { text-align: right; color: var(--ink-2); }
-.band .bar { height: 15px; border-radius: 2px; background: var(--sunk); }
-.band .bar i { display: block; height: 100%; border-radius: 2px; background: var(--ink-3); }
-.band .c { color: var(--ink-3); font-size: .8125rem; }
-.kv { display: grid; grid-template-columns: 1fr auto; gap: var(--s2) var(--s4); font-size: .875rem; margin: 0; }
+.band .bar { height: 15px; border-radius: var(--r); background: var(--sunk); }
+.band .bar i { display: block; height: 100%; border-radius: var(--r); background: var(--ink-2); }
+.band .c { color: var(--ink-2); font-size: var(--t1); }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: var(--s2) var(--s4); font-size: var(--t2); margin: 0; }
 .kv dt { color: var(--ink-2); }
 .kv dd { margin: 0; font-weight: 500; }
 

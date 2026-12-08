@@ -89,30 +89,30 @@ const flags = computed(() => {
   grid-template-columns: 15rem 1fr 11rem;
   gap: var(--s5);
   padding: var(--s4) 0;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--rule);
   align-items: start;
 }
 .photo { display: block; text-decoration: none; }
 .row.gone .photo, .row.gone .amount { opacity: .6; }
-.title { margin: 0 0 3px; font-size: 1.0625rem; font-weight: 600; letter-spacing: -.011em; line-height: 1.3; }
+.title { margin: 0 0 var(--s1); font-size: var(--t3); font-weight: 600; letter-spacing: -.011em; line-height: 1.3; }
 .title a { text-decoration: none; }
-.row:hover .title a { color: var(--accent); }
+.row:hover .title a { color: var(--signal); }
 .specs, .where, .flags { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); }
-.specs { color: var(--ink-2); font-size: .875rem; }
-.where { margin-top: var(--s2); font-size: .8125rem; color: var(--ink-3); align-items: center; }
-.srcs { display: inline-flex; gap: 4px; }
-.srcs b { font-weight: 400; font-size: .6875rem; border: 1px solid var(--line-2); border-radius: var(--r); padding: 0 5px; }
-.srcs b.merged { border-color: var(--accent); color: var(--accent); }
+.specs { color: var(--ink-2); font-size: var(--t2); }
+.where { margin-top: var(--s2); font-size: var(--t1); color: var(--ink-2); align-items: center; }
+.srcs { display: inline-flex; gap: var(--s1); }
+.srcs b { font-weight: 400; font-size: var(--t1); border: 1px solid var(--edge); border-radius: var(--r); padding: 0 var(--s1); }
+.srcs b.merged { border-color: var(--signal); color: var(--signal); }
 .flags { margin-top: var(--s2); }
-.flag { font-size: .75rem; border-radius: 99px; padding: 1px 8px; border: 1px solid var(--line-2); color: var(--ink-2); }
+.flag { font-size: var(--t1); border-radius: var(--r); padding: 0 var(--s2); border: 1px solid var(--edge); color: var(--ink-2); }
 .flag.good { border-color: var(--under); color: var(--under); }
 .flag.warn { border-color: var(--over); color: var(--over); }
-.flag.gone { background: var(--sunk); color: var(--ink-3); }
-.price { text-align: right; display: grid; gap: 2px; }
-.amount { font-size: 1.375rem; font-weight: 600; letter-spacing: -.02em; }
-.vs, .drop { font-size: .8125rem; }
-.remove { justify-self: end; margin-top: var(--s1); padding: 0; font-size: .75rem; color: var(--ink-3); text-decoration: underline; }
-.remove:hover { color: var(--accent); }
+.flag.gone { background: var(--sunk); color: var(--ink-2); }
+.price { text-align: right; display: grid; gap: var(--s1); }
+.amount { font-size: var(--t4); font-weight: 600; letter-spacing: -.02em; }
+.vs, .drop { font-size: var(--t1); }
+.remove { justify-self: end; margin-top: var(--s1); padding: 0; font-size: var(--t1); color: var(--ink-2); text-decoration: underline; }
+.remove:hover { color: var(--signal); }
 .row.grid .remove { justify-self: start; }
 
 .row.grid {
@@ -121,8 +121,8 @@ const flags = computed(() => {
   border-bottom: 0;
 }
 .row.grid .price { text-align: left; }
-.row.grid .amount { font-size: 1.0625rem; }
-.row.grid .title { font-size: .9375rem; }
+.row.grid .amount { font-size: var(--t3); }
+.row.grid .title { font-size: var(--t2); }
 .row.grid .where, .row.grid .flags { display: none; }
 
 @media (max-width: 64rem) {

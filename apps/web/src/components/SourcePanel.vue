@@ -53,10 +53,10 @@ const LABEL: Readonly<Record<string, string>> = {
 <style scoped>
 .panel {
   background: var(--sunk);
-  border-bottom: 1px solid var(--line-2);
+  border-bottom: 1px solid var(--edge);
   padding: var(--s4) var(--s5);
 }
-.lead { margin: 0 0 var(--s3); font-size: .8125rem; color: var(--ink-3); max-width: 62ch; }
+.lead { margin: 0 0 var(--s3); font-size: var(--t1); color: var(--ink-2); max-width: 62ch; }
 .lead.warn { margin: var(--s3) 0 0; color: var(--over); }
 .list {
   list-style: none; margin: 0; padding: 0;
@@ -64,12 +64,12 @@ const LABEL: Readonly<Record<string, string>> = {
 }
 .row { display: flex; align-items: center; gap: var(--s2); padding: var(--s1) 0; cursor: pointer; }
 .row:hover .name { color: var(--ink); }
-.row input { accent-color: var(--accent); }
-.name { flex: 1; font-size: .8125rem; }
-.market { color: var(--ink-3); font-size: .6875rem; margin-left: 4px; }
-.state { font-size: .6875rem; }
+.row input { accent-color: var(--signal); }
+.name { flex: 1; font-size: var(--t1); }
+.market { color: var(--ink-2); font-size: var(--t1); margin-left: var(--s1); }
+.state { font-size: var(--t1); }
 .state.ok { color: var(--under); }
-.state.bad { color: var(--accent); }
-.state.idle, .state.off { color: var(--ink-3); }
-.note { margin: 0 0 var(--s2) 1.6rem; font-size: .75rem; color: var(--ink-3); }
+.state.bad { color: var(--signal); }
+.state.idle, .state.off { color: var(--ink-2); }
+.note { margin: 0 0 var(--s2) var(--s5); font-size: var(--t1); color: var(--ink-2); }
 </style>

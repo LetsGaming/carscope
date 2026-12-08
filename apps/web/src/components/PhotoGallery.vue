@@ -106,7 +106,7 @@ watch(index, () => {
 .step {
   display: grid; place-items: center;
   width: 2.5rem; height: 2.5rem; border-radius: 50%;
-  background: var(--scrim); color: var(--on-scrim); font-size: 1.5rem; line-height: 1;
+  background: var(--scrim); color: var(--on-scrim); font-size: var(--t4); line-height: 1;
   opacity: 0; transition: opacity .15s ease, background .15s ease;
 }
 .prev {
@@ -120,12 +120,12 @@ watch(index, () => {
 .counter {
   position: absolute; right: var(--s3); bottom: var(--s3);
   background: var(--scrim-soft); color: var(--on-scrim);
-  font-size: .75rem; padding: 2px var(--s2); border-radius: 99px;
+  font-size: var(--t1); padding: var(--s1) var(--s2); border-radius: var(--r);
 }
 
 .strip {
   display: flex; gap: var(--s2); margin-top: var(--s2);
-  overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 2px;
+  overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: var(--s1);
 }
 .strip button {
   flex: 0 0 6.5rem; padding: 0; border-radius: var(--r);
@@ -133,14 +133,14 @@ watch(index, () => {
   transition: opacity .15s ease;
 }
 .strip button:hover { opacity: .85; }
-.strip button[aria-current="true"] { opacity: 1; outline: 2px solid var(--accent); outline-offset: -2px; }
+.strip button[aria-current="true"] { opacity: 1; outline: 2px solid var(--signal); outline-offset: -2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .step, .strip button { transition: none; }
 }
 @media (max-width: 34rem) {
   /* Touch has swipe; permanent controls would only cover the picture. */
-  .step { opacity: 1; width: 2rem; height: 2rem; font-size: 1.25rem; }
+  .step { opacity: 1; width: 2rem; height: 2rem; font-size: var(--t4); }
   .strip button { flex-basis: 5rem; }
 }
 </style>

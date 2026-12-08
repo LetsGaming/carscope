@@ -243,47 +243,47 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
 .app {
   display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap;
   padding: var(--s4) var(--s5) var(--s3);
-  background: var(--surface); border-bottom: 1px solid var(--line);
+  background: var(--bg); border-bottom: 1px solid var(--rule);
 }
-.app h1 { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: -.01em; }
+.app h1 { margin: 0; font-size: var(--t3); font-weight: 600; letter-spacing: -.01em; }
 .status {
   display: flex; align-items: center; gap: var(--s2);
-  font-size: .8125rem; color: var(--ink-3);
-  padding: 2px var(--s2); border-radius: var(--r);
+  font-size: var(--t1); color: var(--ink-2);
+  padding: var(--s1) var(--s2); border-radius: var(--r);
 }
 .status:hover { color: var(--ink); background: var(--sunk); }
-.status .caret { font-size: .625rem; }
-.progress { margin: 0 0 0 auto; font-size: .8125rem; color: var(--ink-2); }
+.status .caret { font-size: var(--t1); }
+.progress { margin: 0 0 0 auto; font-size: var(--t1); color: var(--ink-2); }
 .progress.warn { color: var(--over); }
 .pip { width: 7px; height: 7px; border-radius: 50%; background: var(--under); }
 .pip.warn { background: var(--over); }
 .err {
   margin: 0; padding: var(--s3) var(--s5);
-  background: var(--surface); color: var(--accent);
-  border-bottom: 1px solid var(--line-2); font-size: .875rem;
+  background: var(--bg); color: var(--signal);
+  border-bottom: 1px solid var(--edge); font-size: var(--t2);
 }
 .body { display: grid; grid-template-columns: 15rem 1fr; }
-.rail { border-right: 1px solid var(--line); }
+.rail { border-right: 1px solid var(--rule); }
 .main { min-width: 0; }
 .tabs {
   display: flex; align-items: center; gap: var(--s5);
-  padding: 0 var(--s5); background: var(--surface); border-bottom: 1px solid var(--line-2);
+  padding: 0 var(--s5); background: var(--bg); border-bottom: 1px solid var(--edge);
 }
-.tabs > button { padding: var(--s3) 0 calc(var(--s3) - 2px); border-bottom: 2px solid transparent; color: var(--ink-3); }
-.tabs > button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
-.tabs .c { color: var(--ink-3); font-size: .8125rem; margin-left: 6px; }
+.tabs > button { padding: var(--s3) 0 calc(var(--s3) - var(--s1)); border-bottom: 2px solid transparent; color: var(--ink-2); }
+.tabs > button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--signal); }
+.tabs .c { color: var(--ink-2); font-size: var(--t1); margin-left: var(--s2); }
 .right { margin-left: auto; display: flex; gap: var(--s3); align-items: center; }
-.right select { border: 0; background: none; color: var(--ink-2); font-size: .8125rem; }
-.preset { padding: 3px var(--s3); border: 1px solid var(--line-2); border-radius: 99px; font-size: .8125rem; color: var(--ink-2); }
-.preset[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-.viewsw { display: flex; border: 1px solid var(--line-2); border-radius: var(--r); overflow: hidden; }
-.viewsw button { padding: 3px var(--s3); font-size: .8125rem; color: var(--ink-3); }
+.right select { border: 0; background: none; color: var(--ink-2); font-size: var(--t1); }
+.preset { padding: var(--s1) var(--s3); border: 1px solid var(--edge); border-radius: var(--r); font-size: var(--t1); color: var(--ink-2); }
+.preset[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.viewsw { display: flex; border: 1px solid var(--edge); border-radius: var(--r); overflow: hidden; }
+.viewsw button { padding: var(--s1) var(--s3); font-size: var(--t1); color: var(--ink-2); }
 .viewsw button[aria-pressed="true"] { background: var(--sunk); color: var(--ink); }
 .undo {
   margin: 0; padding: var(--s2) var(--s5); display: flex; gap: var(--s3); align-items: center;
-  background: var(--sunk); font-size: .8125rem; color: var(--ink-2);
+  background: var(--sunk); font-size: var(--t1); color: var(--ink-2);
 }
-.undo button, .link { color: var(--accent); text-decoration: underline; }
+.undo button, .link { color: var(--signal); text-decoration: underline; }
 .list { padding: var(--s2) var(--s5) var(--s6); }
 .grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));

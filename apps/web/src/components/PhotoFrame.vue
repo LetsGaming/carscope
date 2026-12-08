@@ -54,6 +54,6 @@ img, svg { display: block; width: 100%; height: 100%; object-fit: cover; }
 .count {
   position: absolute; left: 6px; bottom: 6px;
   background: var(--scrim-soft); color: var(--on-scrim);
-  font-size: .6875rem; padding: 1px 6px; border-radius: 99px;
+  font-size: var(--t1); padding: 0 var(--s2); border-radius: var(--r);
 }
 </style>

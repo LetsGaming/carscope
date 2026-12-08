@@ -41,17 +41,10 @@ const definitions = (source: string): string[] => [...source.matchAll(/(--[\w-]+
 
 /** What was already there. A count may fall and must never rise. */
 const BASELINE: Readonly<Record<string, Counts>> = {
-  "components/ApiKeyField.vue": { rawSize: 6 },
-  "components/FilterBar.vue": { rawSize: 10, emDash: 1 },
-  "components/HeldList.vue": { rawSize: 5 },
-  "components/MarketPane.vue": { rawSize: 22 },
-  "components/PhotoFrame.vue": { rawSize: 3 },
-  "components/PhotoGallery.vue": { rawSize: 6 },
-  "components/ResultRow.vue": { rawSize: 16, emDash: 1 },
-  "components/SearchRail.vue": { rawSize: 7 },
-  "components/SourcePanel.vue": { rawSize: 7, emDash: 2 },
-  "views/VehicleView.vue": { rawSize: 10, arrow: 1 },
-  "views/WorkspaceView.vue": { rawSize: 16 },
+  "components/FilterBar.vue": { emDash: 1 },
+  "components/ResultRow.vue": { emDash: 1 },
+  "components/SourcePanel.vue": { emDash: 2 },
+  "views/VehicleView.vue": { arrow: 1 },
 };
 
 const files = readdirSync(SRC, { recursive: true, encoding: "utf8" })

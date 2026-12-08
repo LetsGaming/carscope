@@ -67,18 +67,18 @@ const last = computed(() => props.series[props.series.length - 1] ?? null);
        :aria-label="`Angebotspreise über ${series.length} Monate`">
     <defs>
       <linearGradient id="veil" x1="0" x2="1">
-        <stop offset="0" stop-color="var(--surface)" stop-opacity=".8" />
-        <stop offset="1" stop-color="var(--surface)" stop-opacity="0" />
+        <stop offset="0" stop-color="var(--bg)" stop-opacity=".8" />
+        <stop offset="1" stop-color="var(--bg)" stop-opacity="0" />
       </linearGradient>
     </defs>
 
     <g v-for="v in gridLines" :key="v">
-      <line :x1="L" :y1="y(v)" :x2="W - R" :y2="y(v)" stroke="var(--line)" />
-      <text :x="L - 12" :y="y(v) + 4" text-anchor="end" font-size="12" fill="var(--ink-3)">{{ eur(v) }}</text>
+      <line :x1="L" :y1="y(v)" :x2="W - R" :y2="y(v)" stroke="var(--rule)" />
+      <text :x="L - 12" :y="y(v) + 4" text-anchor="end" font-size="12" fill="var(--ink-2)">{{ eur(v) }}</text>
     </g>
 
-    <polygon v-if="series.length > 1" :points="ribbon('p10', 'p90')" fill="var(--ink-3)" opacity=".15" />
-    <polygon v-if="series.length > 1" :points="ribbon('p25', 'p75')" fill="var(--ink-3)" opacity=".35" />
+    <polygon v-if="series.length > 1" :points="ribbon('p10', 'p90')" fill="var(--ink-2)" opacity=".15" />
+    <polygon v-if="series.length > 1" :points="ribbon('p25', 'p75')" fill="var(--ink-2)" opacity=".35" />
     <path :d="medianPath" fill="none" stroke="var(--ink)" stroke-width="2.25" />
 
     <rect v-if="thinWidth > 0" :x="L" :y="T" :width="thinWidth" :height="H - T - B" fill="url(#veil)" />
@@ -86,7 +86,7 @@ const last = computed(() => props.series[props.series.length - 1] ?? null);
     <circle v-if="last" :cx="x(series.length - 1)" :cy="y(last.p50)" r="4.5" fill="var(--ink)" />
 
     <text v-for="t in monthTicks" :key="t.label" :x="t.at" :y="H - 6"
-          text-anchor="middle" font-size="12" fill="var(--ink-3)">{{ t.label }}</text>
+          text-anchor="middle" font-size="12" fill="var(--ink-2)">{{ t.label }}</text>
   </svg>
 </template>
 

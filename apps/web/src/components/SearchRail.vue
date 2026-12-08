@@ -71,28 +71,28 @@ function confirm(): void {
 
 <style scoped>
 .rail { padding: var(--s4) 0 0; }
-h2 { margin: 0 var(--s4) var(--s2); font-size: .75rem; font-weight: 500; color: var(--ink-3); }
-.none { margin: 0 var(--s4); font-size: .8125rem; color: var(--ink-3); }
+h2 { margin: 0 var(--s4) var(--s2); font-size: var(--t1); font-weight: 500; color: var(--ink-2); }
+.none { margin: 0 var(--s4); font-size: var(--t1); color: var(--ink-2); }
 .item { display: flex; align-items: stretch; border-left: 2px solid transparent; }
-.item:hover { background: var(--surface); }
-.item.on { background: var(--surface); border-left-color: var(--accent); }
-.pick { flex: 1; text-align: left; padding: var(--s2) var(--s4); display: grid; gap: 1px; }
-.nm { font-size: .875rem; }
-.mt { font-size: .75rem; color: var(--ink-3); }
-.del { padding: 0 var(--s3); color: var(--ink-3); font-size: 1.125rem; }
-.del:hover { color: var(--accent); }
+.item:hover { background: var(--bg); }
+.item.on { background: var(--bg); border-left-color: var(--signal); }
+.pick { flex: 1; text-align: left; padding: var(--s2) var(--s4); display: grid; gap: 0; }
+.nm { font-size: var(--t2); }
+.mt { font-size: var(--t1); color: var(--ink-2); }
+.del { padding: 0 var(--s3); color: var(--ink-2); font-size: var(--t3); }
+.del:hover { color: var(--signal); }
 .foot { margin: var(--s3) var(--s4) var(--s3); display: grid; gap: var(--s2); }
 .foot .btn { width: 100%; }
 .foot-actions { display: flex; gap: var(--s2); }
 .foot-actions .btn { flex: 1; }
 .namefield {
-  width: 100%; padding: 6px var(--s2);
-  border: 1px solid var(--line-2); border-radius: var(--r); background: var(--bg);
+  width: 100%; padding: var(--s2) var(--s2);
+  border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg);
 }
 
 @media (max-width: 64rem) {
   .list { display: flex; overflow-x: auto; }
   .item { border-left: 0; border-bottom: 2px solid transparent; min-width: 11rem; }
-  .item.on { border-left: 0; border-bottom-color: var(--accent); }
+  .item.on { border-left: 0; border-bottom-color: var(--signal); }
 }
 </style>

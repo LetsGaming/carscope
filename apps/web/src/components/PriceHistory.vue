@@ -61,12 +61,12 @@ const gridLines = computed(() => {
   <svg v-if="history.length > 0" :viewBox="`0 0 ${W} ${H}`" role="img"
        aria-label="Preisverlauf dieses Fahrzeugs">
     <g v-for="v in gridLines" :key="v">
-      <line :x1="L" :y1="y(v)" :x2="W - R" :y2="y(v)" stroke="var(--line)" />
-      <text :x="L - 12" :y="y(v) + 4" text-anchor="end" font-size="12" fill="var(--ink-3)">{{ eur(v) }}</text>
+      <line :x1="L" :y1="y(v)" :x2="W - R" :y2="y(v)" stroke="var(--rule)" />
+      <text :x="L - 12" :y="y(v) + 4" text-anchor="end" font-size="12" fill="var(--ink-2)">{{ eur(v) }}</text>
     </g>
-    <path :d="path" fill="none" stroke="var(--accent)" stroke-width="2.25" />
+    <path :d="path" fill="none" stroke="var(--signal)" stroke-width="2.25" />
     <circle v-for="p in steps" :key="p.observedAt" :cx="x(p.observedAt)" :cy="y(p.baseAmount)"
-            r="4" fill="var(--accent)" />
+            r="4" fill="var(--signal)" />
   </svg>
   <p v-else class="faint">Noch keine zweite Beobachtung.</p>
 </template>
