@@ -113,7 +113,7 @@ async function logout(): Promise<void> {
 
 async function accept(id: string): Promise<void> {
   await queue.accept(id);
-  await ws.loadSearches();
+  await ws.reloadSearches();
 }
 
 /** False until the first load, so that learning the session is not a change of it. */
@@ -152,6 +152,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
         Abfrage nach Zeitlimit abgebrochen. Die Ergebnisse sind unvollständig.
       </p>
       <p v-if="session.expired.value" class="notice over" role="status">Die Anmeldung ist abgelaufen.</p>
+      <p v-if="owner && session.logoutError.value" class="notice over" role="alert">{{ session.logoutError.value }}</p>
       <span class="account">
         <template v-if="owner">
           <button
@@ -171,7 +172,8 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
 
     <LoginForm v-if="showLogin && !owner" :error="session.loginError.value" @login="login" />
     <ReviewQueue
-      v-if="owner && showQueue" :submissions="queue.submissions.value" :error="queue.error.value"
+      v-if="owner && (showQueue || queue.error.value)" :submissions="queue.submissions.value"
+      :error="queue.error.value" :busy="queue.busy.value"
       @accept="accept" @reject="queue.reject" />
 
     <SourcePanel v-if="showSources" :sources="sources" :owner="owner" @toggle="toggleSource" />

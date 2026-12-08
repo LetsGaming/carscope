@@ -57,7 +57,7 @@ function confirm(): void {
 
     <span v-if="naming" class="actions">
       <input
-        ref="field" v-model="draft" aria-label="Name der Suche" placeholder="Name der Suche"
+        ref="field" v-model="draft" aria-label="Name der Suche" placeholder="Name der Suche" maxlength="80"
         @keydown.enter.prevent="confirm()" @keydown.esc="naming = false">
       <button class="btn" :disabled="draft.trim() === ''" @click="confirm()">
         {{ owner ? "Sichern" : "Zur Prüfung senden" }}

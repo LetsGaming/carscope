@@ -4,7 +4,7 @@ import { useRoute } from "vue-router";
 import PhotoGallery from "../components/PhotoGallery.vue";
 import PriceHistory from "../components/PriceHistory.vue";
 import { eur, mapsUrl, num, registration, wattToKw, wattToPs } from "../lib/format";
-import { vehicleApi, type PriceSnapshot, type VehicleDetail } from "../lib/api";
+import { ApiError, vehicleApi, type PriceSnapshot, type VehicleDetail } from "../lib/api";
 
 const route = useRoute();
 const vehicle = ref<VehicleDetail | null>(null);
@@ -27,7 +27,9 @@ onMounted(async () => {
     history.value = h;
     document.title = `${title.value} | Fahrzeugmarkt`;
   } catch (e) {
-    error.value = e instanceof Error ? e.message : "Fahrzeug nicht gefunden";
+    error.value = e instanceof ApiError && e.status === 404
+      ? "Dieses Fahrzeug ist nicht vorhanden."
+      : "Das Fahrzeug konnte nicht geladen werden.";
   }
 });
 </script>

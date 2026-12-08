@@ -1,5 +1,5 @@
 import { EMPTY_CRITERIA, convert, identityKey, psToWatt, DAY_MS, HOUR_MS, type Criteria } from "@carscope/core";
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { OFFLINE_MARKER } from "../apps/api/src/config.ts";
 import { openDatabase, transaction } from "../apps/api/src/db/index.ts";
@@ -13,7 +13,9 @@ if (dir === undefined || !SCENARIOS.some((s) => s === scenario)) {
   throw new Error(`usage: states.ts <data-dir> ${SCENARIOS.join("|")}`);
 }
 
-const db = openDatabase(join(dir, "carscope.sqlite"));
+const file = join(dir, "carscope.sqlite");
+if (existsSync(file)) throw new Error(`${dir} already holds a database; states need an empty directory`);
+const db = openDatabase(file);
 // The source states need real portals enabled; the marker keeps "Suchen" from reaching them.
 writeFileSync(join(dir, OFFLINE_MARKER), "");
 const now = Date.now();

@@ -2,7 +2,7 @@
 import { criteriaSummary } from "../lib/criteriaSummary";
 import type { SavedSearch } from "../lib/types";
 
-defineProps<{ submissions: SavedSearch[]; error: string | null }>();
+defineProps<{ submissions: SavedSearch[]; error: string | null; busy: boolean }>();
 const emit = defineEmits<{ accept: [id: string]; reject: [id: string] }>();
 
 const describe = ({ criteria }: SavedSearch): string => {
@@ -14,12 +14,12 @@ const describe = ({ criteria }: SavedSearch): string => {
 <template>
   <section class="queue" aria-label="Zur Prüfung">
     <p v-if="error" class="over" role="alert">{{ error }}</p>
-    <p v-if="submissions.length === 0" class="dim">Keine Vorschläge offen.</p>
-    <ul v-else>
+    <p v-if="submissions.length === 0 && !error" class="dim">Keine Vorschläge offen.</p>
+    <ul v-if="submissions.length > 0">
       <li v-for="s in submissions" :key="s.id">
         <span class="what"><strong>{{ s.name }}</strong> <span class="dim">{{ describe(s) }}</span></span>
-        <button type="button" class="btn" :aria-label="`${s.name} annehmen`" @click="emit('accept', s.id)">Annehmen</button>
-        <button type="button" class="btn" :aria-label="`${s.name} ablehnen`" @click="emit('reject', s.id)">Ablehnen</button>
+        <button type="button" class="btn" :disabled="busy" :aria-label="`${s.name} annehmen`" @click="emit('accept', s.id)">Annehmen</button>
+        <button type="button" class="btn" :disabled="busy" :aria-label="`${s.name} ablehnen`" @click="emit('reject', s.id)">Ablehnen</button>
       </li>
     </ul>
   </section>

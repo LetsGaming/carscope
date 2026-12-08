@@ -31,7 +31,10 @@ export interface BuildOptions {
   readonly onRoute?: (route: RouteOptions) => void;
 }
 
-/** The only namespace meant to face the internet; everything else stays internal. */
+/**
+ * The stable namespace for other sites. The whole app may face the internet:
+ * visitors can only view and propose a search.
+ */
 export const PUBLIC_PREFIX = "/api/public/v1";
 
 export async function build(opts: BuildOptions): Promise<FastifyInstance> {

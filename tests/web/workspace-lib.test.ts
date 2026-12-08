@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { EMPTY_CRITERIA } from "@carscope/core";
 import { sourceState, summarise } from "../../apps/web/src/lib/sourceState.ts";
 import { criteriaSummary } from "../../apps/web/src/lib/criteriaSummary.ts";
+import { rebaseCriteria, sameCriteria } from "../../apps/web/src/lib/searchForm.ts";
 import { position, priceScale } from "../../apps/web/src/lib/priceScale.ts";
 
 const NOW = Date.parse("2026-12-08T12:00:00Z");
@@ -47,4 +48,41 @@ test("a price under the scale is marked, and equal prices still give a scale", (
   assert.ok(scale.to > scale.from);
   assert.equal(position(scale, 30_000).percent, 50);
   assert.deepEqual(position(scale, 100), { percent: 0, outside: "below" });
+});
+
+test("the summary names every criterion that narrows a search", () => {
+  assert.equal(
+    criteriaSummary({ ...EMPTY_CRITERIA, bodyStyle: "wagon", excludeDamaged: true, radiusKm: 100 }),
+    "alle Länder, Kombi, ohne Unfallwagen, Umkreis 100 km ohne PLZ",
+  );
+});
+
+const stored = { ...EMPTY_CRITERIA, text: "Skyline", markets: ["DE", "AT"] as const };
+const copy = () => ({
+  ...stored, markets: [...stored.markets],
+  priceEur: { min: null, max: null }, mileageKm: { min: null, max: null },
+  registrationYear: { min: null, max: null }, powerPs: { min: null, max: null },
+});
+const ownerCopy = () => ({ ...copy(), postalCode: "20095", radiusKm: 100 });
+
+test("an emptied field or a country ticked again is not an edit", () => {
+  const form = { ...copy(), markets: ["AT", "DE"] as ("AT" | "DE")[], postalCode: "" };
+  assert.equal(sameCriteria(form, copy()), true);
+  assert.equal(sameCriteria({ ...copy(), text: "Stagea" }, copy()), false);
+});
+
+test("an untouched form takes the newly read search", () => {
+  assert.deepEqual(rebaseCriteria(copy(), copy(), ownerCopy()), ownerCopy());
+});
+
+test("an edited form keeps its edits and gains the location it never had", () => {
+  const form = { ...copy(), text: "Stagea" };
+  assert.deepEqual(rebaseCriteria(form, copy(), ownerCopy()), { ...form, postalCode: "20095", radiusKm: 100 });
+});
+
+test("a typed location is kept, and a logout takes the stored one away", () => {
+  const typed = { ...copy(), postalCode: "80331" };
+  assert.equal(rebaseCriteria(typed, copy(), ownerCopy()).postalCode, "80331");
+  const edited = { ...ownerCopy(), text: "Stagea" };
+  assert.deepEqual(rebaseCriteria(edited, ownerCopy(), copy()), { ...edited, postalCode: null, radiusKm: null });
 });

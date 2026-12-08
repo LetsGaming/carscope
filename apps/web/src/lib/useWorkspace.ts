@@ -3,6 +3,7 @@ import { DEFAULT_WINDOW_MONTHS } from "@carscope/core";
 import { api, ApiError } from "./api";
 import { useCollectionProgress } from "./useCollectionProgress";
 import { useSession } from "./useSession";
+import { rebaseCriteria } from "./searchForm";
 import {
   copyCriteria, emptyCriteria,
   type EditableCriteria, type MarketReport, type Result, type SavedSearch,
@@ -21,6 +22,10 @@ export function useWorkspace() {
   /** True after a visitor proposed the search on screen. */
   const sent = ref(false);
   const searches = shallowRef<SavedSearch[]>([]);
+  /** Whether the list was read as the owner. A visitor's copy lacks the location. */
+  let listAsOwner = false;
+  /** What the form was filled from, to tell an edit from the stored search. */
+  let base: { criteria: EditableCriteria; asOwner: boolean } = { criteria: emptyCriteria(), asOwner: false };
   const activeId = ref<string | null>(null);
   const criteria = ref<EditableCriteria>(emptyCriteria());
   const results = shallowRef<Result[]>([]);
@@ -48,8 +53,18 @@ export function useWorkspace() {
     }
   }
 
+  const readSearches = async (): Promise<void> => {
+    const asOwner = owner.value;
+    const list = await api.listSearches();
+    searches.value = list.filter((s) => s.id !== deleting.value?.id);
+    listAsOwner = asOwner;
+  };
+
+  /** Reads the list only: the selection and the form stay as they are. */
+  const reloadSearches = (): Promise<void> => guard(readSearches);
+
   const loadSearches = (): Promise<void> => guard(async () => {
-    searches.value = (await api.listSearches()).filter((s) => s.id !== deleting.value?.id);
+    await readSearches();
     const first = searches.value[0];
     if (activeId.value === null && first) await select(first.id);
     else await refresh();
@@ -62,7 +77,10 @@ export function useWorkspace() {
     const found = searches.value.find((s) => s.id === id);
     // A copy, not a reference: the form writes into its ranges, and a shallow
     // copy would edit the entry still sitting in the rail.
-    if (found) criteria.value = copyCriteria(found.criteria);
+    if (found) {
+      criteria.value = copyCriteria(found.criteria);
+      base = { criteria: copyCriteria(found.criteria), asOwner: listAsOwner };
+    }
     await refresh();
   });
 
@@ -99,6 +117,17 @@ export function useWorkspace() {
     }
   });
 
+  /** Brings the form up to the newly read copy of the selected search, keeping edits. */
+  const rebaseForm = (): void => {
+    const found = searches.value.find((s) => s.id === activeId.value);
+    if (!found) {
+      activeId.value = null;
+      return;
+    }
+    criteria.value = rebaseCriteria(criteria.value, base.criteria, copyCriteria(found.criteria));
+    base = { criteria: copyCriteria(found.criteria), asOwner: listAsOwner };
+  };
+
   /** A visitor cannot save: the search goes to the owner's review queue. */
   const submit = async (name: string): Promise<void> => {
     sent.value = false;
@@ -116,6 +145,12 @@ export function useWorkspace() {
 
   const save = (name: string): Promise<void> => guard(async () => {
     if (!owner.value) return submit(name);
+    // Saving a visitor's copy would erase the stored postal code and radius.
+    if (activeId.value !== null && !base.asOwner) {
+      await reloadSearches();
+      if (!listAsOwner) throw new Error("Die gespeicherte Suche ist nicht geladen. Bitte erneut versuchen.");
+      rebaseForm();
+    }
     const id = activeId.value;
     const saved = id === null
       ? await api.createSearch(name, criteria.value)
@@ -203,6 +238,7 @@ export function useWorkspace() {
   const reset = (): void => {
     activeId.value = null;
     criteria.value = emptyCriteria();
+    base = { criteria: emptyCriteria(), asOwner: owner.value };
     removed.value = null;
     sent.value = false;
   };
@@ -220,10 +256,15 @@ export function useWorkspace() {
       showHeld.value = false;
       heldResults.value = [];
       progress.stop();
+      listAsOwner = false;
+      searches.value = searches.value.map((s) => ({
+        ...s, criteria: { ...s.criteria, postalCode: null, radiusKm: null },
+      }));
     }
-    await loadSearches();
-    // The stored postal code is the owner's alone, so the form is filled again.
-    if (activeId.value !== null) await select(activeId.value);
+    await reloadSearches();
+    // Only a reading that matches the new role may reach the form.
+    if (activeId.value !== null && listAsOwner === owner.value) rebaseForm();
+    await refresh();
   };
 
   /**
@@ -248,6 +289,6 @@ export function useWorkspace() {
     searches, activeId, criteria, results, market, removed, scope, heldResults, showHeld,
     loading, collecting, deleting, undoRemove, commitRemove, sent, ownerChanged,
     job: progress.job, error,
-    loadSearches, select, refresh, save, remove, hideResult, undoHide, setScope, toggleHeld, releaseHeld, reset, search,
+    loadSearches, reloadSearches, select, refresh, save, remove, hideResult, undoHide, setScope, toggleHeld, releaseHeld, reset, search,
   };
 }

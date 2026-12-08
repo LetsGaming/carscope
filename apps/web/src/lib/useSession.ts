@@ -6,6 +6,7 @@ const loginAvailable = ref(false);
 /** True after a session ended on its own, until the next login. */
 const expired = ref(false);
 const loginError = ref<string | null>(null);
+const logoutError = ref<string | null>(null);
 
 function lose(): void {
   if (owner.value) expired.value = true;
@@ -45,7 +46,13 @@ async function login(password: string): Promise<boolean> {
 }
 
 async function logout(): Promise<void> {
-  await api.logout();
+  logoutError.value = null;
+  try {
+    await api.logout();
+  } catch {
+    logoutError.value = "Abmelden nicht möglich. Die Anmeldung besteht noch.";
+    return;
+  }
   expired.value = false;
   owner.value = false;
 }
@@ -56,9 +63,10 @@ export function useSession(): {
   loginAvailable: Ref<boolean>;
   expired: Ref<boolean>;
   loginError: Ref<string | null>;
+  logoutError: Ref<string | null>;
   load: () => Promise<void>;
   login: (password: string) => Promise<boolean>;
   logout: () => Promise<void>;
 } {
-  return { owner, loginAvailable, expired, loginError, load, login, logout };
+  return { owner, loginAvailable, expired, loginError, logoutError, load, login, logout };
 }
