@@ -15,20 +15,46 @@ styles/      tokens.
 The test for placement: logic you cannot unit-test without mounting a component
 is in the wrong layer.
 
-- `WorkspaceView.vue` composes the filter bar, the search rail, the result list
-  and the market pane, and holds view-only state such as the active tab and the
-  sort order.
+- `WorkspaceView.vue` composes the header, the search rail, the filter bar, the
+  market line and the result list, and holds view-only state such as the sort
+  order and the open disclosures.
+- `VehicleView.vue` is the car page; `useVehicle` loads the car, its price
+  history and, when opened from a saved search (`?suche=`), that search's market.
 - `useWorkspace` owns searches, criteria, results and the report.
 - `useCollectionProgress` owns the SSE stream, the reconnect attempts and the
   polling fallback.
 - `useSession` owns the login state, one for the whole app.
 - `useReviewQueue` owns the proposals that wait for the owner.
+- `useLastVisit` keeps the visit time per saved search for the change marks.
+- `priceScale`, `portalRows`, `sourceState` and `criteriaSummary` are pure
+  helpers; `useWidth` lets a chart draw at its real width.
+- `errorText.ts` turns an error into the German line on screen.
 - `api.ts` is the only module that calls `fetch`. It sends `x-carscope-request`
   on every request and reports every 401 to `useSession`, which then falls back
   to the visitor view.
 
 Splitting the two composables is deliberate. One file did both, so reading how a
 search is saved meant reading exponential polling backoff.
+
+## Layout of the two pages
+
+[design.md](design.md) is the source of truth for the look and the budgets. The
+workspace shows, in order: header with the source state, saved searches, filters,
+market line, counts of adverts left out, list. Each row places its car on one
+price scale shared by the list (`PriceStrip`). The car page leads with the price
+and its market position, then one row of adverts per portal, price history,
+photos, data and description.
+
+Below 34rem the saved searches and the view controls of the list sit behind a
+disclosure that names what is selected. A name without spaces must wrap.
+
+## Errors
+
+A component never prints `Error.message` of an arbitrary error. `errorText` maps a
+missing connection (`ApiError` with status 0) and each status to German. It keeps
+a server message that is German, which it tells by an umlaut or "ß"; a German
+server message without one is replaced by the status text. A message the web app
+writes itself is thrown as `UserError`.
 
 ## Visitor and owner
 
@@ -70,11 +96,11 @@ one piece of state into another.
 ## Design tokens
 
 `styles/tokens.css` holds every colour, spacing step, radius and font stack, plus
-the dark theme under `[data-theme="dark"]`. Components reference tokens and never
-a raw value:
+the dark theme under `[data-theme="dark"]`, which `App.vue` sets from the system
+preference. Components reference tokens and never a raw value:
 
 ```css
-.chip { padding: 5px var(--s3); border: 1px solid var(--line-2); }
+.chip { padding: var(--s1) var(--s3); border: 1px solid var(--edge); }
 .step { background: var(--scrim); color: var(--on-scrim); }
 ```
 
@@ -86,19 +112,23 @@ finish the token set instead, and add a token before introducing a raw value.
 
 `<style scoped>` on every component, so none can leak CSS into another. `App.vue`
 carries no styles at all; the global layer is `tokens.css`.
+`tests/web/design.test.ts` fails on a raw colour or size, a banned decoration or
+an unknown token.
 
 ## App shell
 
 `index.html` declares an SVG favicon, a 180 px apple-touch-icon and a web
-manifest, all served from `public/` and versioned with the build. Fonts are the
-system stack; there are no third-party style or font requests.
+manifest, all served from `public/` and versioned with the build. The fonts (IBM
+Plex Sans and Sans Condensed) are served from `public/fonts/`; there are no
+third-party style or font requests.
 
 ## Safety and accessibility
 
-No `v-html` anywhere. Inputs carry real labels or `aria-label`, the country and
-sort toggles report `aria-pressed`, the button that opens the source panel
-reports `aria-expanded`, and the error line is `role="alert"`. Contrast comes
-from the tokens, so it stays consistent across both themes.
+No `v-html` anywhere. Inputs carry real labels or `aria-label`, the segmented
+controls report `aria-pressed`, disclosure buttons report `aria-expanded`, and
+the error line is `role="alert"`. A skip link leads to the list, and each route
+has one `main`, one `h1` and its own title. Contrast comes from the tokens, so it
+stays consistent across both themes.
 
 ## Dev and build
 

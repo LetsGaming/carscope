@@ -189,10 +189,35 @@ change data:
 npm run keys -- issue "some-dashboard" --scope admin
 ```
 
-Keys are issued only by `npm run keys -- issue`, never through the API itself
-(see the CLI's own `--help` via `npm run keys` with no arguments). Revoke one
-with `npm run keys -- revoke <prefix>`; list what exists with `npm run keys --
-list`.
+In the container (the image has no npm):
+
+```
+docker compose exec -u 1000:1000 carscope node --experimental-strip-types apps/api/src/tools/keys.ts issue "some-dashboard" --scope admin
+```
+
+Keys are issued only by this CLI, never through the API itself. Run it with no
+arguments to see its usage. `revoke <prefix>` revokes a key and `list` shows what
+exists.
+
+### Tools in the container
+
+`npm run <name>` is for a checkout. The image has no npm; call the file instead:
+
+```
+docker compose exec -u 1000:1000 carscope node --experimental-strip-types apps/api/src/tools/<name>.ts
+```
+
+`<name>` is `keys`, `capture`, `explain`, `fingerprint` or `session`.
+
+`docker compose exec` does not pass through the entrypoint, so without `-u` the
+command runs as root, and a file it creates in `/data` belongs to root. The
+server may then be unable to write it. Use the ids of the server: `1000:1000`, or
+your `CARSCOPE_UID` and `CARSCOPE_GID`. `docker compose run` does pass through the
+entrypoint and needs no `-u`.
+
+`session import` reads a directory that the container can see: copy the export
+into the data directory and pass `/data/<folder>`. `warmup` opens a window, so run
+it on a desktop checkout.
 
 ### Behind a reverse proxy
 

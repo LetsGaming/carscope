@@ -24,7 +24,7 @@ compile is testing the wrong thing or reading a value the wrong way.
 tests/core/       statistics and dedup scoring, called directly
 tests/collector/  parsing, the run loop, adapters against fixtures
 tests/api/        the HTTP surface through app.inject, on an in-memory database
-tests/web/        web composables and helpers, and the design lint
+tests/web/        web composables and helpers, error texts, the design lint and the state generator
 tests/fixtures/   captured result pages, trimmed to a few listings
 ```
 
@@ -55,8 +55,14 @@ visitor or owner; a route that is missing from it fails the test.
 `session.test.ts` covers the login and `submissions.test.ts` the review queue.
 
 `npm run a11y [-- <screenshot-dir>]` is not a CI gate. It builds the web app and
-checks seeded states in a real browser, as visitor and as owner. Each state
-database carries a `carscope.offline` file, so no portal is contacted.
+checks seeded states in a real browser, as visitor and as owner, at four widths
+in both themes: contrast, text and target size, horizontal overflow (also with an
+80-character search name without spaces), landmarks, headings, titles and the
+layout budgets of [design.md](design.md). Each state database carries a
+`carscope.offline` file, so no portal is contacted.
+
+`scripts/states.ts <data-dir> empty|few|twelve|many` builds the same states for a
+look by hand. It refuses a directory that already holds a database.
 
 On Windows, three data-directory tests in `tests/api/` fail because they rely
 on POSIX file permissions. CI runs on Linux.

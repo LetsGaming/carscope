@@ -5,8 +5,9 @@ and do not claim.
 
 ## Searching
 
-A search reaches the portals, not only the database. Submitting returns local
-results at once and starts a **background collection job** for the same criteria.
+A search by the owner reaches the portals, not only the database. Submitting
+returns local results at once and starts a **background collection job** for the
+same criteria. A visitor's search reads the stored cars only.
 Progress is pushed over SSE (`GET /api/events`) **per offer**, not per source, so
 cars appear as they are parsed rather than when a portal finishes. The client
 re-queries on a fixed cadence rather than once per event, which would be a request
