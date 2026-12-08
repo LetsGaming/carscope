@@ -292,12 +292,13 @@ A run ends nothing when it was incomplete, skipped, covered no market or saw no
 advert. Changing the criteria of a saved search, or deleting it, removes its
 pairs.
 
-An advert with no pair at all is tracked by no search: it was stored before
-`listing_searches` existed, or a criteria change or a deletion removed its pairs.
+An advert with no pair of a saved search is tracked by no search: only one-off
+searches saw it, it was stored before `listing_searches` existed, or a criteria
+change or a deletion removed its pairs.
 Such an advert ends during any complete, non-empty run of its source when it was
 last seen more than 14 days ago (`UNTRACKED_ADVERT_ENDS_AFTER_MS`). The run need
 not be able to find it, so a search that runs later may see it again, and the
-sighting revives it. An advert with a pair never ends by age.
+sighting revives it. An advert with a saved search's pair never ends by age.
 
 Limits:
 
@@ -305,10 +306,11 @@ Limits:
   Its pair stays unmissed and also holds the advert against other searches.
 - A saved search that never completes a run (page limit, blocked source) keeps
   holding the adverts it saw once.
-- An advert that only one-off searches saw can end although another one-off
-  search with wider criteria would still find it. The next sighting revives it.
-- A pair of a one-off search counts as a pair, so an advert only that search saw
-  ends only when the same one-off search runs again.
+- An advert that only one-off searches saw can end although it is still online:
+  a repeat of one of them no longer finds it, or no run saw it for 14 days. The
+  next sighting revives it.
+- Age is applied only by a run of the same source. A source that no search
+  collects any more keeps its adverts live.
 
 Retiring a car removes it from active results and keeps every price ever observed
 for it, which is the part the market view is built on.

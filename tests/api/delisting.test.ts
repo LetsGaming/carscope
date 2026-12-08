@@ -281,6 +281,22 @@ test("a deleted search leaves its adverts to end by age", async (t) => {
   assert.deepEqual(live(), ["golf"]);
 });
 
+test("an advert that only a one-off search saw ends by age", async (t) => {
+  const { run, save, live, wait, endedCars } = world(t);
+  const a = save("a");
+  await run("adhoc-1", ["skyline"]);
+
+  wait(13);
+  await run(a, ["golf"]);
+  assert.deepEqual(live(), ["golf", "skyline"], "13 days are not enough");
+
+  wait(2);
+  const later = await run(a, ["golf"]);
+  assert.equal(later.delisted, 1);
+  assert.deepEqual(live(), ["golf"]);
+  assert.equal(endedCars(), 1);
+});
+
 test("age ends no advert that a search tracks, nor one of another source", async (t) => {
   const { run, save, live, forgetPairs, wait } = world(t);
   const a = save("a");
