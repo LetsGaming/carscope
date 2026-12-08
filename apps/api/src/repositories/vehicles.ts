@@ -120,6 +120,13 @@ export class VehicleRepository {
     return this.#hydrate(row);
   }
 
+  isVisible(id: string): boolean {
+    return getRow<SqlRow>(
+      this.#db.prepare(`SELECT 1 FROM vehicles v WHERE v.id = ? AND ${HIDDEN_EXCLUDED} AND ${HELD_EXCLUDED}`),
+      id,
+    ) !== undefined;
+  }
+
   /**
    * Results are filtered by criteria against the whole corpus, not by which
    * saved search collected them. Saving a search schedules collection; it is not

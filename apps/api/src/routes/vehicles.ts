@@ -1,4 +1,5 @@
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
+import type { FastifyRequest } from "fastify";
 import { Type } from "@sinclair/typebox";
 import { ErrorSchema, IdParams } from "../schemas.ts";
 import type { VehicleWithPrice } from "@carscope/core";
@@ -6,6 +7,7 @@ import type { Static } from "@sinclair/typebox";
 import { NotFound } from "../errors.ts";
 import { photoUrl } from "./media.ts";
 import { SCOPE } from "../services/api-keys.ts";
+import { isOwner } from "../plugins/auth.ts";
 
 const PhotoSchema = Type.Object({
   url: Type.String(),
@@ -56,14 +58,17 @@ const vehicles: FastifyPluginAsyncTypebox = async (app) => {
     config: { rateLimit: app.rateLimitTiers.write },
   };
 
+  /** A removed or held car does not exist for a visitor. */
+  const findFor = (req: FastifyRequest, id: string): VehicleWithPrice => {
+    const vehicle = isOwner(req) || app.vehicles.isVisible(id) ? app.vehicles.findById(id) : null;
+    if (vehicle === null) throw new NotFound("vehicle");
+    return vehicle;
+  };
+
   app.get("/:id", {
     schema: { params: IdParams, response: { 200: VehicleSchema, 404: ErrorSchema } },
     preHandler: app.limitViewing,
-  }, async (req) => {
-    const vehicle = app.vehicles.findById(req.params.id);
-    if (vehicle === null) throw new NotFound("vehicle");
-    return toVehicleDto(vehicle);
-  });
+  }, async (req) => toVehicleDto(findFor(req, req.params.id)));
 
   app.delete("/:id", {
     schema: { params: IdParams, response: { 204: Type.Null(), 404: ErrorSchema } },
@@ -96,7 +101,7 @@ const vehicles: FastifyPluginAsyncTypebox = async (app) => {
     schema: { params: IdParams, response: { 200: Type.Array(PriceSchema), 404: ErrorSchema } },
     preHandler: app.limitViewing,
   }, async (req) => {
-    if (app.vehicles.findById(req.params.id) === null) throw new NotFound("vehicle");
+    findFor(req, req.params.id);
     return app.vehicles.priceHistory(req.params.id).map((p) => ({
       observedAt: p.observedAt, baseAmount: p.baseAmount,
       amount: p.amount, currency: p.currency, sourceId: p.sourceId,

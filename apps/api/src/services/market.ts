@@ -9,6 +9,8 @@ import type { ResultRow } from "../repositories/filter.ts";
 import { MEDIA_PREFIX } from "../routes/media.ts";
 
 const BAND_SIZE_EUR = 4_000;
+const MIN_WINDOW_MONTHS = 1;
+const MAX_WINDOW_MONTHS = 120;
 
 export interface MarketReport {
   readonly current: Distribution;
@@ -80,7 +82,8 @@ export class MarketService {
 
   report(criteria: Criteria, windowMonths = DEFAULT_WINDOW_MONTHS): MarketReport {
     const since = new Date();
-    since.setMonth(since.getMonth() - windowMonths);
+    const months = Math.min(MAX_WINDOW_MONTHS, Math.max(MIN_WINDOW_MONTHS, windowMonths));
+    since.setMonth(since.getMonth() - months);
 
     const observations = this.#vehicles.observations(criteria, since.toISOString());
     const active = this.#vehicles.search(criteria, true);

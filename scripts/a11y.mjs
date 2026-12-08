@@ -30,6 +30,7 @@ async function serve(scenario) {
     env: {
       ...process.env, ENV_FILE: join(work, "none"), DATA_DIR: data, WEB_ROOT: join(work, "web"),
       PORT: String(PORT), HOST: "127.0.0.1", COLLECT_ENABLED_SOURCES: "mock", COLLECT_INTERVAL_MINUTES: "0",
+      COLLECT_BROWSER: "never",
     },
   });
   for (let i = 0; i < 100; i += 1) {

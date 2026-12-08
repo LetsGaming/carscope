@@ -1,12 +1,12 @@
 import fp from "fastify-plugin";
 import { createHash } from "node:crypto";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { FastifyInstance } from "fastify";
 import {
   CRITERION, toCurrency, toMarket,
   type Criteria, type CriterionKey, type Market,
 } from "@carscope/core";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import {
   ALL_ADAPTERS, browserTransport, ClearanceStore, collect, customAdapter, HostThrottle, HttpClient,
   isDue, PhotoStore, PlaywrightBrowser, RUN_STATUS, Solver, solverTransport, withLoopback,
@@ -16,7 +16,7 @@ import type { SourceAdapter } from "@carscope/core";
 import { SqliteCollectorStore } from "../services/store.ts";
 import { PhotoJanitor } from "../services/photo-janitor.ts";
 import { WebhookDispatcher } from "../services/webhooks.ts";
-import { BROWSER_MODE, type Config } from "../config.ts";
+import { BROWSER_MODE, OFFLINE_MARKER, type Config } from "../config.ts";
 
 export interface CollectionTarget {
   readonly id: string;
@@ -157,8 +157,15 @@ const isCriterionKey = (key: string | null): key is CriterionKey =>
   key !== null && CRITERION_KEYS.has(key);
 
 export default fp(async function collector(app: FastifyInstance, opts: { config: Config }) {
-  const { collect: cfg } = opts.config;
-  const plain = withLoopback((url, init) => fetch(url, init));
+  const offline = existsSync(join(dirname(opts.config.databaseFile), OFFLINE_MARKER));
+  // Every way out is closed here, whatever the settings or the environment say.
+  const cfg = offline
+    ? { ...opts.config.collect, browser: BROWSER_MODE.never, solverUrl: null }
+    : opts.config.collect;
+  if (offline) app.log.warn(`${OFFLINE_MARKER} is present; no portal will be contacted`);
+  const plain = withLoopback(offline
+    ? async () => { throw new Error("offline database"); }
+    : (url, init) => fetch(url, init));
   const browser: BrowserFetch | null = cfg.browser === BROWSER_MODE.never
     ? null
     : new PlaywrightBrowser();

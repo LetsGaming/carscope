@@ -14,6 +14,9 @@ function loadEnvFile(path = process.env["ENV_FILE"] ?? ".env"): void {
   }
 }
 
+/** A file of this name next to the database keeps its server away from every portal. */
+export const OFFLINE_MARKER = "carscope.offline";
+
 export interface Config {
   readonly port: number;
   readonly host: string;

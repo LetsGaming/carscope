@@ -1,5 +1,7 @@
 import { EMPTY_CRITERIA, convert, identityKey, psToWatt, DAY_MS, HOUR_MS, type Criteria } from "@carscope/core";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { OFFLINE_MARKER } from "../apps/api/src/config.ts";
 import { openDatabase, transaction } from "../apps/api/src/db/index.ts";
 import { ApiKeyRepository } from "../apps/api/src/repositories/api-keys.ts";
 import { hashToken, scopesToColumn, SCOPE } from "../apps/api/src/services/api-keys.ts";
@@ -13,6 +15,8 @@ if (dir === undefined || !SCENARIOS.some((s) => s === scenario)) {
 }
 
 const db = openDatabase(join(dir, "carscope.sqlite"));
+// The source states need real portals enabled; the marker keeps "Suchen" from reaching them.
+writeFileSync(join(dir, OFFLINE_MARKER), "");
 const now = Date.now();
 const ago = (days: number): string => new Date(now - days * DAY_MS).toISOString();
 

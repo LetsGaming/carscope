@@ -34,7 +34,7 @@ test("a car removed by hand stays gone after the next collection", async (t) => 
   assert.deepEqual(await ids(app), rest, "the portal still lists it, the list does not");
   assert.deepEqual(await ids(app, "/api/vehicles?active=false"), rest, "all-time hides it too");
   assert.equal(
-    (await app.inject({ url: `/api/vehicles/${String(victim)}` })).statusCode, 200,
+    (await app.inject({ url: `/api/vehicles/${String(victim)}`, headers: ownerHeaders(app) })).statusCode, 200,
     "the record is kept, so it can be restored",
   );
 });
