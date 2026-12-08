@@ -1,5 +1,5 @@
 import type {
-  CollectionJob, EditableCriteria, MarketReport, Result, SavedSearch, Source,
+  CollectionJob, EditableCriteria, MarketReport, Result, SavedSearch, Source, VehicleListing,
 } from "./types";
 
 export class ApiError extends Error {
@@ -120,10 +120,11 @@ export interface VehicleDetail {
   sellerType: string | null; sellerName: string | null;
   market: string; city: string | null; postalCode: string | null;
   description: string | null;
+  delistedAt: string | null;
   daysListed: number; firstListedAt: string | null; priceChangeCount: number;
   currentPrice: PriceSnapshot; firstPrice: PriceSnapshot;
   photos: { url: string; localPath: string | null; position: number }[];
-  listings: { sourceId: string; url: string; title: string; firstSeenAt: string; delistedAt: string | null }[];
+  listings: VehicleListing[];
 }
 
 export interface PriceSnapshot {
@@ -131,6 +132,8 @@ export interface PriceSnapshot {
 }
 
 export const vehicleApi = {
+  searchMarket: (searchId: string): Promise<MarketReport> =>
+    request(`/searches/${encodeURIComponent(searchId)}/market`),
   detail: (id: string): Promise<VehicleDetail> => request(`/vehicles/${id}`),
   prices: (id: string): Promise<PriceSnapshot[]> => request(`/vehicles/${id}/prices`),
 };

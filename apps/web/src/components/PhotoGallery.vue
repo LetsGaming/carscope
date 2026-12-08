@@ -35,12 +35,12 @@ const onTouchEnd = (e: TouchEvent): void => {
   if (Math.abs(delta) > SWIPE_THRESHOLD_PX) go(delta < 0 ? 1 : -1);
 };
 
-/** Arrow keys work from anywhere on the page, as they do on every portal. */
-const TYPING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+/** Arrow keys page the photos unless focus is elsewhere, where they scroll. */
+const gallery = ref<HTMLElement | null>(null);
 
 function onKey(e: KeyboardEvent): void {
   const target = e.target;
-  if (target instanceof HTMLElement && TYPING_TAGS.has(target.tagName)) return;
+  if (target !== document.body && !(target instanceof Node && gallery.value?.contains(target))) return;
   if (e.key === "ArrowRight") go(1);
   else if (e.key === "ArrowLeft") go(-1);
   else return;
@@ -58,7 +58,8 @@ watch(index, () => {
 </script>
 
 <template>
-  <figure class="gallery">
+  <p v-if="count === 0" class="faint">Keine Fotos erfasst.</p>
+  <figure v-else ref="gallery" class="gallery">
     <div
       class="stage"
       @touchstart.passive="onTouchStart"
@@ -93,7 +94,7 @@ watch(index, () => {
 </template>
 
 <style scoped>
-.gallery { margin: 0; }
+.gallery { margin: 0; max-width: 45rem; }
 .stage { position: relative; }
 .hero { aspect-ratio: 16 / 9; }
 

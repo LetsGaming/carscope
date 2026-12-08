@@ -147,11 +147,18 @@ export interface PriceSnapshot {
   readonly sourceId: string;
 }
 
+export interface PricedListing extends Listing {
+  /** The latest price of its portal in the base currency; null when there is none. */
+  readonly price: number | null;
+}
+
 export interface VehicleWithPrice extends Vehicle {
+  /** When the last advert for the car went offline; null while it is for sale. */
+  readonly delistedAt: string | null;
   readonly currentPrice: PriceSnapshot;
   readonly firstPrice: PriceSnapshot;
   readonly priceChangeCount: number;
   readonly daysListed: number;
-  readonly listings: readonly Listing[];
+  readonly listings: readonly PricedListing[];
   readonly photos: readonly Photo[];
 }

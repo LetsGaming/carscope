@@ -116,14 +116,14 @@ try {
             page.on("response", (res) => {
               if (res.status() >= 400) note(`status ${res.status()} ${new URL(res.url()).pathname}`, `${scenario} ${role}`);
             });
-            const routes = scenario === "empty" ? ["/"] : ["/", "/fahrzeug/car-2", "/fahrzeug/car-4"];
+            const routes = scenario === "empty" ? ["/"] : ["/", "/fahrzeug/car-1", "/fahrzeug/car-2?suche=s1", "/fahrzeug/car-4"];
             const titles = new Set();
             for (const route of routes) {
               const where = `${scenario} ${role} ${route} ${width} ${colorScheme}`;
               const check = async (suffix) => {
                 for (const finding of await page.evaluate(inspect)) note(finding, where + suffix);
                 if (shots) {
-                  const name = `${scenario}-${role}${route.replaceAll("/", "-")}${suffix}-${width}-${colorScheme}.png`;
+                  const name = `${scenario}-${role}${route.replaceAll(/[/?=]/g, "-")}${suffix}-${width}-${colorScheme}.png`;
                   await page.screenshot({ path: join(shots, name), fullPage: true });
                 }
               };
@@ -137,6 +137,10 @@ try {
                 await page.waitForLoadState("networkidle");
               }
               titles.add(await page.title());
+              // Charts and their tables are checked open.
+              const trend = page.getByRole("button", { name: "Marktverlauf zeigen" });
+              if (await trend.isVisible()) await trend.click();
+              for (const summary of await page.getByText(/als Tabelle$/).all()) await summary.click();
               await check("");
               if (route === "/") {
                 await page.getByRole("button", { name: /^Quellen:/ }).click();

@@ -4,7 +4,7 @@ import {
   emptyRange, holdReason, isDuplicate, matchRank, variantWithoutName, monthlyObservations, lastPriceChange, PLACE_MILEAGE_SHARE, PLACEHOLDER_PRICE_BELOW_EUR, searchWords, toMarket,
   type CarObservation, type MatchInput, type Period, type PeriodEvidence,
   type Photo, type PriceSnapshot, type RawListing, type SourceAdapter,
-  type VehicleWithPrice, type Listing, type Criteria, type Market, type Vehicle,
+  type VehicleWithPrice, type Listing, type PricedListing, type Criteria, type Market, type Vehicle,
 } from "@carscope/core";
 import { isKnownMake, splitMakeModel, type GalleryState, type ResolvedVehicle } from "@carscope/collector";
 import { allRows, changed, getRow, transaction, type Db, type SqlRow } from "../db/index.ts";
@@ -53,7 +53,7 @@ export type FeedRow = ResultRow & { seq: number };
 interface SpanRow extends SqlRow { id: string; from_at: string; to_at: string }
 interface PriceRow extends SqlRow { id: string; at: string; amount: number }
 interface EndedRow extends SqlRow { id: string; source_id: string; at: string }
-interface CarPriceRow extends SqlRow { source_id: string; at: string; first_at: string; changes: number }
+interface CarPriceRow extends SqlRow { source_id: string; amount: number; at: string; first_at: string; changes: number }
 interface DetailStateRow extends SqlRow { detail_fetched_at: string | null; photos: number; bare: number; stale: number }
 interface ListingOwnerRow extends SqlRow { vehicle_id: string }
 interface CountRow extends SqlRow { n: number }
@@ -1175,15 +1175,19 @@ export class VehicleRepository {
     const photos: Photo[] = allRows<PhotoRow>(this.#db.prepare(
       "SELECT * FROM photos WHERE vehicle_id = ? ORDER BY position",
     ), row.id).map(toPhoto);
-    const listings: Listing[] = allRows<ListingRow>(this.#db.prepare(
+    const adverts: Listing[] = allRows<ListingRow>(this.#db.prepare(
       "SELECT * FROM listings WHERE vehicle_id = ? ORDER BY first_seen_at",
     ), row.id).map((l) => toListing(l, photos));
 
     const prices = snapshots.map(toSnapshot);
-    const price = getRow<CarPriceRow>(this.#db.prepare(`
+    const perSource = allRows<CarPriceRow>(this.#db.prepare(`
       WITH ${carPrice("= ?")}
-      SELECT source_id, at, first_at, changes FROM latest WHERE pick = 1
+      SELECT source_id, amount, at, first_at, changes FROM latest ORDER BY pick
     `), row.id);
+    const price = perSource[0];
+    const listings: PricedListing[] = adverts.map((l) => ({
+      ...l, price: perSource.find((p) => p.source_id === l.sourceId)?.amount ?? null,
+    }));
     const seenAt = (at: string | undefined): PriceSnapshot | undefined =>
       prices.find((p) => p.sourceId === price?.source_id && p.observedAt === at);
     const fallback: PriceSnapshot = {
@@ -1197,7 +1201,8 @@ export class VehicleRepository {
       currentPrice: seenAt(price?.at) ?? fallback,
       firstPrice: seenAt(price?.first_at) ?? fallback,
       priceChangeCount: price?.changes ?? 0,
-      daysListed: Math.max(0, Math.round((Date.parse(end) - Date.parse(row.first_seen_at)) / DAY_MS)),
+      delistedAt: row.delisted_at,
+      daysListed: Math.max(0, Math.floor((Date.parse(end) - Date.parse(row.first_listed_at ?? row.first_seen_at)) / DAY_MS)),
       listings,
       photos,
     };

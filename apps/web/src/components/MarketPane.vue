@@ -54,6 +54,7 @@ const daysCollected = computed(() => {
           <span><i class="sw ink" />Median</span>
           <span><i class="sw mid" />mittlere Hälfte</span>
           <span><i class="sw soft" />Streubereich</span>
+          <span><i class="sw ring" />dünner Monat</span>
         </p>
       </header>
 
@@ -79,7 +80,7 @@ const daysCollected = computed(() => {
 
       <p class="caveat" v-if="hasTrend">
         Beruht auf {{ report.observationCount }} Fahrzeugen, je Fahrzeug und Monat ein Preis. Monate mit weniger als fünf
-        Fahrzeugen sind blass dargestellt, weil einzelne Ausreißer sie stark ziehen.
+        Fahrzeugen sind blass hinterlegt und mit einem Ring markiert, weil einzelne Ausreißer sie stark ziehen.
       </p>
     </section>
 
@@ -124,6 +125,7 @@ const daysCollected = computed(() => {
 .legend span { display: inline-flex; align-items: center; gap: var(--s2); }
 .sw { width: 16px; height: 8px; border-radius: var(--r); }
 .sw.ink { background: var(--ink); }
+.sw.ring { width: 8px; border: 1px solid var(--ink); border-radius: 50%; }
 .sw.mid { background: var(--ink-2); opacity: .55; }
 .sw.soft { background: var(--ink-2); opacity: .25; }
 

@@ -16,6 +16,15 @@ export const eur = (v: number): string => EUR.format(Math.round(v));
 export const num = (v: number): string => NUM.format(Math.round(v));
 export const pct = (v: number): string => (v > 0 ? "+" : "") + PCT.format(v);
 
+const DATE = new Intl.DateTimeFormat(LOCALE, { day: "2-digit", month: "2-digit", year: "numeric" });
+export const date = (iso: string): string => DATE.format(new Date(iso));
+
+/** "2026-03" as "03/26". */
+export function monthLabel(month: string): string {
+  const [year, number] = month.split("-");
+  return `${number ?? ""}/${year?.slice(2) ?? ""}`;
+}
+
 const MINUTES_PER_HOUR = 60;
 
 export function registration(iso: string | null): string {

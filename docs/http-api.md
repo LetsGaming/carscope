@@ -19,7 +19,7 @@ schema is the validator, the serialiser and the handler's types at once.
 | `GET` | `/api/searches/:id/vehicles` | Results for a saved search |
 | `GET` | `/api/searches/:id/market` | Report for a saved search |
 | `GET` | `/api/vehicles` | Results for criteria on the query string. `?active=false` adds ended adverts, `?held=true` lists the held cars instead |
-| `GET` | `/api/vehicles/:id` | One vehicle with prices, photos and listings |
+| `GET` | `/api/vehicles/:id` | One vehicle with prices, photos and listings. `delistedAt` is set when the car has ended; each listing carries `price`, the latest price of its portal |
 | `GET` | `/api/vehicles/:id/prices` | Price history |
 | `DELETE` | `/api/vehicles/:id` | Hide a car by hand (204). Survives re-scrapes |
 | `POST` | `/api/vehicles/:id/restore` | Undo a hide (204) |

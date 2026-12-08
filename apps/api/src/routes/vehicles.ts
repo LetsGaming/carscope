@@ -40,6 +40,7 @@ const VehicleSchema = Type.Object({
   city: Type.Union([Type.String(), Type.Null()]),
   postalCode: Type.Union([Type.String(), Type.Null()]),
   description: Type.Union([Type.String(), Type.Null()]),
+  delistedAt: Type.Union([Type.String(), Type.Null()]),
   daysListed: Type.Integer(),
   firstListedAt: Type.Union([Type.String(), Type.Null()]),
   priceChangeCount: Type.Integer(),
@@ -49,6 +50,7 @@ const VehicleSchema = Type.Object({
   listings: Type.Array(Type.Object({
     sourceId: Type.String(), url: Type.String(), title: Type.String(),
     firstSeenAt: Type.String(), delistedAt: Type.Union([Type.String(), Type.Null()]),
+    price: Type.Union([Type.Integer(), Type.Null()]),
   })),
 });
 
@@ -122,12 +124,13 @@ function toVehicleDto(v: VehicleWithPrice): Static<typeof VehicleSchema> {
     mileageKm: v.mileageKm, powerW: v.powerW, fuel: v.fuel, gearbox: v.gearbox,
     sellerType: v.sellerType, sellerName: v.sellerName, market: v.market, city: v.city,
     postalCode: v.postalCode, description: v.description,
+    delistedAt: v.delistedAt,
     daysListed: v.daysListed, firstListedAt: v.firstListedAt, priceChangeCount: v.priceChangeCount,
     currentPrice: price(v.currentPrice), firstPrice: price(v.firstPrice),
     photos: v.photos.map((p) => ({ url: photoUrl(p), localPath: p.localPath, position: p.position })),
     listings: v.listings.map((l) => ({
       sourceId: l.sourceId, url: l.url, title: l.title,
-      firstSeenAt: l.firstSeenAt, delistedAt: l.delistedAt,
+      firstSeenAt: l.firstSeenAt, delistedAt: l.delistedAt, price: l.price,
     })),
   };
 }

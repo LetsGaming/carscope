@@ -5,6 +5,7 @@ import { sourceState, summarise } from "../../apps/web/src/lib/sourceState.ts";
 import { criteriaSummary } from "../../apps/web/src/lib/criteriaSummary.ts";
 import { rebaseCriteria, sameCriteria } from "../../apps/web/src/lib/searchForm.ts";
 import { position, priceScale } from "../../apps/web/src/lib/priceScale.ts";
+import { portalRows } from "../../apps/web/src/lib/portalRows.ts";
 import { changeMark, nextVisit, readVisit } from "../../apps/web/src/lib/useLastVisit.ts";
 
 const NOW = Date.parse("2026-12-08T12:00:00Z");
@@ -122,4 +123,16 @@ test("a row is marked new before it is marked as repriced, and not at all on a f
   assert.equal(changeMark({ ...car, firstSeenAt: hoursBefore(100) }, hoursBefore(3)), "Preis geändert");
   assert.equal(changeMark(car, AT.toISOString()), null);
   assert.equal(changeMark({ firstSeenAt: hoursBefore(100), priceChangedAt: null }, hoursBefore(3)), null);
+});
+
+test("the car page lists one row per portal, the price of the car first", () => {
+  const advert = (sourceId: string, price: number, delistedAt: string | null, url = sourceId) =>
+    ({ sourceId, price, delistedAt, url, title: "advert", firstSeenAt: "2026-01-01" });
+  const rows = portalRows([
+    advert("a", 31_000, null), advert("b", 20_000, "2026-02-01"),
+    advert("c", 29_000, "2026-02-01", "old"), advert("c", 29_000, null, "new"),
+  ]);
+  assert.deepEqual(rows.map((r) => [r.sourceId, r.price, r.endedAt]),
+    [["c", 29_000, null], ["a", 31_000, null], ["b", 20_000, "2026-02-01"]]);
+  assert.deepEqual(rows[0]?.urls, ["new", "old"]);
 });

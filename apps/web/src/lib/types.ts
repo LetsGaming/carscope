@@ -73,6 +73,13 @@ export interface Result {
   sources: string[]; url: string;
 }
 
+export interface VehicleListing {
+  sourceId: string; url: string; title: string;
+  firstSeenAt: string; delistedAt: string | null;
+  /** The latest price of its portal. */
+  price: number | null;
+}
+
 export interface Distribution {
   n: number; p10: number; p25: number; p50: number; p75: number; p90: number; mean: number;
 }

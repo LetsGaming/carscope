@@ -1,135 +1,168 @@
 <script setup lang="ts">
-import { onMounted, ref, computed } from "vue";
+import { computed, watch } from "vue";
 import { useRoute } from "vue-router";
+import { COMPARISON, relativeToMedian } from "@carscope/core";
+import MarketLine from "../components/MarketLine.vue";
 import PhotoGallery from "../components/PhotoGallery.vue";
 import PriceHistory from "../components/PriceHistory.vue";
-import { eur, mapsUrl, num, registration, wattToKw, wattToPs } from "../lib/format";
-import { ApiError, vehicleApi, type PriceSnapshot, type VehicleDetail } from "../lib/api";
+import PriceStrip from "../components/PriceStrip.vue";
+import { date, eur, mapsUrl, num, pct, registration, wattToKw, wattToPs } from "../lib/format";
+import { portalRows } from "../lib/portalRows";
+import { priceScale } from "../lib/priceScale";
+import { useVehicle } from "../lib/useVehicle";
 
 const route = useRoute();
-const vehicle = ref<VehicleDetail | null>(null);
-const history = ref<PriceSnapshot[]>([]);
-const error = ref<string | null>(null);
+const search = route.query["suche"];
+const { vehicle, history, market, marketNote, error } = useVehicle(
+  String(route.params["id"]), typeof search === "string" && search !== "" ? search : null,
+);
 
 const title = computed(() =>
   vehicle.value === null
     ? ""
     : [vehicle.value.make, vehicle.value.model, vehicle.value.variant].filter(Boolean).join(" "));
+watch(title, (name) => { if (name) document.title = `${name} | Fahrzeugmarkt`; });
 
-const drop = computed(() =>
-  vehicle.value === null ? 0 : vehicle.value.firstPrice.baseAmount - vehicle.value.currentPrice.baseAmount);
+const price = computed(() => vehicle.value?.currentPrice.baseAmount ?? 0);
+const firstPrice = computed(() => vehicle.value?.firstPrice.baseAmount ?? 0);
+const change = computed(() => price.value - firstPrice.value);
+const rows = computed(() => portalRows(vehicle.value?.listings ?? []));
 
-onMounted(async () => {
-  const id = String(route.params["id"]);
-  try {
-    const [v, h] = await Promise.all([vehicleApi.detail(id), vehicleApi.prices(id)]);
-    vehicle.value = v;
-    history.value = h;
-    document.title = `${title.value} | Fahrzeugmarkt`;
-  } catch (e) {
-    error.value = e instanceof ApiError && e.status === 404
-      ? "Dieses Fahrzeug ist nicht vorhanden."
-      : "Das Fahrzeug konnte nicht geladen werden.";
-  }
+const comparison = computed(() => {
+  const c = market.value?.comparison;
+  return c === undefined || c.basis === COMPARISON.none ? null : c;
 });
+const scale = computed(() => (comparison.value === null ? null : priceScale(comparison.value)));
+const vsMedian = computed(() =>
+  comparison.value === null ? null : relativeToMedian(price.value, comparison.value.p50));
 </script>
 
 <template>
   <div>
     <header class="app">
-      <RouterLink to="/" class="btn">Alle Angebote</RouterLink>
-      <h1 v-if="vehicle">{{ title }}</h1>
+      <RouterLink to="/" class="link">Alle Angebote</RouterLink>
     </header>
 
-    <main id="inhalt" tabindex="-1">
-    <p v-if="error" class="empty">{{ error }}</p>
-    <p v-else-if="!vehicle" class="empty">Lädt …</p>
+    <main id="inhalt" tabindex="-1" class="detail">
+      <h1>{{ vehicle ? title : "Fahrzeug" }}</h1>
+      <p v-if="error" class="faint">{{ error }}</p>
+      <p v-else-if="!vehicle" class="faint">Lädt …</p>
 
-    <div v-else class="detail">
-      <div class="main">
-        <PhotoGallery :photos="vehicle.photos" :seed="vehicle.id" />
-
-        <p class="specs">
-          <span>{{ registration(vehicle.firstRegistration) }}</span>
-          <span v-if="vehicle.mileageKm !== null">{{ num(vehicle.mileageKm) }} km</span>
-          <span v-if="vehicle.powerW !== null">{{ wattToPs(vehicle.powerW) }} PS · {{ wattToKw(vehicle.powerW) }} kW</span>
-          <span v-if="vehicle.gearbox">{{ vehicle.gearbox === "manual" ? "Schaltung" : "Automatik" }}</span>
-          <a v-if="mapsUrl(vehicle)" class="place" :href="mapsUrl(vehicle) ?? '#'" target="_blank" rel="noopener">
-            {{ [vehicle.postalCode, vehicle.city].filter(Boolean).join(" ") || vehicle.market }} · Karte
-          </a>
-          <span v-else>{{ vehicle.market }}</span>
-        </p>
-
-        <section v-if="vehicle.description" class="panel description">
-          <h2>Beschreibung des Anbieters</h2>
-          <p>{{ vehicle.description }}</p>
+      <template v-else>
+        <section aria-labelledby="preis">
+          <h2 id="preis" class="sr-only">Preis</h2>
+          <p v-if="vehicle.delistedAt" class="over">
+            Inserat beendet am {{ date(vehicle.delistedAt) }}. Der Preis ist der letzte Angebotspreis.
+          </p>
+          <p class="price">
+            <span class="amount">{{ eur(price) }}</span>
+            <span v-if="vsMedian !== null" :class="vsMedian < 0 ? 'under' : 'over'">{{ pct(vsMedian) }} zum Median</span>
+            <span v-if="change !== 0" class="dim">{{ eur(Math.abs(change)) }} {{ change < 0 ? "gesenkt" : "erhöht" }}</span>
+          </p>
+          <PriceStrip
+            v-if="scale && comparison" class="strip"
+            :scale="scale" :comparison="comparison" :price="price" :first-price="firstPrice" />
+          <MarketLine v-if="market" :report="market" />
+          <p v-else class="dim">{{ marketNote }}</p>
         </section>
 
-        <section class="panel chart">
-          <h2>Preisverlauf</h2>
+        <section class="panel" aria-labelledby="inserate">
+          <h2 id="inserate">Inserate</h2>
+          <ul class="adverts">
+            <li v-for="row in rows" :key="row.sourceId">
+              <span class="source">{{ row.sourceId }}</span>
+              <span class="figure">{{ row.price === null ? "Preis nicht angegeben" : eur(row.price) }}</span>
+              <span class="dim">
+                <template v-if="row.endedAt === null && row.price !== null && row.price > price">
+                  {{ eur(row.price - price) }} teurer,
+                </template>
+                erfasst am {{ date(row.firstSeenAt) }}<template v-if="row.endedAt">,
+                  <span class="over">beendet am {{ date(row.endedAt) }}</span></template>
+              </span>
+              <span class="links">
+                <a v-for="(url, i) in row.urls" :key="url" class="link" :href="url" target="_blank" rel="noopener">
+                  {{ i === 0 ? "Inserat öffnen" : `Weiteres Inserat ${i + 1}` }}<span class="sr-only"> bei {{ row.sourceId }}</span>
+                </a>
+              </span>
+            </li>
+          </ul>
+          <p v-if="rows.length > 1" class="dim">
+            Als ein Fahrzeug zusammengefasst. Es zählt der günstigste Preis der noch laufenden Inserate.
+          </p>
+        </section>
+
+        <section class="panel" aria-labelledby="verlauf">
+          <h2 id="verlauf">Preisverlauf</h2>
           <PriceHistory :history="history" />
         </section>
-      </div>
 
-      <aside class="side">
-        <p class="price">{{ eur(vehicle.currentPrice.baseAmount) }}</p>
-        <p v-if="drop > 0" class="under">{{ eur(drop) }} unter der Erstlistung</p>
-        <p v-if="vehicle.listings[0]" class="acts">
-          <a class="btn primary" :href="vehicle.listings[0].url" target="_blank" rel="noopener">
-            Beim Anbieter öffnen
-          </a>
-        </p>
+        <section class="panel" aria-labelledby="fotos">
+          <h2 id="fotos">Fotos</h2>
+          <PhotoGallery :photos="vehicle.photos" :seed="vehicle.id" />
+        </section>
 
-        <h2>Gefunden auf</h2>
-        <p class="srcs"><b v-for="l in vehicle.listings" :key="l.sourceId">{{ l.sourceId }}</b></p>
-        <p v-if="vehicle.listings.length > 1" class="note">
-          Als ein Fahrzeug zusammengefasst.
-        </p>
+        <section class="panel" aria-labelledby="daten">
+          <h2 id="daten">Daten</h2>
+          <dl class="facts">
+            <dt>Erstzulassung</dt><dd>{{ registration(vehicle.firstRegistration) }}</dd>
+            <dt>Kilometerstand</dt>
+            <dd>{{ vehicle.mileageKm === null ? "nicht angegeben" : `${num(vehicle.mileageKm)} km` }}</dd>
+            <dt>Leistung</dt>
+            <dd>{{ vehicle.powerW === null ? "nicht angegeben" : `${wattToPs(vehicle.powerW)} PS, ${wattToKw(vehicle.powerW)} kW` }}</dd>
+            <dt>Getriebe</dt>
+            <dd>{{ vehicle.gearbox === null ? "nicht angegeben" : vehicle.gearbox === "manual" ? "Schaltung" : "Automatik" }}</dd>
+            <dt>Standort</dt>
+            <dd>
+              {{ [vehicle.postalCode, vehicle.city].filter(Boolean).join(" ") || vehicle.market }}
+              <a v-if="mapsUrl(vehicle)" class="link" :href="mapsUrl(vehicle) ?? '#'" target="_blank" rel="noopener">Karte</a>
+            </dd>
+            <dt>Anbieter</dt>
+            <dd>{{ vehicle.sellerName ?? (vehicle.sellerType === "private" ? "Privat" : "nicht angegeben") }}</dd>
+            <dt>{{ vehicle.firstListedAt ? "Online" : "Beobachtet" }}</dt>
+            <dd>{{ vehicle.daysListed }} {{ vehicle.daysListed === 1 ? "Tag" : "Tage" }}</dd>
+            <dt>Preisänderungen</dt><dd>{{ vehicle.priceChangeCount }}</dd>
+          </dl>
+        </section>
 
-        <h2>Eckdaten</h2>
-        <dl class="facts">
-          <dt>Anbieter</dt><dd>{{ vehicle.sellerName ?? (vehicle.sellerType === "private" ? "Privat" : "–") }}</dd>
-          <dt>{{ vehicle.firstListedAt ? "Online seit" : "Beobachtet seit" }}</dt>
-          <dd>{{ vehicle.daysListed }} Tagen</dd>
-          <dt>Preisänderungen</dt><dd>{{ vehicle.priceChangeCount }}</dd>
-          <dt>Beobachtungen</dt><dd>{{ history.length }}</dd>
-        </dl>
-      </aside>
-    </div>
+        <section v-if="vehicle.description" class="panel" aria-labelledby="beschreibung">
+          <h2 id="beschreibung">Beschreibung des Anbieters</h2>
+          <p class="description">{{ vehicle.description }}</p>
+        </section>
+      </template>
     </main>
   </div>
 </template>
 
 <style scoped>
-.app {
-  display: flex; align-items: center; gap: var(--s4);
-  padding: var(--s3) var(--s5); background: var(--bg); border-bottom: 1px solid var(--rule);
+.app { padding: var(--s2) var(--s5); border-bottom: 1px solid var(--edge); }
+.detail { display: grid; gap: var(--s6); max-width: 64rem; padding: var(--s4) var(--s5) var(--s7); }
+.detail > * { min-width: 0; }
+h1 { margin: 0; font-size: var(--t4); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+h2 { margin: 0 0 var(--s3); font-size: var(--t3); font-weight: 600; }
+p { margin: 0; }
+.price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s4); }
+.amount { font-size: var(--t5); font-weight: 600; }
+.strip { max-width: 30rem; }
+.adverts { margin: 0; padding: 0; list-style: none; }
+.adverts li {
+  display: grid; grid-template-columns: 9rem 7rem minmax(0, 1fr) auto; align-items: center;
+  gap: 0 var(--s4); padding: var(--s2) 0; border-bottom: 1px solid var(--rule);
 }
-.app h1 { margin: 0; font-size: var(--t3); font-weight: 600; }
-.app .btn { text-decoration: none; }
-.detail { display: grid; grid-template-columns: 1fr 21rem; }
-.main { padding: var(--s5); min-width: 0; }
-.specs { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); color: var(--ink-2); margin: var(--s4) 0 0; }
-.place { display: inline-flex; align-items: center; min-height: var(--target); color: var(--signal); text-decoration: none; }
-.place:hover { text-decoration: underline; }
-.description { margin-top: var(--s5); }
-.description h2 { font-size: var(--t3); font-weight: 600; margin: 0 0 var(--s3); }
-.description p { margin: 0; white-space: pre-wrap; color: var(--ink-2); max-width: 72ch; }
-.chart { margin-top: var(--s5); }
-.chart h2, .side h2 { font-size: var(--t3); font-weight: 600; margin: 0 0 var(--s3); }
-.side { border-left: 1px solid var(--rule); padding: var(--s5); background: var(--bg); }
-.side h2 { font-size: var(--t1); font-weight: 500; color: var(--ink-2); margin-top: var(--s5); }
-.price { font-size: var(--t5); font-weight: 600; letter-spacing: -.02em; margin: 0; }
-.acts { margin: var(--s4) 0 0; }
-.acts .btn { text-decoration: none; display: inline-block; }
-.srcs { display: flex; gap: var(--s1); flex-wrap: wrap; margin: var(--s2) 0 0; }
-.srcs b { font-weight: 400; font-size: var(--t1); border: 1px solid var(--signal); color: var(--signal); border-radius: var(--r); padding: 0 var(--s1); }
-.note { font-size: var(--t1); color: var(--ink-2); margin-top: var(--s2); }
-.facts { display: grid; grid-template-columns: 1fr auto; gap: var(--s2) var(--s4); font-size: var(--t2); margin: 0; }
+.source { font-weight: 600; overflow-wrap: anywhere; }
+.figure { font-family: var(--figures); font-size: var(--t3); }
+.links { display: flex; flex-wrap: wrap; gap: 0 var(--s3); }
+.adverts + p { margin-top: var(--s3); }
+.facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s2) var(--s5); margin: 0; }
 .facts dt { color: var(--ink-2); }
-.facts dd { margin: 0; font-weight: 500; }
-@media (max-width: 64rem) {
-  .detail { grid-template-columns: 1fr; }
-  .side { border-left: 0; border-top: 1px solid var(--rule); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.facts .link { margin-left: var(--s3); }
+.adverts li:last-child { border-bottom: 0; }
+.description { max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 48rem) {
+  .adverts li { grid-template-columns: minmax(0, 1fr) auto; }
+  .adverts li > .dim, .links { grid-column: 1 / -1; }
+}
+@media (max-width: 34rem) {
+  .app, .detail { padding-left: var(--s4); padding-right: var(--s4); }
 }
 </style>

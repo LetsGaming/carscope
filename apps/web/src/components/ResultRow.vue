@@ -10,11 +10,17 @@ import type { Result } from "../lib/types";
 
 const props = defineProps<{
   result: Result; comparison: Comparison | null; scale: PriceScale | null; owner: boolean; mark: ChangeMark | null;
+  /** The saved search the list shows, so the car page compares with the same set. */
+  searchId: string | null;
 }>();
 const emit = defineEmits<{ remove: [id: string] }>();
 
 const title = computed(() =>
   [props.result.make, props.result.model, props.result.variant].filter(Boolean).join(" "));
+const page = computed(() => ({
+  path: `/fahrzeug/${props.result.id}`,
+  query: props.searchId === null ? {} : { suche: props.searchId },
+}));
 const change = computed(() => props.result.price - props.result.firstPrice);
 
 const data = computed(() => [
@@ -40,12 +46,12 @@ const age = computed(() => {
 
 <template>
   <article :class="['row', { gone: result.delistedAt !== null }]">
-    <RouterLink :to="`/fahrzeug/${result.id}`" class="photo" tabindex="-1" aria-hidden="true">
+    <RouterLink :to="page" class="photo" tabindex="-1" aria-hidden="true">
       <PhotoFrame :src="result.thumbnail" :seed="result.id" />
     </RouterLink>
 
     <div class="car">
-      <h3><span v-if="mark" class="mark">{{ mark }}</span> <RouterLink :to="`/fahrzeug/${result.id}`">{{ title }}</RouterLink></h3>
+      <h3><span v-if="mark" class="mark">{{ mark }}</span> <RouterLink :to="page">{{ title }}</RouterLink></h3>
       <p class="data"><span v-for="d in data" :key="d">{{ d }}</span></p>
       <p class="where">
         <span>{{ result.city ?? result.market }}</span>

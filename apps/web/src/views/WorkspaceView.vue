@@ -267,7 +267,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
         <div v-else class="list">
           <ResultRow
             v-for="r in paged" :key="r.id" :result="r" :comparison="comparison" :scale="scale" :owner="owner"
-            :mark="changeMark(r, since)"
+            :mark="changeMark(r, since)" :search-id="ws.resultsSearchId.value"
             @remove="ws.hideResult" />
         </div>
         <nav v-if="pageCount > 1" class="pager" aria-label="Seiten">

@@ -152,3 +152,49 @@ test("a search text over eight words is refused", async (t) => {
   assert.equal((await save({ text: words(9) })).statusCode, 400);
   assert.equal((await save({ make: "Alfa Romeo", model: "Giulia", text: words(6) })).statusCode, 400);
 });
+
+test("the car page gets one price per advert and says when the car ended", async (t) => {
+  const app = await build({ config, withScheduler: false });
+  t.after(() => app.close());
+  const day = (n: number): string => new Date(Date.UTC(2026, 0, n)).toISOString();
+  const car = app.db.prepare(`
+    INSERT INTO vehicles (id, make, model, market, identity_key, first_listed_at, first_seen_at, last_seen_at, delisted_at)
+    VALUES (?, 'Nissan', 'Skyline', 'DE', 'k', ?, ?, ?, ?)
+  `);
+  const advert = app.db.prepare(`
+    INSERT INTO listings (id, vehicle_id, source_id, source_listing_id, url, title, first_seen_at, last_seen_at, delisted_at)
+    VALUES (?, ?, ?, ?, 'u', 'advert', ?, ?, ?)
+  `);
+  const price = app.db.prepare(`
+    INSERT INTO price_snapshots (vehicle_id, observed_at, source_id, amount, currency, base_amount, rate)
+    VALUES (?, ?, ?, ?, 'EUR', ?, 1)
+  `);
+  const add = (id: string, source: string, ended: string | null, amounts: readonly number[]): void => {
+    advert.run(`${id}-${source}`, id, source, `${id}-${source}`, day(5), day(20), ended);
+    amounts.forEach((amount, i) => price.run(id, day(5 + i), source, amount, amount));
+  };
+  car.run("live", day(1), day(5), day(20), null);
+  add("live", "a", null, [30_000, 29_000]);
+  add("live", "b", null, [31_000]);
+  add("live", "c", day(10), [20_000]);
+  add("live", "d", null, []);
+  car.run("ended", null, day(5), day(20), day(20));
+  add("ended", "a", day(20), [15_000]);
+
+  interface Detail {
+    delistedAt: string | null; daysListed: number; currentPrice: { baseAmount: number };
+    listings: { sourceId: string; price: number | null }[];
+  }
+  const live = (await app.inject({ url: "/api/vehicles/live" })).json<Detail>();
+  assert.equal(live.delistedAt, null);
+  assert.equal(live.daysListed, 19, "counted from the date the portal states, as in the list");
+  assert.equal(live.currentPrice.baseAmount, 29_000);
+  assert.deepEqual(
+    Object.fromEntries(live.listings.map((l) => [l.sourceId, l.price])),
+    { a: 29_000, b: 31_000, c: 20_000, d: null },
+  );
+
+  const ended = (await app.inject({ url: "/api/vehicles/ended" })).json<Detail>();
+  assert.equal(ended.delistedAt, day(20));
+  assert.equal(ended.listings[0]?.price, 15_000);
+});

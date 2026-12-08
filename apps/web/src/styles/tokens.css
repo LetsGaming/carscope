@@ -120,6 +120,12 @@ a { color: inherit; text-underline-offset: 2px; }
   padding: 0; color: var(--signal); text-decoration: underline;
 }
 
+/* The values of a chart as text. */
+.values { margin-top: var(--s2); overflow-x: auto; font-size: var(--t1); }
+.values summary { display: list-item; width: fit-content; line-height: var(--target); color: var(--signal); cursor: pointer; }
+.values table { border-collapse: collapse; font-family: var(--figures); }
+.values th, .values td { padding: var(--s1) var(--s3) var(--s1) 0; border-bottom: 1px solid var(--rule); text-align: left; }
+
 .panel { padding: var(--s5) 0 0; border-top: 1px solid var(--rule); }
 
 .empty { padding: var(--s7) var(--s5); color: var(--ink-2); max-width: 58ch; }
