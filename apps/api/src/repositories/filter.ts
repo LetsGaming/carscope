@@ -1,4 +1,4 @@
-import { HOLD, modelTerms, psToWatt, type Criteria, type Period } from "@carscope/core";
+import { HOLD, modelTerms, psToWatt, searchWords, type Criteria, type Period } from "@carscope/core";
 import { splitMakeModel } from "@carscope/collector";
 import type { SqlRow } from "../db/index.ts";
 
@@ -35,10 +35,6 @@ export const HELD_EXCLUDED = "v.held_reason IS NULL";
 export const NOT_WANTED = `(v.held_reason IS NULL OR v.held_reason <> '${HOLD.wanted}')`;
 
 const YEAR ="CAST(substr(v.first_registration, 1, 4) AS INTEGER)";
-
-/** The words a search is made of: the make and model fields plus the free text. */
-export const searchWords = (c: Criteria): string[] =>
-  [c.make, c.model, c.text].filter(Boolean).join(" ").trim().split(/\s+/).filter(Boolean);
 
 /**
  * Where one search word has to appear. The same shape decides both what a query

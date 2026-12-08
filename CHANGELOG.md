@@ -8,6 +8,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 
 - **Breaking:** `TRUST_PROXY` no longer accepts a hop count. A bare number such as `1` now stops the server at startup. Set it to the address or CIDR range of your reverse proxy (for example `127.0.0.1` or `172.18.0.0/16`), or to `false`.
+- A search holds at most 8 words across make, model and text. A longer one is refused with status 400.
 - The Docker image installs from the committed `package-lock.json` with `npm ci`.
 
 ### Security

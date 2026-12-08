@@ -73,9 +73,10 @@ that take criteria share one seam rather than repeating three lines each.
 
 1. **The schema** rejects a wrong type, an unknown enum member, a string over its
    length limit, an integer out of range.
-2. **`validation.ts`** holds the one rule a schema cannot express: a range whose
+2. **`validation.ts`** holds the rules a schema cannot express. A range whose
    minimum exceeds its maximum matches nothing, so it is a client mistake, not an
-   empty result. `assertRangesValid` throws `Invalid`.
+   empty result. Make, model and text together hold at most 8 words.
+   `assertCriteriaValid` throws `Invalid`.
 3. **A service** holds anything above that.
 
 ## Errors

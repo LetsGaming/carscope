@@ -7,7 +7,7 @@ import {
 } from "@carscope/core";
 import { ErrorSchema, IdParams } from "../schemas.ts";
 import { NotFound } from "../errors.ts";
-import { assertRangesValid } from "../validation.ts";
+import { assertCriteriaValid } from "../validation.ts";
 import { collectionKey, type CollectionJob } from "../plugins/collector.ts";
 import { SCOPE } from "../services/api-keys.ts";
 import type { MarketReport, PricedResult } from "../services/market.ts";
@@ -145,7 +145,7 @@ function toCriteria(q: Query): Criteria {
  */
 function criteriaFromQuery(q: Query): Criteria {
   const criteria = toCriteria(q);
-  assertRangesValid(criteria);
+  assertCriteriaValid(criteria);
   return criteria;
 }
 

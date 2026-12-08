@@ -1,14 +1,14 @@
 import { randomUUID } from "node:crypto";
 import {
   ATTRIBUTE_MILEAGE_KM, BASE_CURRENCY, DAY_MS, EMPTY_CRITERIA, displayName, identityKey, inferPeriod,
-  emptyRange, holdReason, isDuplicate, matchRank, variantWithoutName, monthlyObservations, PLACE_MILEAGE_SHARE, PLACEHOLDER_PRICE_BELOW_EUR, toMarket,
+  emptyRange, holdReason, isDuplicate, matchRank, variantWithoutName, monthlyObservations, PLACE_MILEAGE_SHARE, PLACEHOLDER_PRICE_BELOW_EUR, searchWords, toMarket,
   type CarObservation, type MatchInput, type Period, type PeriodEvidence,
   type Photo, type PriceSnapshot, type RawListing, type SourceAdapter,
   type VehicleWithPrice, type Listing, type Criteria, type Market, type Vehicle,
 } from "@carscope/core";
 import { isKnownMake, splitMakeModel, type ResolvedVehicle } from "@carscope/collector";
 import { allRows, changed, getRow, transaction, type Db, type SqlRow } from "../db/index.ts";
-import { buildFilter, HELD_EXCLUDED, HIDDEN_EXCLUDED, NOT_WANTED, searchWords, textClause, type Param, type ResultRow } from "./filter.ts";
+import { buildFilter, HELD_EXCLUDED, HIDDEN_EXCLUDED, NOT_WANTED, textClause, type Param, type ResultRow } from "./filter.ts";
 import {
   toListing, toPhoto, toSnapshot, toVehicle,
   type ListingRow, type PhotoRow, type SnapshotRow, type VehicleRow,

@@ -130,6 +130,13 @@ export function portalCriteria(c: Criteria): Criteria {
   return { ...c, priceEur: emptyRange(), mileageKm: emptyRange(), powerPs: emptyRange() };
 }
 
+/** Each word becomes its own SQL clause, so their number is bounded. */
+export const MAX_SEARCH_WORDS = 8;
+
+/** The words a search is made of: the make and model fields plus the free text. */
+export const searchWords = (c: Criteria): string[] =>
+  [c.make, c.model, c.text].filter(Boolean).join(" ").trim().split(/\s+/).filter(Boolean);
+
 /** Search words, lowercased and stripped of separators. */
 export function textTokens(text: string): string[] {
   return text

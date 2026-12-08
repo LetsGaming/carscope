@@ -136,3 +136,19 @@ test("a saved search with an open bound still matches", async (t) => {
   const rows = await app.inject({ url: `/api/searches/${saved.id}/vehicles` });
   assert.equal(rows.json<unknown[]>().length, 3, "an open upper bound must not exclude everything");
 });
+
+test("a search text over eight words is refused", async (t) => {
+  const app = await build({ config, withScheduler: false });
+  t.after(() => app.close());
+  const words = (n: number): string => Array.from({ length: n }, (_, i) => `w${i}`).join(" ");
+  const market = (n: number) => app.inject({ url: `/api/market?text=${encodeURIComponent(words(n))}` });
+  const save = (criteria: object) => app.inject({
+    method: "POST", url: "/api/searches",
+    payload: { name: "lang", criteria: { ...EMPTY_CRITERIA, ...criteria } },
+  });
+
+  assert.equal((await market(9)).statusCode, 400);
+  assert.equal((await market(8)).statusCode, 200);
+  assert.equal((await save({ text: words(9) })).statusCode, 400);
+  assert.equal((await save({ make: "Alfa Romeo", model: "Giulia", text: words(6) })).statusCode, 400);
+});

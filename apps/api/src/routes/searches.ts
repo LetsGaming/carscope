@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
 import { ErrorSchema, IdParams, SearchBody, SearchListSchema, SearchSchema, toSearchDto } from "../schemas.ts";
 import { NotFound } from "../errors.ts";
-import { assertRangesValid } from "../validation.ts";
+import { assertCriteriaValid } from "../validation.ts";
 import { SCOPE } from "../services/api-keys.ts";
 
 const searches: FastifyPluginAsyncTypebox = async (app) => {
@@ -17,7 +17,7 @@ const searches: FastifyPluginAsyncTypebox = async (app) => {
     schema: { body: SearchBody, response: { 201: SearchSchema, 400: ErrorSchema } },
     preHandler: app.requireScope(SCOPE.write),
   }, async (req, reply) => {
-    assertRangesValid(req.body.criteria);
+    assertCriteriaValid(req.body.criteria);
     reply.code(201);
     return toSearchDto(app.searches.create(req.body.name, req.body.criteria));
   });
@@ -26,7 +26,7 @@ const searches: FastifyPluginAsyncTypebox = async (app) => {
     schema: { params: IdParams, body: SearchBody, response: { 200: SearchSchema, 404: ErrorSchema } },
     preHandler: app.requireScope(SCOPE.write),
   }, async (req) => {
-    assertRangesValid(req.body.criteria);
+    assertCriteriaValid(req.body.criteria);
     const updated = app.searches.update(req.params.id, req.body.name, req.body.criteria);
     if (updated === null) throw new NotFound("search");
     return toSearchDto(updated);
