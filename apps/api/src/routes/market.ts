@@ -62,6 +62,8 @@ const ResultSchema = Type.Object({
   gearbox: Type.Union([Type.String(), Type.Null()]),
   city: Type.Union([Type.String(), Type.Null()]),
   market: Type.String(),
+  firstSeenAt: Type.String(),
+  priceChangedAt: Type.Union([Type.String(), Type.Null()]),
   daysListed: Type.Integer(),
   daysListedExact: Type.Boolean(),
   delistedAt: Type.Union([Type.String(), Type.Null()]),

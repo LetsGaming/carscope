@@ -1,5 +1,7 @@
 /** Pure statistics over observed asking prices. No I/O, no formatting. */
 
+import { PLACEHOLDER_PRICE_BELOW_EUR } from "./hold.ts";
+
 export const MIN_SAMPLE_FOR_TREND = 5;
 export const MIN_SAMPLE_FOR_FACTOR = 15;
 export const MIN_SAMPLE_FOR_CONFIDENCE = 30;
@@ -123,6 +125,48 @@ export function monthlyObservations(
   return out;
 }
 
+export interface SourcePrice {
+  readonly sourceId: string;
+  readonly observedAt: string;
+  readonly amount: number;
+  readonly currency: string;
+  readonly baseAmount: number;
+}
+
+/**
+ * When the price shown for a car last changed, replayed over its history (oldest
+ * first) with the rule of `carPrice` in the API. A source that repeats its own
+ * amount changes nothing, so a moving exchange rate is not a price change.
+ */
+export function lastPriceChange(
+  prices: readonly SourcePrice[],
+  endedAt: ReadonlyMap<string, string>,
+): string | null {
+  const real = prices.filter((p) => p.baseAmount >= PLACEHOLDER_PRICE_BELOW_EUR);
+  const used = real.length > 0 ? real : prices;
+  const times = [...new Set([...used.map((p) => p.observedAt), ...endedAt.values()])].sort();
+
+  const bySource = new Map<string, SourcePrice>();
+  let shown: number | null = null;
+  let changedAt: string | null = null;
+  let next = 0;
+  for (const time of times) {
+    for (let price = used[next]; price !== undefined && price.observedAt <= time; price = used[++next]) {
+      const held = bySource.get(price.sourceId);
+      if (held?.amount !== price.amount || held.currency !== price.currency) bySource.set(price.sourceId, price);
+    }
+    const all = [...bySource.values()];
+    if (all.length === 0) continue;
+    const listed = all.filter((p) => {
+      const ended = endedAt.get(p.sourceId);
+      return ended === undefined || time < ended;
+    });
+    const asked = Math.min(...(listed.length > 0 ? listed : all).map((p) => p.baseAmount));
+    if (shown !== null && asked !== shown) changedAt = time;
+    shown = asked;
+  }
+  return changedAt;
+}
 
 export function monthlySeries(observations: readonly Observation[]): MonthlyPoint[] {
   const buckets = new Map<string, number[]>();

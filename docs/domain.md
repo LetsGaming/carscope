@@ -80,6 +80,14 @@ a change. A placeholder (under 100 EUR) counts only when the car has nothing
 else. The list, the public feed, the detail page, the price filter and the holds
 use one definition (`carPrice` in `apps/api/src/repositories/filter.ts`).
 
+A saved search marks what changed since the last visit: "Neu" for a car first seen
+after it, otherwise "Preis geändert" when the shown price moved after it.
+`lastPriceChange` in `packages/core/src/stats.ts` replays the history with the
+rule above. A portal that repeats its price, or changes a price that is not shown,
+sets no mark, and neither does a moving exchange rate. A cheaper advert that
+joins or ends does. The browser keeps the visit time per saved search; a return
+within six hours is the same visit. A one-off search has no marks.
+
 Prices are stored per portal, not per advert. Two live adverts of one car on one
 portal share one series, and the one read last gives that portal's price.
 Duplicate matching does not use this rule: it compares with the price stored

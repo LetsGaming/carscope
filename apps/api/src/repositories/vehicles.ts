@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import {
   ATTRIBUTE_MILEAGE_KM, BASE_CURRENCY, DAY_MS, EMPTY_CRITERIA, displayName, identityKey, inferPeriod,
-  emptyRange, holdReason, isDuplicate, matchRank, variantWithoutName, monthlyObservations, PLACE_MILEAGE_SHARE, PLACEHOLDER_PRICE_BELOW_EUR, searchWords, toMarket,
+  emptyRange, holdReason, isDuplicate, matchRank, variantWithoutName, monthlyObservations, lastPriceChange, PLACE_MILEAGE_SHARE, PLACEHOLDER_PRICE_BELOW_EUR, searchWords, toMarket,
   type CarObservation, type MatchInput, type Period, type PeriodEvidence,
   type Photo, type PriceSnapshot, type RawListing, type SourceAdapter,
   type VehicleWithPrice, type Listing, type Criteria, type Market, type Vehicle,
@@ -48,8 +48,8 @@ const CANDIDATE_COLUMNS = `
   ) AS title, (
     SELECT group_concat(l.title, char(31)) FROM listings l WHERE l.vehicle_id = v.id
   ) AS titles`;
-/** A `since()` row: the search shape plus the rowid cursor and when the car was first seen. */
-export type FeedRow = ResultRow & { seq: number; first_seen_at: string };
+/** A `since()` row: the search shape plus the rowid cursor. */
+export type FeedRow = ResultRow & { seq: number };
 interface SpanRow extends SqlRow { id: string; from_at: string; to_at: string }
 interface PriceRow extends SqlRow { id: string; at: string; amount: number }
 interface EndedRow extends SqlRow { id: string; source_id: string; at: string }
@@ -148,7 +148,7 @@ export class VehicleRepository {
         latest.amount AS current_price,
         latest.first_amount AS first_price,
         latest.changes AS price_changes,
-        v.first_listed_at, v.delisted_at,
+        v.first_seen_at, v.first_listed_at, v.delisted_at,
         CAST(julianday(COALESCE(v.delisted_at, v.last_seen_at))
              - julianday(COALESCE(v.first_listed_at, v.first_seen_at)) AS INTEGER) AS days_listed,
         CASE WHEN v.first_listed_at IS NULL THEN 0 ELSE 1 END AS days_listed_exact,
@@ -165,6 +165,39 @@ export class VehicleRepository {
       WHERE ${where}
       ORDER BY v.last_seen_at DESC
     `), ...params);
+  }
+
+  /** For each car, when its shown price last changed; cars whose price never did are absent. */
+  priceChanges(vehicleIds: readonly string[]): Map<string, string> {
+    const ids = JSON.stringify(vehicleIds);
+    const snapshots = allRows<SnapshotRow>(this.#db.prepare(`
+      SELECT * FROM price_snapshots WHERE vehicle_id IN (SELECT value FROM json_each(?)) ORDER BY observed_at
+    `), ids);
+    const ended = this.#endedSources("WHERE vehicle_id IN (SELECT value FROM json_each(?))", ids);
+    const byCar = new Map<string, SnapshotRow[]>();
+    for (const r of snapshots) byCar.set(r.vehicle_id, [...(byCar.get(r.vehicle_id) ?? []), r]);
+
+    const changes = new Map<string, string>();
+    for (const [id, rows] of byCar) {
+      const prices = rows.map((r) => ({
+        sourceId: r.source_id, observedAt: r.observed_at,
+        amount: r.amount, currency: r.currency, baseAmount: r.base_amount,
+      }));
+      const at = lastPriceChange(prices, ended.get(id) ?? new Map<string, string>());
+      if (at !== null) changes.set(id, at);
+    }
+    return changes;
+  }
+
+  /** Per car, the sources whose every advert has ended, with the time the last one did. */
+  #endedSources(scope: "" | "WHERE vehicle_id IN (SELECT value FROM json_each(?))", ...params: Param[]): Map<string, Map<string, string>> {
+    const rows = allRows<EndedRow>(this.#db.prepare(`
+      SELECT vehicle_id AS id, source_id, MAX(delisted_at) AS at
+      FROM listings ${scope} GROUP BY vehicle_id, source_id HAVING COUNT(*) = COUNT(delisted_at)
+    `), ...params);
+    const byCar = new Map<string, Map<string, string>>();
+    for (const r of rows) byCar.set(r.id, (byCar.get(r.id) ?? new Map()).set(r.source_id, r.at));
+    return byCar;
   }
 
   /**
@@ -224,12 +257,7 @@ export class VehicleRepository {
       ORDER BY ps.observed_at
     `), ...params, PLACEHOLDER_PRICE_BELOW_EUR);
 
-    const ended = allRows<EndedRow>(this.#db.prepare(`
-      SELECT vehicle_id AS id, source_id, MAX(delisted_at) AS at
-      FROM listings GROUP BY vehicle_id, source_id HAVING COUNT(*) = COUNT(delisted_at)
-    `));
-    const endedByCar = new Map<string, Map<string, string>>();
-    for (const r of ended) endedByCar.set(r.id, (endedByCar.get(r.id) ?? new Map()).set(r.source_id, r.at));
+    const endedByCar = this.#endedSources("");
 
     const byCar = new Map<string, { sourceId: string; observedAt: string; baseAmount: number }[]>();
     for (const r of snapshots) {

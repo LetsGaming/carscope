@@ -55,6 +55,9 @@ export interface PricedResult {
   readonly gearbox: string | null;
   readonly city: string | null;
   readonly market: string;
+  readonly firstSeenAt: string;
+  /** When the shown price last changed; null when it never did. */
+  readonly priceChangedAt: string | null;
   readonly daysListed: number;
   /** False when the figure is only how long we have been watching. */
   readonly daysListedExact: boolean;
@@ -121,6 +124,7 @@ export class MarketService {
       this.#vehicles.search(criteria, true),
       this.#vehicles.search(criteria, false),
     );
+    const changes = this.#vehicles.priceChanges(rows.map((r) => r.id));
     return rows.map((r) => ({
       id: r.id,
       make: r.make,
@@ -132,6 +136,8 @@ export class MarketService {
       gearbox: r.gearbox,
       city: r.city,
       market: r.market,
+      firstSeenAt: r.first_seen_at,
+      priceChangedAt: changes.get(r.id) ?? null,
       daysListed: Math.max(0, r.days_listed ?? 0),
       daysListedExact: r.days_listed_exact === 1,
       delistedAt: r.delisted_at,

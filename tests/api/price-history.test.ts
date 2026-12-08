@@ -166,3 +166,68 @@ test("the monthly history takes the cheapest advert that was live, whichever ran
 
   assert.equal(market.report(EMPTY_CRITERIA, 24).series.find((p) => p.month === "2026-09")?.p50, 40_000);
 });
+
+const iso = (atMs: number): string => new Date(atMs).toISOString();
+const changedAt = (market: MarketService): string | null | undefined =>
+  market.priced(EMPTY_CRITERIA, false)[0]?.priceChangedAt;
+
+test("a car says when it was first seen and has no price change until the price moves", (t) => {
+  const { vehicles, market } = setup(t);
+  advert(vehicles, "autoscout24", 40_000, START);
+  advert(vehicles, "autoscout24", 40_000, START + DAY);
+
+  const [car] = market.priced(EMPTY_CRITERIA, false);
+  assert.equal(car?.firstSeenAt, iso(START));
+  assert.equal(car?.priceChangedAt, null);
+});
+
+test("the price change dates from when the new price was first seen, not last confirmed", (t) => {
+  const { vehicles, market } = setup(t);
+  advert(vehicles, "autoscout24", 40_000, START);
+  for (const day of [1, 2, 3]) advert(vehicles, "autoscout24", 38_000, START + day * DAY);
+
+  assert.equal(changedAt(market), iso(START + DAY));
+});
+
+test("another portal running, or changing a price that is not shown, changes nothing", (t) => {
+  const { vehicles, market } = setup(t);
+  const id = advert(vehicles, "autoscout24", 40_000, START);
+  advert(vehicles, "kleinanzeigen", 41_000, START + DAY, id);
+  advert(vehicles, "kleinanzeigen", 43_000, START + 2 * DAY, id);
+  advert(vehicles, "autoscout24", 40_000, START + 3 * DAY, id);
+
+  assert.equal(changedAt(market), null);
+});
+
+test("a cheaper advert joining changes the shown price, and so does its end", (t) => {
+  const { vehicles, market } = setup(t);
+  const id = advert(vehicles, "autoscout24", 40_000, START);
+  advert(vehicles, "kleinanzeigen", 39_000, START + DAY, id);
+  assert.equal(changedAt(market), iso(START + DAY));
+
+  const later = iso(START + 2 * DAY);
+  vehicles.markDelisted("kleinanzeigen", "s", [], later, later);
+
+  assert.equal(changedAt(market), later);
+});
+
+test("a moving exchange rate is not a price change", (t) => {
+  const { vehicles, market } = setup(t);
+  const id = advert(vehicles, "autoscout24", 40_000, START);
+  for (const [day, rate] of [[1, 1.05], [2, 1.06], [3, 1.07]] as const) {
+    vehicles.recordPrice({
+      vehicleId: id, observedAt: iso(START + day * DAY), sourceId: "tutti",
+      amount: 30_000, currency: "CHF", baseAmount: Math.round(30_000 * rate), rate,
+    });
+  }
+
+  assert.equal(changedAt(market), iso(START + DAY), "only the cheaper advert appearing");
+});
+
+test("a placeholder price before the real one is not a change", (t) => {
+  const { vehicles, market } = setup(t);
+  advert(vehicles, "autoscout24", 1, START);
+  advert(vehicles, "autoscout24", 40_000, START + DAY);
+
+  assert.equal(changedAt(market), null);
+});

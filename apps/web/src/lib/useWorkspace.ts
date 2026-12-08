@@ -3,7 +3,7 @@ import { DEFAULT_WINDOW_MONTHS } from "@carscope/core";
 import { api, ApiError } from "./api";
 import { useCollectionProgress } from "./useCollectionProgress";
 import { useSession } from "./useSession";
-import { rebaseCriteria } from "./searchForm";
+import { rebaseCriteria, sameCriteria } from "./searchForm";
 import {
   copyCriteria, emptyCriteria,
   type EditableCriteria, type MarketReport, type Result, type SavedSearch,
@@ -29,6 +29,8 @@ export function useWorkspace() {
   const activeId = ref<string | null>(null);
   const criteria = ref<EditableCriteria>(emptyCriteria());
   const results = shallowRef<Result[]>([]);
+  /** The saved search whose own criteria produced the results; null for a one-off query. */
+  const resultsSearchId = ref<string | null>(null);
   const market = shallowRef<MarketReport | null>(null);
   const removed = shallowRef<Result | null>(null);
   /** Wanted ads and placeholder prices, kept out of the list. Loaded when asked for. */
@@ -102,6 +104,7 @@ export function useWorkspace() {
       // Both requests read the criteria as they were when the search started,
       // so typing while one is in flight cannot change what was asked for.
       const snapshot = copyCriteria(criteria.value);
+      const saved = sameCriteria(snapshot, base.criteria) ? activeId.value : null;
       const [r, m] = await Promise.all([
         api.results(snapshot, scope.value === "active"),
         api.market(snapshot, DEFAULT_WINDOW_MONTHS),
@@ -109,6 +112,7 @@ export function useWorkspace() {
       // A response older than one already applied is discarded, not shown.
       if (ticket !== issued) return;
       results.value = r;
+      resultsSearchId.value = saved;
       market.value = m;
     } finally {
       // Only the newest request owns the loading flag, or an early one finishing
@@ -286,7 +290,7 @@ export function useWorkspace() {
   });
 
   return {
-    searches, activeId, criteria, results, market, removed, scope, heldResults, showHeld,
+    searches, activeId, criteria, results, resultsSearchId, market, removed, scope, heldResults, showHeld,
     loading, collecting, deleting, undoRemove, commitRemove, sent, ownerChanged,
     job: progress.job, error,
     loadSearches, reloadSearches, select, refresh, save, remove, hideResult, undoHide, setScope, toggleHeld, releaseHeld, reset, search,

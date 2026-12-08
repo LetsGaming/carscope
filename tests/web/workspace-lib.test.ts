@@ -5,6 +5,7 @@ import { sourceState, summarise } from "../../apps/web/src/lib/sourceState.ts";
 import { criteriaSummary } from "../../apps/web/src/lib/criteriaSummary.ts";
 import { rebaseCriteria, sameCriteria } from "../../apps/web/src/lib/searchForm.ts";
 import { position, priceScale } from "../../apps/web/src/lib/priceScale.ts";
+import { changeMark, nextVisit, readVisit } from "../../apps/web/src/lib/useLastVisit.ts";
 
 const NOW = Date.parse("2026-12-08T12:00:00Z");
 const source = {
@@ -85,4 +86,40 @@ test("a typed location is kept, and a logout takes the stored one away", () => {
   assert.equal(rebaseCriteria(typed, copy(), ownerCopy()).postalCode, "80331");
   const edited = { ...ownerCopy(), text: "Stagea" };
   assert.deepEqual(rebaseCriteria(edited, ownerCopy(), copy()), { ...edited, postalCode: null, radiusKm: null });
+});
+
+const AT = new Date("2026-12-08T12:00:00.000Z");
+const hoursBefore = (hours: number): string => new Date(AT.getTime() - hours * 3_600_000).toISOString();
+
+test("a first visit has nothing to compare with", () => {
+  assert.deepEqual(nextVisit(null, AT), { visitAt: AT.toISOString(), since: null });
+});
+
+test("a return within six hours is the same visit", () => {
+  const stored = { visitAt: hoursBefore(5), since: hoursBefore(50) };
+  assert.deepEqual(nextVisit(stored, AT), stored);
+});
+
+test("a later return compares with the visit before it", () => {
+  assert.deepEqual(
+    nextVisit({ visitAt: hoursBefore(6), since: null }, AT),
+    { visitAt: AT.toISOString(), since: hoursBefore(6) },
+  );
+});
+
+test("a damaged stored visit counts as none", () => {
+  for (const raw of [null, "", "{", "null", "7", "{}", '{"visitAt":"yesterday","since":null}', '{"visitAt":"2026-12-08T12:00:00.000Z","since":5}']) {
+    assert.equal(readVisit(raw), null, String(raw));
+  }
+  const visit = { visitAt: hoursBefore(1), since: hoursBefore(30) };
+  assert.deepEqual(readVisit(JSON.stringify(visit)), visit);
+});
+
+test("a row is marked new before it is marked as repriced, and not at all on a first visit", () => {
+  const car = { firstSeenAt: hoursBefore(2), priceChangedAt: hoursBefore(1) };
+  assert.equal(changeMark(car, null), null);
+  assert.equal(changeMark(car, hoursBefore(3)), "Neu");
+  assert.equal(changeMark({ ...car, firstSeenAt: hoursBefore(100) }, hoursBefore(3)), "Preis geändert");
+  assert.equal(changeMark(car, AT.toISOString()), null);
+  assert.equal(changeMark({ firstSeenAt: hoursBefore(100), priceChangedAt: null }, hoursBefore(3)), null);
 });

@@ -12,12 +12,14 @@ import MarketLine from "../components/MarketLine.vue";
 import { useWorkspace } from "../lib/useWorkspace";
 import { useSession } from "../lib/useSession";
 import { useReviewQueue } from "../lib/useReviewQueue";
+import { changeMark, useLastVisit } from "../lib/useLastVisit";
 import { api } from "../lib/api";
 import type { Source } from "../lib/types";
 import { sourceState, summarise } from "../lib/sourceState";
 import { priceScale } from "../lib/priceScale";
 
 const ws = useWorkspace();
+const since = useLastVisit(ws.resultsSearchId);
 const session = useSession();
 const owner = session.owner;
 const queue = useReviewQueue();
@@ -265,6 +267,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
         <div v-else class="list">
           <ResultRow
             v-for="r in paged" :key="r.id" :result="r" :comparison="comparison" :scale="scale" :owner="owner"
+            :mark="changeMark(r, since)"
             @remove="ws.hideResult" />
         </div>
         <nav v-if="pageCount > 1" class="pager" aria-label="Seiten">

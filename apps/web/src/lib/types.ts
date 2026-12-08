@@ -64,6 +64,7 @@ export interface Result {
   id: string; make: string; model: string; variant: string | null;
   firstRegistration: string | null; mileageKm: number | null; powerW: number | null;
   gearbox: string | null; city: string | null; market: string;
+  firstSeenAt: string; priceChangedAt: string | null;
   daysListed: number; daysListedExact: boolean; delistedAt: string | null;
   heldReason: string | null;
   priceChangeCount: number; vsMedian: number | null;

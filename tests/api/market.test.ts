@@ -75,3 +75,19 @@ test("each saved search reports its own count of cars", async (t) => {
   assert.ok((list.find((s) => s.name === "R34")?.activeCount ?? 0) > 0);
   assert.equal(list.find((s) => s.name === "Nichts")?.activeCount, 0);
 });
+
+test("each result of a saved search carries the two times the change marks need", async (t) => {
+  const app = await collected(t);
+  const id = (await app.inject({ url: "/api/searches" })).json<{ id: string }[]>()[0]?.id;
+
+  for (const url of ["/api/vehicles", `/api/searches/${String(id)}/vehicles`]) {
+    const [car] = (await app.inject({ url })).json<{ firstSeenAt: string; priceChangedAt: string | null }[]>();
+    assert.ok(car && !Number.isNaN(Date.parse(car.firstSeenAt)), url);
+    assert.equal(car.priceChangedAt, null, url);
+  }
+
+  const [shared] = (await app.inject({ url: `/api/public/v1/searches/${String(id)}/vehicles` }))
+    .json<Record<string, unknown>[]>();
+  assert.ok(shared);
+  assert.equal("firstSeenAt" in shared || "priceChangedAt" in shared, false, "the public shape is unchanged");
+});

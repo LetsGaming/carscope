@@ -5,9 +5,12 @@ import PhotoFrame from "./PhotoFrame.vue";
 import PriceStrip from "./PriceStrip.vue";
 import { eur, num, pct, registration, relativeTime, wattToPs } from "../lib/format";
 import type { PriceScale } from "../lib/priceScale";
+import type { ChangeMark } from "../lib/useLastVisit";
 import type { Result } from "../lib/types";
 
-const props = defineProps<{ result: Result; comparison: Comparison | null; scale: PriceScale | null; owner: boolean }>();
+const props = defineProps<{
+  result: Result; comparison: Comparison | null; scale: PriceScale | null; owner: boolean; mark: ChangeMark | null;
+}>();
 const emit = defineEmits<{ remove: [id: string] }>();
 
 const title = computed(() =>
@@ -42,7 +45,7 @@ const age = computed(() => {
     </RouterLink>
 
     <div class="car">
-      <h3><RouterLink :to="`/fahrzeug/${result.id}`">{{ title }}</RouterLink></h3>
+      <h3><span v-if="mark" class="mark">{{ mark }}</span> <RouterLink :to="`/fahrzeug/${result.id}`">{{ title }}</RouterLink></h3>
       <p class="data"><span v-for="d in data" :key="d">{{ d }}</span></p>
       <p class="where">
         <span>{{ result.city ?? result.market }}</span>
@@ -97,6 +100,7 @@ const age = computed(() => {
 h3 { margin: 0; font-size: var(--t3); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 h3 a { display: inline-block; padding: var(--s1) 0; text-decoration: none; }
 h3 a:hover { text-decoration: underline; }
+.mark { margin-right: var(--s1); font-size: var(--t1); color: var(--signal); }
 p { margin: 0; }
 .data, .where { display: flex; flex-wrap: wrap; gap: 0 var(--s3); font-family: var(--figures); }
 .where { font-size: var(--t1); color: var(--ink-2); }
