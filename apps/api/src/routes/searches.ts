@@ -1,14 +1,17 @@
 import type { FastifyPluginAsyncTypebox } from "@fastify/type-provider-typebox";
 import { Type } from "@sinclair/typebox";
-import { ErrorSchema, IdParams, SearchBody, SearchSchema, toSearchDto } from "../schemas.ts";
+import { ErrorSchema, IdParams, SearchBody, SearchListSchema, SearchSchema, toSearchDto } from "../schemas.ts";
 import { NotFound } from "../errors.ts";
 import { assertRangesValid } from "../validation.ts";
 import { SCOPE } from "../services/api-keys.ts";
 
 const searches: FastifyPluginAsyncTypebox = async (app) => {
   app.get("/", {
-    schema: { response: { 200: Type.Array(SearchSchema) } },
-  }, async () => app.searches.list().map(toSearchDto));
+    schema: { response: { 200: SearchListSchema } },
+  }, async () => app.searches.list().map((search) => ({
+    ...toSearchDto(search),
+    activeCount: app.vehicles.search(search.criteria, true).length,
+  })));
 
   app.post("/", {
     schema: { body: SearchBody, response: { 201: SearchSchema, 400: ErrorSchema } },

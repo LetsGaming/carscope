@@ -5,7 +5,7 @@ import PriceChart from "./PriceChart.vue";
 import { eur, num, pct } from "../lib/format";
 import type { MarketReport } from "../lib/types";
 
-const props = defineProps<{ report: MarketReport; target?: number | null }>();
+const props = defineProps<{ report: MarketReport }>();
 
 /** Keyed by what the report emits; the mileage threshold is the server's, not a copy. */
 const FACTOR_LABELS: Record<string, string> = {
@@ -52,9 +52,15 @@ const daysCollected = computed(() => {
         <span class="s">{{ report.changeYearPct === null ? "noch keine Historie" : "auf Basis der Monatsmediane" }}</span>
       </div>
       <div class="stat">
-        <span class="k">Steht im Schnitt</span>
-        <span class="v">{{ report.medianDaysListed ?? "–" }} <small v-if="report.medianDaysListed">Tage</small></span>
-        <span class="s">bis verkauft oder zurückgezogen</span>
+        <span class="k">Hälfte der Inserate endet nach</span>
+        <span class="v">
+          {{ report.timeOnMarket.medianDays ?? "–" }}
+          <small v-if="report.timeOnMarket.medianDays !== null">Tagen</small>
+        </span>
+        <span class="s">
+          {{ report.timeOnMarket.medianDays === null ? "noch nicht berechenbar, " : "" }}{{ report.timeOnMarket.ended }}
+          von {{ report.timeOnMarket.total }} beendet
+        </span>
       </div>
       <div class="stat">
         <span class="k">Stichprobe</span>
@@ -70,11 +76,10 @@ const daysCollected = computed(() => {
           <span><i class="sw ink" />Median</span>
           <span><i class="sw mid" />mittlere Hälfte</span>
           <span><i class="sw soft" />Streubereich</span>
-          <span v-if="target != null"><i class="sw acc" />dein Ziel</span>
         </p>
       </header>
 
-      <PriceChart v-if="hasTrend" :series="report.series" :target="target ?? null" />
+      <PriceChart v-if="hasTrend" :series="report.series" />
 
       <div v-else class="cold">
         <h3>Die Angebote sind da. Der Verlauf braucht Zeit.</h3>
@@ -116,7 +121,7 @@ const daysCollected = computed(() => {
         <dl v-if="report.factors.length" class="kv">
           <template v-for="f in report.factors" :key="f.key">
             <dt>{{ FACTOR_LABELS[f.key] ?? f.key }}</dt>
-            <dd :class="f.deltaEur < 0 ? 'under' : ''">{{ pct(0) === "+0 %" ? "" : "" }}{{ f.deltaEur > 0 ? "+" : "−" }}{{ eur(Math.abs(f.deltaEur)) }}</dd>
+            <dd :class="f.deltaEur < 0 ? 'under' : ''">{{ f.deltaEur > 0 ? "+" : "−" }}{{ eur(Math.abs(f.deltaEur)) }}</dd>
           </template>
         </dl>
         <p v-else class="faint">
@@ -148,7 +153,6 @@ const daysCollected = computed(() => {
 .sw.ink { background: var(--ink); }
 .sw.mid { background: var(--ink-3); opacity: .55; }
 .sw.soft { background: var(--ink-3); opacity: .25; }
-.sw.acc { background: var(--accent); }
 
 .cold h3 { margin: 0 0 var(--s2); font-size: 1.0625rem; font-weight: 600; }
 .cold p { margin: 0; color: var(--ink-2); max-width: 62ch; }

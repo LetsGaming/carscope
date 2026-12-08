@@ -1,8 +1,8 @@
 import type { Period } from "@carscope/core";
 import {
   BODY, GEARBOX, SELLER, confidence, describe, histogram, monthlySeries, priceFactor,
-  relativeToMedian, DEFAULT_WINDOW_MONTHS, LOW_MILEAGE_KM, MIN_SAMPLE_FOR_TREND,
-  type Band, type Criteria, type Distribution, type Factor, type MonthlyPoint,
+  relativeToMedian, comparisonSet, medianStay, COMPARISON, DEFAULT_WINDOW_MONTHS, LOW_MILEAGE_KM,
+  type Band, type Comparison, type Criteria, type Distribution, type Factor, type MonthlyPoint,
 } from "@carscope/core";
 import type { VehicleRepository } from "../repositories/vehicles.ts";
 import type { ResultRow } from "../repositories/filter.ts";
@@ -16,7 +16,9 @@ export interface MarketReport {
   readonly bands: readonly Band[];
   readonly factors: readonly Factor[];
   readonly confidence: 1 | 2 | 3 | 4 | 5;
-  readonly medianDaysListed: number | null;
+  readonly comparison: Comparison;
+  /** `medianDays` is the day by which half of the adverts have ended. */
+  readonly timeOnMarket: { readonly medianDays: number | null; readonly ended: number; readonly total: number };
   readonly changeYearPct: number | null;
   readonly activeCount: number;
   readonly observationCount: number;
@@ -59,7 +61,8 @@ export interface PricedResult {
   /** Why the car is held back, when this list is the held one. */
   readonly heldReason: string | null;
   readonly priceChangeCount: number;
-  readonly vsMedian: number;
+  /** Null when there are too few cars to compare with. */
+  readonly vsMedian: number | null;
   readonly price: number;
   readonly firstPrice: number;
   readonly photoCount: number;
@@ -97,7 +100,8 @@ export class MarketService {
       bands: histogram(activePrices, BAND_SIZE_EUR),
       factors: this.#factors(all),
       confidence: confidence(cars),
-      medianDaysListed: medianDays(all),
+      comparison: comparisonOf(active, all),
+      timeOnMarket: timeOnMarket(all),
       changeYearPct: yearOverYear(series),
       activeCount: active.length,
       observationCount: cars,
@@ -110,7 +114,10 @@ export class MarketService {
 
   priced(criteria: Criteria, activeOnly: boolean, held = false): PricedResult[] {
     const rows = this.#vehicles.search(criteria, activeOnly, held);
-    const median = describe(rows.map((r) => r.current_price).filter((p) => p > 0)).p50;
+    const comparison = comparisonOf(
+      this.#vehicles.search(criteria, true),
+      this.#vehicles.search(criteria, false),
+    );
     return rows.map((r) => ({
       id: r.id,
       make: r.make,
@@ -127,7 +134,7 @@ export class MarketService {
       delistedAt: r.delisted_at,
       heldReason: r.held_reason,
       priceChangeCount: r.price_changes,
-      vsMedian: relativeToMedian(r.current_price, median),
+      vsMedian: comparison.basis === COMPARISON.none ? null : relativeToMedian(r.current_price, comparison.p50),
       price: r.current_price,
       firstPrice: r.first_price ?? r.current_price,
       photoCount: r.photo_count,
@@ -150,10 +157,17 @@ export class MarketService {
   }
 }
 
-function medianDays(rows: readonly ResultRow[]): number | null {
-  const closed = rows.map((r) => r.days_listed ?? 0).filter((d) => d > 0);
-  if (closed.length < MIN_SAMPLE_FOR_TREND) return null;
-  return Math.round(describe(closed).p50);
+function comparisonOf(active: readonly ResultRow[], all: readonly ResultRow[]): Comparison {
+  const since = new Date();
+  since.setFullYear(since.getFullYear() - 1);
+  const prices = (rows: readonly ResultRow[]): number[] => rows.map((r) => r.current_price).filter((p) => p > 0);
+  const pastYear = all.filter((r) => r.delisted_at === null || r.delisted_at >= since.toISOString());
+  return comparisonSet(prices(active), prices(pastYear));
+}
+
+function timeOnMarket(rows: readonly ResultRow[]): MarketReport["timeOnMarket"] {
+  const stays = rows.map((r) => ({ days: Math.max(0, r.days_listed ?? 0), ended: r.delisted_at !== null }));
+  return { medianDays: medianStay(stays), ended: stays.filter((s) => s.ended).length, total: stays.length };
 }
 
 function yearOverYear(series: readonly MonthlyPoint[]): number | null {

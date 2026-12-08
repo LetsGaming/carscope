@@ -3,14 +3,13 @@ import { computed } from "vue";
 import { eur } from "../lib/format";
 import type { MonthlyPoint } from "../lib/types";
 
-const props = defineProps<{ series: MonthlyPoint[]; target?: number | null }>();
+const props = defineProps<{ series: MonthlyPoint[] }>();
 
 const W = 1000, H = 300, L = 66, R = 16, T = 12, B = 30;
 const MONTH_LABELS = 5;
 
 const bounds = computed(() => {
   const values = props.series.flatMap((p) => [p.p10, p.p90]);
-  if (props.target != null) values.push(props.target);
   const lo = Math.min(...values, Infinity);
   const hi = Math.max(...values, -Infinity);
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { lo: 0, hi: 1 };
@@ -83,14 +82,6 @@ const last = computed(() => props.series[props.series.length - 1] ?? null);
     <path :d="medianPath" fill="none" stroke="var(--ink)" stroke-width="2.25" />
 
     <rect v-if="thinWidth > 0" :x="L" :y="T" :width="thinWidth" :height="H - T - B" fill="url(#veil)" />
-
-    <g v-if="target != null">
-      <line :x1="L" :y1="y(target)" :x2="W - R" :y2="y(target)"
-            stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="6 5" />
-      <text :x="W - R" :y="y(target) - 8" text-anchor="end" font-size="12" fill="var(--accent)">
-        Ziel {{ eur(target) }}
-      </text>
-    </g>
 
     <circle v-if="last" :cx="x(series.length - 1)" :cy="y(last.p50)" r="4.5" fill="var(--ink)" />
 

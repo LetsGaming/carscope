@@ -9,7 +9,9 @@ import {
   type Criteria, type Market, type Range,
 } from "@carscope/core";
 
-export type { Criteria, Market, Range } from "@carscope/core";
+import type { Comparison } from "@carscope/core";
+
+export type { Comparison, Criteria, Market, Range } from "@carscope/core";
 
 /**
  * The form writes into the criteria object, so the client's view of it is
@@ -52,7 +54,11 @@ export const copyCriteria = (criteria: Criteria): EditableCriteria => {
   };
 };
 
-export interface SavedSearch { id: string; name: string; criteria: EditableCriteria }
+export interface SavedSearch {
+  id: string; name: string; criteria: EditableCriteria;
+  /** Only the list endpoint counts the cars. */
+  activeCount?: number;
+}
 
 export interface Result {
   id: string; make: string; model: string; variant: string | null;
@@ -60,7 +66,7 @@ export interface Result {
   gearbox: string | null; city: string | null; market: string;
   daysListed: number; daysListedExact: boolean; delistedAt: string | null;
   heldReason: string | null;
-  priceChangeCount: number; vsMedian: number;
+  priceChangeCount: number; vsMedian: number | null;
   price: number; firstPrice: number;
   photoCount: number; thumbnail: string | null;
   sources: string[]; url: string;
@@ -78,7 +84,8 @@ export interface MarketReport {
   bands: { from: number; to: number; count: number }[];
   factors: { key: string; deltaEur: number; nWith: number; nWithout: number }[];
   confidence: number;
-  medianDaysListed: number | null;
+  comparison: Comparison;
+  timeOnMarket: { medianDays: number | null; ended: number; total: number };
   changeYearPct: number | null;
   activeCount: number;
   observationCount: number;

@@ -28,8 +28,9 @@ const flags = computed(() => {
   if (props.result.delistedAt !== null) {
     out.push({ tone: "gone", text: `Inserat beendet ${relativeTime(props.result.delistedAt)}` });
   }
-  if (props.result.vsMedian <= -0.05) out.push({ tone: "good", text: "unter Median" });
-  if (props.result.vsMedian >= 0.15) out.push({ tone: "warn", text: "deutlich über Median" });
+  const vs = props.result.vsMedian;
+  if (vs !== null && vs <= -0.05) out.push({ tone: "good", text: "unter Median" });
+  if (vs !== null && vs >= 0.15) out.push({ tone: "warn", text: "deutlich über Median" });
   if (drop.value > 0) out.push({ tone: "good", text: `${props.result.priceChangeCount}× gesenkt` });
   if (props.result.daysListedExact && props.result.daysListed > 120) {
     out.push({ tone: "warn", text: `${String(props.result.daysListed)} Tage online` });
@@ -68,7 +69,9 @@ const flags = computed(() => {
 
     <div class="price">
       <span class="amount">{{ eur(result.price) }}</span>
-      <span :class="['vs', result.vsMedian < 0 ? 'under' : 'over']">{{ pct(result.vsMedian) }} zum Median</span>
+      <span v-if="result.vsMedian !== null" :class="['vs', result.vsMedian < 0 ? 'under' : 'over']">
+        {{ pct(result.vsMedian) }} zum Median
+      </span>
       <span v-if="drop > 0" class="drop under">−{{ eur(drop) }} seit Erstlistung</span>
       <button
         type="button" class="remove"

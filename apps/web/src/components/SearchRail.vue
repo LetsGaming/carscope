@@ -6,7 +6,8 @@ import { nextTick, ref } from "vue";
 const props = defineProps<{
   searches: SavedSearch[];
   activeId: string | null;
-  counts: Record<string, number>;
+  /** The cars the open search holds now; fresher than the count that came with the list. */
+  currentCount: number | null;
   savedName: string | null;
 }>();
 const emit = defineEmits<{ select: [id: string]; remove: [id: string]; create: []; save: [name: string] }>();
@@ -14,6 +15,9 @@ const emit = defineEmits<{ select: [id: string]; remove: [id: string]; create: [
 const naming = ref(false);
 const draft = ref("");
 const field = ref<HTMLInputElement | null>(null);
+
+const countOf = (s: SavedSearch): number | undefined =>
+  s.id === props.activeId && props.currentCount !== null ? props.currentCount : s.activeCount;
 
 async function openNaming(): Promise<void> {
   draft.value = props.savedName ?? "";
@@ -40,7 +44,7 @@ function confirm(): void {
       <div v-for="s in searches" :key="s.id" class="item" :class="{ on: s.id === activeId }">
         <button class="pick" :aria-current="s.id === activeId" @click="emit('select', s.id)">
           <span class="nm">{{ s.name }}</span>
-          <span class="mt">{{ counts[s.id] ?? 0 }} aktuell</span>
+          <span v-if="countOf(s) !== undefined" class="mt">{{ countOf(s) }} aktuell</span>
         </button>
         <button class="del" :aria-label="`${s.name} löschen`" @click="emit('remove', s.id)">×</button>
       </div>

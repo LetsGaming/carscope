@@ -44,14 +44,14 @@ const BASELINE: Readonly<Record<string, Counts>> = {
   "components/ApiKeyField.vue": { rawSize: 6 },
   "components/FilterBar.vue": { rawSize: 10, emDash: 1 },
   "components/HeldList.vue": { rawSize: 5 },
-  "components/MarketPane.vue": { rawSize: 22, informal: 1 },
+  "components/MarketPane.vue": { rawSize: 22 },
   "components/PhotoFrame.vue": { rawSize: 3 },
   "components/PhotoGallery.vue": { rawSize: 6 },
   "components/ResultRow.vue": { rawSize: 16, emDash: 1 },
   "components/SearchRail.vue": { rawSize: 7 },
   "components/SourcePanel.vue": { rawSize: 7, emDash: 2 },
   "views/VehicleView.vue": { rawSize: 10, arrow: 1 },
-  "views/WorkspaceView.vue": { rawSize: 16, emDash: 1 },
+  "views/WorkspaceView.vue": { rawSize: 16 },
 };
 
 const files = readdirSync(SRC, { recursive: true, encoding: "utf8" })

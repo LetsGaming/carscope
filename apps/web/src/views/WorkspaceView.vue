@@ -23,7 +23,7 @@ const sources = ref<Source[]>([]);
 const showSources = ref(false);
 
 const SORTERS = {
-  vsMedian: (a: { vsMedian: number }, b: { vsMedian: number }) => a.vsMedian - b.vsMedian,
+  vsMedian: (a: { vsMedian: number | null }, b: { vsMedian: number | null }) => (a.vsMedian ?? 0) - (b.vsMedian ?? 0),
   price: (a: { price: number }, b: { price: number }) => a.price - b.price,
   days: (a: { daysListed: number }, b: { daysListed: number }) => a.daysListed - b.daysListed,
   mileage: (a: { mileageKm: number | null }, b: { mileageKm: number | null }) =>
@@ -31,12 +31,9 @@ const SORTERS = {
 } as const;
 
 const visible = computed(() => {
-  const rows = onlyBelowMedian.value ? ws.results.value.filter((r) => r.vsMedian < 0) : ws.results.value;
+  const rows = onlyBelowMedian.value ? ws.results.value.filter((r) => r.vsMedian !== null && r.vsMedian < 0) : ws.results.value;
   return [...rows].sort(SORTERS[sort.value]);
 });
-
-const counts = computed(() =>
-  ws.activeId.value === null ? {} : { [ws.activeId.value]: ws.results.value.length });
 
 /** Stored for this search but filtered out by the words in the search box. */
 const excluded = computed(() => ws.market.value?.excludedByText ?? 0);
@@ -67,8 +64,6 @@ watch(pageCount, (count) => { if (page.value > count) page.value = count; });
 const degraded = computed(() => sources.value.filter((s) => s.enabled && s.consecutiveFailures > 0));
 const lastRun = computed(() =>
   sources.value.map((s) => s.finishedAt).filter((f): f is string => f !== null).sort().at(-1) ?? null);
-
-const target = computed(() => ws.criteria.value.priceEur.max);
 
 async function loadSources(): Promise<void> {
   try {
@@ -138,7 +133,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
 
     <div class="body">
       <SearchRail
-        :searches="ws.searches.value" :active-id="ws.activeId.value" :counts="counts"
+        :searches="ws.searches.value" :active-id="ws.activeId.value" :current-count="ws.market.value?.activeCount ?? null"
         :saved-name="savedName"
         @select="ws.select" @remove="ws.remove" @create="create" @save="ws.save" />
 
@@ -185,10 +180,10 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
           <p v-if="ws.loading.value && visible.length === 0" class="empty">Lädt …</p>
           <p v-else-if="visible.length === 0" class="empty">
             <template v-if="sources.filter((s) => s.enabled).length === 0">
-              Keine Quelle ist aktiv. Links unter „Quellen“ mindestens ein Portal einschalten.
+              Keine Quelle ist aktiv. Oben über den Quellenstatus mindestens ein Portal einschalten.
             </template>
             <template v-else-if="degraded.length === sources.filter((s) => s.enabled).length">
-              Alle aktiven Quellen sind gestört — siehe „Quellen“ links.
+              Alle aktiven Quellen sind gestört. Der Quellenstatus oben nennt den Grund.
               Bis dahin kommen keine neuen Inserate herein.
             </template>
             <template v-else>
@@ -236,7 +231,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
         </section>
 
         <section v-show="tab === 'markt'">
-          <MarketPane v-if="ws.market.value" :report="ws.market.value" :target="target" />
+          <MarketPane v-if="ws.market.value" :report="ws.market.value" />
           <p v-else class="empty">Noch keine Marktdaten für diese Suche.</p>
         </section>
       </div>
