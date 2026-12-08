@@ -41,7 +41,6 @@ const definitions = (source: string): string[] => [...source.matchAll(/(--[\w-]+
 
 /** What was already there. A count may fall and must never rise. */
 const BASELINE: Readonly<Record<string, Counts>> = {
-  "components/ResultRow.vue": { emDash: 1 },
 };
 
 const files = readdirSync(SRC, { recursive: true, encoding: "utf8" })

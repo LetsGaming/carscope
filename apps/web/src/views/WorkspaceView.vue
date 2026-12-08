@@ -13,6 +13,7 @@ import { useApiKey } from "../lib/useApiKey";
 import { api } from "../lib/api";
 import type { Source } from "../lib/types";
 import { sourceState, summarise } from "../lib/sourceState";
+import { priceScale } from "../lib/priceScale";
 
 const ws = useWorkspace();
 const { apiKey } = useApiKey();
@@ -34,6 +35,9 @@ const visible = computed(() => {
   const rows = onlyBelowMedian.value ? ws.results.value.filter((r) => r.vsMedian !== null && r.vsMedian < 0) : ws.results.value;
   return [...rows].sort(SORTERS[sort.value]);
 });
+
+const comparison = computed(() => ws.market.value?.comparison ?? null);
+const scale = computed(() => (comparison.value === null ? null : priceScale(comparison.value)));
 
 /** Stored for this search but filtered out by the words in the search box. */
 const excluded = computed(() => ws.market.value?.excludedByText ?? 0);
@@ -203,7 +207,9 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
           </template>
         </p>
         <div v-else class="list">
-          <ResultRow v-for="r in paged" :key="r.id" :result="r" @remove="ws.hideResult" />
+          <ResultRow
+            v-for="r in paged" :key="r.id" :result="r" :comparison="comparison" :scale="scale"
+            @remove="ws.hideResult" />
         </div>
         <nav v-if="pageCount > 1" class="pager" aria-label="Seiten">
           <button type="button" class="btn" :disabled="page === 1" @click="page -= 1">Zurück</button>
