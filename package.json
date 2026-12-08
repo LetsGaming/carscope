@@ -24,7 +24,8 @@
     "session": "node --experimental-strip-types apps/api/src/tools/session.ts",
     "fingerprint": "node --experimental-strip-types apps/api/src/tools/fingerprint.ts",
     "keys": "node --experimental-strip-types apps/api/src/tools/keys.ts",
-    "cleanup": "node --experimental-strip-types apps/api/src/tools/cleanup.ts"
+    "cleanup": "node --experimental-strip-types apps/api/src/tools/cleanup.ts",
+    "a11y": "node scripts/a11y.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.20.1",

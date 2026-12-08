@@ -1,0 +1,131 @@
+import { spawn, execSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { chromium } from "playwright";
+
+// usage: npm run a11y [-- <screenshot-dir>]
+const root = resolve(import.meta.dirname, "..");
+const shots = process.argv[2] ? resolve(process.argv[2]) : null;
+const work = mkdtempSync(join(tmpdir(), "carscope-a11y-"));
+const PORT = 8400 + Math.floor(Math.random() * 400);
+const BASE = `http://127.0.0.1:${PORT}`;
+const WIDTHS = [360, 544, 1024, 1440];
+const SCENARIOS = ["few", "empty", "many"];
+if (shots) mkdirSync(shots, { recursive: true });
+
+execSync(`npx vite build --outDir "${join(work, "web")}" --emptyOutDir`, { cwd: join(root, "apps/web"), stdio: "pipe" });
+
+async function serve(scenario) {
+  const data = join(work, scenario);
+  execSync(`node --experimental-strip-types scripts/states.ts "${data}" ${scenario}`, { cwd: root, stdio: "pipe" });
+  const server = spawn(process.execPath, ["--experimental-strip-types", "apps/api/src/server.ts"], {
+    cwd: root,
+    stdio: "ignore",
+    env: {
+      ...process.env, ENV_FILE: join(work, "none"), DATA_DIR: data, WEB_ROOT: join(work, "web"),
+      PORT: String(PORT), HOST: "127.0.0.1", COLLECT_ENABLED_SOURCES: "mock", COLLECT_INTERVAL_MINUTES: "0",
+    },
+  });
+  for (let i = 0; i < 100; i += 1) {
+    if (await fetch(`${BASE}/api/sources`).then((r) => r.ok, () => false)) return server;
+    await new Promise((done) => setTimeout(done, 100));
+  }
+  server.kill();
+  throw new Error("the server did not start");
+}
+
+const inspect = () => {
+  const parse = (c) => (c.match(/[\d.]+/g) ?? []).map(Number);
+  const lum = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+    .reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const mix = (top, under) => [0, 1, 2].map((i) => top[i] * (top[3] ?? 1) + under[i] * (1 - (top[3] ?? 1)));
+  const background = (el) => {
+    const chain = [];
+    for (let e = el; e; e = e.parentElement) chain.unshift(parse(getComputedStyle(e).backgroundColor));
+    return chain.reduce((acc, c) => (c.length ? mix(c, acc) : acc), [255, 255, 255]);
+  };
+  const shown = (el) => el.checkVisibility() && el.getBoundingClientRect().width > 1;
+  const found = new Set();
+
+  for (const el of document.querySelectorAll("body *:not(svg *)")) {
+    if (!shown(el) || el.tagName === "OPTION" || el.closest("[disabled]")) continue;
+    if (![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())) continue;
+    const style = getComputedStyle(el);
+    const px = parseFloat(style.fontSize);
+    const bg = background(el);
+    const [hi, lo] = [lum(mix(parse(style.color), bg)), lum(bg)].sort((a, b) => b - a);
+    const ratio = (hi + 0.05) / (lo + 0.05);
+    const need = px >= 24 || (px >= 18.66 && Number(style.fontWeight) >= 700) ? 3 : 4.5;
+    if (ratio < need) found.add(`contrast ${el.tagName.toLowerCase()}.${el.className} ${ratio.toFixed(2)}`);
+    if (px < 13) found.add(`text-size ${el.tagName.toLowerCase()}.${el.className} ${px}px`);
+  }
+  for (const el of document.querySelectorAll("a,button,input,select,summary")) {
+    if (!shown(el)) continue;
+    const box = (el.matches("input[type=checkbox]") ? el.closest("label") ?? el : el).getBoundingClientRect();
+    if (box.width < 24 || box.height < 24) {
+      found.add(`target ${el.tagName.toLowerCase()}.${el.className} ${Math.round(box.width)}x${Math.round(box.height)}`);
+    }
+  }
+  for (const svg of document.querySelectorAll("svg[role=img]")) {
+    const text = svg.querySelector("text");
+    if (!text || !shown(svg)) continue;
+    const scale = svg.viewBox.baseVal.width ? svg.getBoundingClientRect().width / svg.viewBox.baseVal.width : 1;
+    const px = parseFloat(getComputedStyle(text).fontSize) * scale;
+    if (px < 12.9) found.add(`chart-text ${px.toFixed(1)}px`);
+  }
+  if (document.documentElement.scrollWidth > innerWidth) found.add("overflow-x");
+  if (document.querySelectorAll("main").length !== 1) found.add("landmark main");
+  const levels = [...document.querySelectorAll("h1,h2,h3,h4")].filter(shown).map((h) => Number(h.tagName[1]));
+  if (levels.filter((l) => l === 1).length !== 1) found.add("heading h1 count");
+  if (levels.some((l, i) => i > 0 && l - levels[i - 1] > 1)) found.add("heading level skipped");
+  return [...found];
+};
+
+const failures = new Map();
+const note = (finding, where) => failures.set(finding, [...(failures.get(finding) ?? []), where]);
+const browser = await chromium.launch();
+try {
+  for (const scenario of SCENARIOS) {
+    const server = await serve(scenario);
+    try {
+      for (const colorScheme of ["light", "dark"]) {
+        for (const width of WIDTHS) {
+          const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme });
+          const routes = scenario === "empty" ? ["/"] : ["/", "/fahrzeug/car-2", "/fahrzeug/car-4"];
+          const titles = new Set();
+          for (const route of routes) {
+            const where = `${scenario} ${route} ${width} ${colorScheme}`;
+            await page.goto(BASE + route, { waitUntil: "networkidle" });
+            if (route === "/") {
+              // The first Tab is judged before anything has been clicked.
+              await page.keyboard.press("Tab");
+              const first = await page.evaluate(() => document.activeElement?.getAttribute("href"));
+              if (first !== "#inhalt") note("first focus is not the skip link", where);
+              await page.getByRole("button", { name: /Skyline R34/ }).first().click();
+              await page.waitForLoadState("networkidle");
+            }
+            titles.add(await page.title());
+            for (const finding of await page.evaluate(inspect)) note(finding, where);
+            if (shots) {
+              const name = `${scenario}${route.replaceAll("/", "-")}-${width}-${colorScheme}.png`;
+              await page.screenshot({ path: join(shots, name), fullPage: true });
+            }
+          }
+          if (titles.size !== routes.length) note("routes share a page title", `${scenario} ${width}`);
+          await page.close();
+        }
+      }
+    } finally {
+      server.kill();
+      await new Promise((done) => server.once("exit", done));
+    }
+  }
+} finally {
+  await browser.close();
+  rmSync(work, { recursive: true, force: true });
+}
+
+for (const [finding, where] of [...failures].sort()) console.log(`${finding}  (${where.length}x, e.g. ${where[0]})`);
+console.log(`${failures.size} distinct findings`);
+process.exitCode = failures.size === 0 ? 0 : 1;
