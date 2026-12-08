@@ -112,7 +112,8 @@ function confirm(): void {
 ul { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); list-style: none; margin: 0; padding: 0; min-width: 0; }
 li { border-bottom: 2px solid transparent; min-width: 0; }
 li.on { border-bottom-color: var(--signal); font-weight: 600; }
-.pick { display: flex; gap: var(--s2); align-items: baseline; padding: var(--s1) 0; text-align: left; }
+.pick { display: flex; gap: var(--s2); align-items: baseline; max-width: 100%; padding: var(--s1) 0; text-align: left; }
+.name, .undo { min-width: 0; overflow-wrap: anywhere; }
 .count { color: var(--ink-2); font-weight: 400; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); align-items: center; margin-left: auto; }
 .actions input { padding: var(--s1) var(--s2); border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg); }
@@ -120,7 +121,7 @@ li.on { border-bottom-color: var(--signal); font-weight: 600; }
 p { margin: 0; }
 @media (max-width: 34rem) {
   .searches { padding: var(--s1) var(--s4); }
-  .toggle { display: inline-flex; min-width: 0; text-align: left; }
+  .toggle { display: inline-block; max-width: 100%; min-width: 0; text-align: left; overflow-wrap: anywhere; }
   .body { display: none; }
   .body.open { display: flex; flex-basis: 100%; flex-direction: column; align-items: flex-start; gap: var(--s2); }
   .actions { margin-left: 0; }

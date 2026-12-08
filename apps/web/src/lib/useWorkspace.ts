@@ -1,6 +1,7 @@
 import { ref, shallowRef, type Ref } from "vue";
 import { DEFAULT_WINDOW_MONTHS } from "@carscope/core";
 import { api, ApiError } from "./api";
+import { errorText, UserError } from "./errorText";
 import { useCollectionProgress } from "./useCollectionProgress";
 import { useSession } from "./useSession";
 import { rebaseCriteria, sameCriteria } from "./searchForm";
@@ -51,7 +52,7 @@ export function useWorkspace() {
     } catch (e) {
       // 401: the session ended, which the session state reports itself.
       if (e instanceof ApiError && e.status === 401) return;
-      error.value = e instanceof Error ? e.message : "Anfrage fehlgeschlagen";
+      error.value = errorText(e);
     }
   }
 
@@ -140,9 +141,9 @@ export function useWorkspace() {
       sent.value = true;
     } catch (e) {
       if (e instanceof ApiError && e.status === 429) {
-        throw new Error("Gerade werden keine weiteren Vorschläge angenommen. Bitte später erneut versuchen.");
+        throw new UserError("Gerade werden keine weiteren Vorschläge angenommen. Bitte später erneut versuchen.");
       }
-      if (e instanceof ApiError && e.status === 413) throw new Error("Die Suche ist zu lang zum Senden.");
+      if (e instanceof ApiError && e.status === 413) throw new UserError("Die Suche ist zu lang zum Senden.");
       throw e;
     }
   };
@@ -152,7 +153,7 @@ export function useWorkspace() {
     // Saving a visitor's copy would erase the stored postal code and radius.
     if (activeId.value !== null && !base.asOwner) {
       await reloadSearches();
-      if (!listAsOwner) throw new Error("Die gespeicherte Suche ist nicht geladen. Bitte erneut versuchen.");
+      if (!listAsOwner) throw new UserError("Die gespeicherte Suche ist nicht geladen. Bitte erneut versuchen.");
       rebaseForm();
     }
     const id = activeId.value;

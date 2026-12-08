@@ -1,15 +1,9 @@
 import type {
   CollectionJob, EditableCriteria, MarketReport, Result, SavedSearch, Source, VehicleListing,
 } from "./types";
+import { ApiError } from "./errorText";
 
-export class ApiError extends Error {
-  readonly status: number;
-  constructor(status: number, message: string) {
-    super(message);
-    this.name = "ApiError";
-    this.status = status;
-  }
-}
+export { ApiError };
 
 let unauthorized = (): void => {};
 
@@ -24,6 +18,9 @@ export function onUnauthorized(listener: () => void): void {
  * server; keeping the assertion here means no component or composable repeats it.
  */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const noResponse = (e: unknown): never => {
+    throw new ApiError(0, e instanceof Error ? e.message : "");
+  };
   const res = await fetch(`/api${path}`, {
     ...init,
     headers: {
@@ -32,9 +29,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       "x-carscope-request": "1",
       ...init?.headers,
     },
-  });
+  }).catch(noResponse);
   // 204 and the 202 of a submission have no body.
-  const text = await res.text();
+  const text = await res.text().catch(noResponse);
   let body: unknown;
   try {
     body = text === "" ? undefined : JSON.parse(text);

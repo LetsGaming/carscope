@@ -193,6 +193,11 @@ try {
                   if (await toggle.isVisible()) await toggle.click();
                 }
                 await check("-panels");
+                // A narrow screen names the open search on its toggle.
+                const long = page.locator("button.pick", { hasText: /^Zw{20}/ });
+                await long.click();
+                await page.waitForLoadState("networkidle");
+                await check("-long-name");
               }
             }
             if (titles.size !== routes.length) note("routes share a page title", `${scenario} ${width}`);

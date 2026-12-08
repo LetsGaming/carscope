@@ -7,6 +7,8 @@ import { SubmissionRepository } from "../apps/api/src/repositories/submissions.t
 
 /** Throwaway databases that force the states the UI has to show. */
 export const SCENARIOS = ["empty", "few", "twelve", "many"] as const;
+/** The longest name the form accepts, without a place to break. Sorts last. */
+const UNBROKEN_NAME = "Z".padEnd(80, "w");
 
 const [dir, scenario = "few"] = process.argv.slice(2);
 if (dir === undefined || !SCENARIOS.some((s) => s === scenario)) {
@@ -89,6 +91,10 @@ const generated = (n: number): readonly Car[] =>
 transaction(db, () => {
   search.run("s1", "Skyline R34", JSON.stringify(criteria), ago(300), ago(0));
   search.run("s2", "Stagea Kombi mit sehr langem Namen für die Seitenleiste", JSON.stringify({ ...criteria, model: "Stagea" }), ago(100), ago(0));
+  // Not in "twelve": its layout budgets are set for two searches.
+  if (scenario !== "twelve") {
+    search.run("s3", UNBROKEN_NAME, JSON.stringify(criteria), ago(50), ago(0));
+  }
 
   const cars = scenario === "empty" ? [] : scenario === "few" ? FEW
     : scenario === "twelve" ? [...FEW, ...generated(8)] : [...FEW, ...generated(200)];
@@ -108,6 +114,7 @@ transaction(db, () => {
 
 // What the owner finds in the review queue.
 const submissions = new SubmissionRepository(db);
+if (scenario !== "twelve") submissions.add(UNBROKEN_NAME, { ...criteria, markets: ["AT"] });
 submissions.add("Silvia S15", { ...EMPTY_CRITERIA, make: "Nissan", model: "Silvia" });
 submissions.add("Vorschlag mit einem sehr langen Namen für die schmale Ansicht", { ...criteria, markets: ["DE", "AT"] });
 
