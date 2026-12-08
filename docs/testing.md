@@ -24,6 +24,7 @@ compile is testing the wrong thing or reading a value the wrong way.
 tests/core/       statistics and dedup scoring, called directly
 tests/collector/  parsing, the run loop, adapters against fixtures
 tests/api/        the HTTP surface through app.inject, on an in-memory database
+tests/web/        web composables and helpers, and the design lint
 tests/fixtures/   captured result pages, trimmed to a few listings
 ```
 
@@ -47,6 +48,15 @@ without a network.
 `COLLECT_ENABLED_SOURCES="mock"`, then drives it with `app.inject`. Collection is
 a background job, so `helpers.ts` exposes `finish(app)`, which waits for the job
 rather than the response.
+
+A test that changes data sends `ownerHeaders(app)` from `helpers.ts`, which
+inserts an admin key. `auth.test.ts` holds a table of every `/api` route as
+visitor or owner; a route that is missing from it fails the test.
+`session.test.ts` covers the login and `submissions.test.ts` the review queue.
+
+`npm run a11y [-- <screenshot-dir>]` is not a CI gate. It builds the web app and
+checks seeded states in a real browser, as visitor and as owner. Each state
+database carries a `carscope.offline` file, so no portal is contacted.
 
 On Windows, three data-directory tests in `tests/api/` fail because they rely
 on POSIX file permissions. CI runs on Linux.

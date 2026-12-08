@@ -11,7 +11,7 @@ schema is the validator, the serialiser and the handler's types at once.
 | `GET` | `/api/session` | `{ owner, loginAvailable }` |
 | `POST` | `/api/session` | Log in with `{ password }` (204, sets the cookie) |
 | `DELETE` | `/api/session` | Log out (204) |
-| `GET` | `/api/searches` | Saved searches |
+| `GET` | `/api/searches` | Saved searches with `activeCount` |
 | `POST` | `/api/searches` | 201, the created search |
 | `PUT` | `/api/searches/:id` | The updated search |
 | `DELETE` | `/api/searches/:id` | 204 |
@@ -30,6 +30,10 @@ schema is the validator, the serialiser and the handler's types at once.
 | `GET` | `/api/events` | SSE stream of job progress |
 | `GET` | `/api/sources` | Sources with state and health |
 | `PATCH` | `/api/sources/:id` | Enable or disable one, returns the list |
+| `POST` | `/api/submissions` | Propose a search for review (open, 202, no body) |
+| `GET` | `/api/submissions` | Proposals that wait (owner) |
+| `POST` | `/api/submissions/:id/accept` | 201, the saved search (owner) |
+| `DELETE` | `/api/submissions/:id` | Reject a proposal, 204 (owner) |
 | `GET` | `/api/webhooks` | Registered webhooks (admin) |
 | `POST` | `/api/webhooks` | Register one against a saved search (admin), 201 shows the secret once |
 | `DELETE` | `/api/webhooks/:id` | Remove one (admin) |
@@ -95,6 +99,10 @@ One `setErrorHandler` maps failures to responses.
 | `NotFound` | 404 | `not_found` |
 | `Invalid` | 400 | `invalid` |
 | Schema validation | 400 | `invalid` |
+| No identity, or a wrong password | 401 | `unauthorized` |
+| A missing scope or session header | 403 | `forbidden` |
+| A rate limit | 429 | `rate_limited` |
+| 20 proposals already wait | 429 | `queue_full` |
 | A Fastify 4xx | its own | its own code |
 | Anything else | 500 | `internal` |
 
@@ -145,12 +153,12 @@ app with a different config.
   in-memory and discarded with the process.
 
 Viewing on `/api/*` is open and everything else needs the owner; see "API keys"
-below. The public namespace is a second, narrow surface for the data itself.
+below. The public namespace is a second, narrow surface for outside consumers.
 
 ## The public namespace
 
-`/api/public/v1/*` is the only part of the API meant to be reachable from the
-internet. Three decisions make that safe to do without touching anything else:
+`/api/public/v1/*` is the part of the API meant for outside consumers on the
+internet. Three decisions shape it:
 
 - **Read-only, saved-searches-only.** No arbitrary criteria on the query
   string — a caller reads `/searches`, then a specific search's vehicles,
@@ -194,19 +202,47 @@ Known limit: SQLite can give the highest `rowid` out again after that row is
 deleted. When a merge removes the newest car, the next new car can take its
 number and the cursor skips it.
 
+## Owner session
+
+`POST /api/session` takes `{ password }`, at most 200 characters. A correct one
+returns 204 and sets the cookie `carscope_session` (`HttpOnly`,
+`SameSite=Strict`, `Path=/`, 30 days, `Secure` when `HTTPS=true`). A wrong one,
+or any one while `OWNER_PASSWORD` is unset, is 401. The database stores only an
+HMAC of the token, keyed by the password, so a new password ends every session.
+`DELETE /api/session` removes the row and clears the cookie.
+
+A change that relies on the cookie also needs the header `x-carscope-request`
+(any value). Another site cannot send it without a CORS preflight.
+
+`GET /api/session` returns `owner: true` for a session or a `write` key.
+
+## Review queue
+
+`POST /api/submissions` is open and takes the same body as a saved search
+(`name` of 1 to 80 characters, `criteria`), with the same validation and a body
+limit of 4096 bytes. It allows 3 requests per hour per address, with or without
+a key. When 20 proposals wait, it answers 429 `queue_full`. The sender's address
+is not stored.
+
+Proposals live in their own table, so the scheduler and the public namespace
+never see them. Listing, accepting and rejecting need the owner. Accepting
+creates the saved search and removes the proposal in one transaction; an unknown
+or already handled id is 404.
+
 ## API keys
 
 Viewing is open: saved searches, cars, car detail, price history, market,
 photos and source state. Everything else needs the owner (an owner session or a
 `write` key): `POST`/`PUT`/`DELETE /api/searches*`, the vehicle changes,
 `GET /api/vehicles?held=true`, `POST` and `GET /api/collect`, `GET /api/events`
-and `PATCH /api/sources/:id`. `/api/webhooks` needs `admin` or a session. No
+`PATCH /api/sources/:id`, and listing, accepting and rejecting submissions.
+`/api/webhooks` needs `admin` or a session. No
 identity is 401, a key without the scope is 403, and a session change without
 the `x-carscope-request` header is 403. `EventSource` cannot send a key, so the
 web app polls `GET /api/collect` when the stream is refused.
 
 Visitors get saved searches without `postalCode` and `radiusKm`, and sources
-with `note: null`.
+with `note: null`. A removed or held car is 404 for them.
 
 A key is `Authorization: Bearer csk_<prefix>_<secret>`, issued only by
 `npm run keys -- issue <label> [--scope admin] [--expires <iso>]` — a CLI
@@ -262,9 +298,18 @@ plugin's default `errorResponseBuilder` throws whatever it returns, and a
 plain object with no `statusCode` falls through the shared error handler to a
 misleading 500.
 
-The viewing routes of `/api/*` share one budget: 120 requests per minute per
-address for a visitor, `RATE_LIMIT_KEY_MAX` for the owner and keys. Each
-changing route allows `RATE_LIMIT_WRITE_MAX` per window.
+Wherever the key is an address, IPv4 counts one by one and IPv6 per /64.
+
+The viewing routes of `/api/*` (saved searches, cars, car detail, price history,
+market) share one budget: 120 requests per minute per address for a visitor,
+`RATE_LIMIT_KEY_MAX` for the owner and keys. Each changing route allows
+`RATE_LIMIT_WRITE_MAX` per window. Two routes have fixed limits that always
+count by address:
+
+| Route | Limit |
+|---|---|
+| `POST /api/session` | 5 per 15 minutes |
+| `POST /api/submissions` | 3 per hour |
 
 ## Held cars and the cursor
 

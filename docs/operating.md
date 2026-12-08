@@ -103,12 +103,12 @@ changes that.
 | `WEB_ROOT` | unset | Serve a built SPA from this path |
 | `HTTPS` | `false` | Behind TLS; enables headers browsers ignore on plain HTTP |
 | `CORS_ORIGIN` | unset | Comma-separated allowed origins for `/api/*`; `/api/public/v1/*` always allows any origin |
-| `TRUST_PROXY` | `false` | Comma-separated addresses or CIDR ranges of your reverse proxy, or `true`/`false`. A hop count stops the server at startup; see the warning below |
+| `TRUST_PROXY` | `false` | Comma-separated addresses or CIDR ranges of your reverse proxy. Never `true`. A hop count stops the server at startup; see [Behind a reverse proxy](#behind-a-reverse-proxy) |
 | `PUBLIC_API` | `true` | `false` removes `/api/public/v1/*` entirely |
 | `PUBLIC_DEFAULT_LIMIT` | `50` | Items per page on a public list when `?limit=` is absent |
 | `PUBLIC_MAX_LIMIT` | `200` | Hard cap on `?limit=`, regardless of what is asked for |
 | `PUBLIC_CACHE_TTL_MS` | `30000` | How long a public response is memoised; `0` disables caching |
-| `OWNER_PASSWORD` | unset | The owner login, 12 to 200 characters. Unset: nobody can log in, and changes need an API key |
+| `OWNER_PASSWORD` | unset | The owner login, 12 to 200 characters; see [The owner login](#the-owner-login). Unset: nobody can log in, and changes need an API key |
 | `RATE_LIMIT_WINDOW_MS` | `60000` | The window every rate-limit tier below counts against |
 | `RATE_LIMIT_ANON_MAX` | `30` | Requests per window to `/api/public/v1/*` with no API key. The viewing routes of `/api/*` have a fixed 120 per minute |
 | `RATE_LIMIT_KEY_MAX` | `600` | Requests per window for any key, scoped or not |
@@ -158,17 +158,50 @@ error from its last attempt.
 `mock` is a deterministic in-process source. It needs no network and is what the
 test suite exercises.
 
-## Exposing the API publicly
+## The owner login
 
-Only `/api/public/v1/*` is meant to be reachable from the internet — see
-[http-api.md](http-api.md) for what it offers and why it is safe to expose
-where `/api/*` is not. Everything else assumes the trusted-network posture
-this project has always had, unless deliberately widened:
+Visitors may view and may propose a search. Changes and collection need the
+owner: a login with `OWNER_PASSWORD`, or an API key.
 
 ```
-OWNER_PASSWORD=...          # at least 12 characters
+OWNER_PASSWORD='at least 12, at most 200 characters'
+```
+
+- A shorter or longer password stops the server at startup. Spaces at both ends
+  are removed.
+- Put the value in single quotes if it contains `#`. Without quotes, `.env`
+  reading can cut it off at the `#`, and a shorter password then applies.
+- Unset: the web app offers no login, and the server logs a warning.
+- A login lasts 30 days. A changed password ends every session.
+- Docker Compose passes the value from `.env` into the container.
+
+A visitor's proposal waits under "Zur Prüfung" until the owner accepts or
+rejects it. A proposal is not collected before that.
+
+## Exposing carscope publicly
+
+Set `OWNER_PASSWORD`, and set `HTTPS=true` behind TLS so that the session cookie
+is `Secure`. Scripts and dashboards that only read should use
+`/api/public/v1/*`; see [http-api.md](http-api.md). Keys for scripts that
+change data:
+
+```
 npm run keys -- issue "some-dashboard" --scope admin
 ```
+
+Keys are issued only by `npm run keys -- issue`, never through the API itself
+(see the CLI's own `--help` via `npm run keys` with no arguments). Revoke one
+with `npm run keys -- revoke <prefix>`; list what exists with `npm run keys --
+list`.
+
+### Behind a reverse proxy
+
+Set `TRUST_PROXY` to the proxy's address or CIDR range, never `true`. Without
+it, every visitor has the proxy's address. All visitors then share one count for
+each limit: five wrong passwords from a stranger lock the owner out of the login
+for 15 minutes.
+
+Limits count IPv4 addresses one by one and IPv6 addresses per /64.
 
 **`TRUST_PROXY` is false unless a reverse proxy is the only way to reach this
 process.** Rate limiting keys its anonymous bucket on `req.ip`, which Fastify
@@ -187,18 +220,22 @@ TRUST_PROXY=192.168.2.10,10.0.0.0/8   # two proxies in a chain: list both
 ```
 
 `loopback`, `linklocal` and `uniquelocal` also work as names for those ranges.
-`true` trusts every caller, so a client can choose its own address if the proxy
-appends to `x-forwarded-for` instead of replacing it. Prefer addresses.
+Do not use `true`. It trusts every caller, so a client can choose its own address
+and get past the login limit. The server logs a warning.
 
 A hop count such as `TRUST_PROXY=1` is refused at startup. It cannot check who
 connects, and current Fastify versions trust nobody when given one. Replace the
 number with the proxy's address or range. An entry that is not an address, a
 range or one of the names above also stops the server.
 
-Keys are issued only by `npm run keys -- issue`, never through the API itself
-(see the CLI's own `--help` via `npm run keys` with no arguments). Revoke one
-with `npm run keys -- revoke <prefix>`; list what exists with `npm run keys --
-list`.
+## Keeping a database offline
+
+An empty file named `carscope.offline` in the folder of the database file (the
+data directory by default) stops the server from contacting any portal. It
+turns off the browser and the solver and refuses every outgoing page and photo
+request, whatever the settings say. The `mock` source still works. Use it for a
+copy of a database or for test states. The server reads the file at startup and
+logs a warning. Webhooks are still delivered.
 
 ## Troubleshooting
 

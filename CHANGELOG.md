@@ -5,16 +5,25 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- Owner login with `OWNER_PASSWORD` (12 to 200 characters; put it in single quotes in `.env` if it contains `#`). The session lasts 30 days.
+- Review queue: visitors can propose a search; the owner accepts or rejects it.
+- A file named `carscope.offline` next to the database stops the server from contacting any portal.
+
 ### Changed
 
 - **Breaking:** `TRUST_PROXY` no longer accepts a hop count. A bare number such as `1` now stops the server at startup. Set it to the address or CIDR range of your reverse proxy (for example `127.0.0.1` or `172.18.0.0/16`), or to `false`.
-- **Breaking:** every change and every collection needs the owner (a session or an API key). `API_KEYS_REQUIRED` is removed. Visitors can still view, but see no source error texts, postal code or radius, and are limited to 120 requests per minute.
+- **Breaking:** every change and every collection needs the owner (a session or an API key). `API_KEYS_REQUIRED` is removed. Visitors can still view, but see no source error texts, postal code, radius, removed cars or held cars, and are limited to 120 requests per minute.
 - Changing routes are now limited by `RATE_LIMIT_WRITE_MAX`.
+- Rate limits count IPv6 addresses per /64.
+- The web app has a login in place of the API key field.
 - A search holds at most 8 words across make, model and text. A longer one is refused with status 400.
 - The Docker image installs from the committed `package-lock.json` with `npm ci`.
 
 ### Security
 
+- The login allows 5 tries per 15 minutes per address, and search proposals 3 per hour. Behind a reverse proxy, set `TRUST_PROXY` to its address or CIDR range (never `true`). Without it all visitors share one count and can lock the owner out of the login.
 - Update fastify to 5.12.8. This fixes the `X-Forwarded-*` spoofing under hop-count trust (GHSA-3m5p-2c4r-xxw2) and further validation bypass and denial of service advisories.
 
 ## [0.1.0] - 2026-12-04

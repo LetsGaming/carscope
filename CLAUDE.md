@@ -159,7 +159,7 @@ rather than re-deriving it from source:
 
 ## Public API, keys, webhooks
 
-`/api/public/v1/*` is the only namespace meant to face the internet: read-only,
+`/api/public/v1/*` is the namespace for outside consumers: read-only,
 saved-searches-only (no arbitrary criteria — see `docs/http-api.md` on why),
 `access-control-allow-origin: *` regardless of `CORS_ORIGIN`, rate-limited by IP
 when anonymous and by key id when keyed. The internal `/api/*` surface still has

@@ -95,8 +95,13 @@ CI runs all four on Node 24 and a change lands when every one is green.
 | Photo download and local serving | Complete, tested |
 | Blocket / SE | Adapter not written. Nothing loads exchange rates yet, so a non-EUR price counts 1:1 as EUR |
 
-Anyone who can reach carscope can look at the stored cars. Every change and
-every collection needs the owner: set `OWNER_PASSWORD` or issue an API key with
-`npm run keys -- issue <label>`. The web app takes the key under "Quellen".
-Behind a reverse proxy, set `TRUST_PROXY` to its address or CIDR range. Hop
-counts are not accepted; see [docs/operating.md](docs/operating.md).
+## Who may do what
+
+Anyone who can reach carscope can look at the stored cars and propose a search
+for review. Every change and every collection needs the owner. Set
+`OWNER_PASSWORD` (12 to 200 characters, in single quotes if it contains `#`) and
+log in with "Anmelden". Scripts use an API key from
+`npm run keys -- issue <label>`.
+
+Behind a reverse proxy, set `TRUST_PROXY` to its address or CIDR range, never
+`true`; see [docs/operating.md](docs/operating.md).

@@ -22,8 +22,8 @@ background rather than inside a handler.
 ## Tables
 
 `searches`, `vehicles`, `listings`, `price_snapshots`, `photos`, `runs`,
-`fx_rates`, `source_settings`, `lookup_cache`, `api_keys`, `webhooks`, plus
-`schema_migrations`. Indexes cover the columns the filter sorts and searches on.
+`fx_rates`, `source_settings`, `lookup_cache`, `api_keys`, `webhooks`,
+`sessions`, `search_submissions`, plus `schema_migrations`. Indexes cover the columns the filter sorts and searches on.
 
 `api_keys` and `webhooks` were added in `002_public_api.sql` — `001_init.sql`
 is frozen by its checksum, so a schema change is always a new numbered file,
@@ -37,6 +37,12 @@ timestamp cursor would skip or redeliver those, while `rowid`, assigned at
 insert, cannot tie. `repositories/vehicles.ts` `since()` is the one query that
 reads this cursor, shared by the public `?cursor=` feed and the webhook
 dispatcher so the two can never disagree about what "new" means.
+
+`sessions` (`008_sessions.sql`) holds an HMAC of each login token, keyed by the
+owner password, with its expiry. The token itself is not stored.
+`search_submissions` (`009_search_submissions.sql`) holds visitors' proposed
+searches. It is separate from `searches`, so nothing in it reaches the scheduler
+or the public list.
 
 Two shapes carry the model:
 
@@ -67,6 +73,8 @@ repositories/rows.ts           row shapes and the mappers to domain types
 repositories/criteria-json.ts  the checked reader for stored criteria
 repositories/api-keys.ts       api_keys: lookup by hash, issue, revoke, touch
 repositories/webhooks.ts       webhooks: per-search lookup, advance, disable
+repositories/sessions.ts       sessions: insert, check, remove, expire
+repositories/submissions.ts    search_submissions: list, count, add, take
 ```
 
 A repository answers questions. A service decides. `VehicleRepository.search`
@@ -103,7 +111,7 @@ and the row interface matches it.
 
 ## Stored JSON
 
-`searches.criteria` is a JSON blob, which means it can hold anything an older
+`searches.criteria` (like `search_submissions.criteria`) is a JSON blob, which means it can hold anything an older
 build wrote. `readCriteria` reads it field by field through the same parsers the
 API uses. Spreading the parsed object over `EMPTY_CRITERIA` looked equivalent and
 was not: it put retired values back into live searches.

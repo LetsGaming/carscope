@@ -21,10 +21,23 @@ is in the wrong layer.
 - `useWorkspace` owns searches, criteria, results and the report.
 - `useCollectionProgress` owns the SSE stream, the reconnect attempts and the
   polling fallback.
-- `api.ts` is the only module that calls `fetch`.
+- `useSession` owns the login state, one for the whole app.
+- `useReviewQueue` owns the proposals that wait for the owner.
+- `api.ts` is the only module that calls `fetch`. It sends `x-carscope-request`
+  on every request and reports every 401 to `useSession`, which then falls back
+  to the visitor view.
 
 Splitting the two composables is deliberate. One file did both, so reading how a
 search is saved meant reading exponential polling backoff.
+
+## Visitor and owner
+
+The view passes `owner` down as a prop; components decide only what to render.
+A visitor has no delete, hide, release, source switches, source error texts, held
+list or job progress. "Suchen" reads the stored cars and starts no collection,
+and "Zur Prüfung senden" takes the place of saving. The owner sees "Zur Prüfung
+(n)" while proposals wait, and "Abmelden". The server enforces every rule; the
+hidden controls are not the protection.
 
 ## The domain comes from core
 
