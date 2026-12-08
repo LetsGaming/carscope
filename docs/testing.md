@@ -4,7 +4,7 @@
 Jest, no Vitest, no transform step.
 
 ```
-npm test                          # 203 tests
+npm test                          # node:test over tests/**
 npm run typecheck                 # tsc + vue-tsc
 npm -w @carscope/web run build    # vue-tsc + vite build
 ```
@@ -24,7 +24,7 @@ compile is testing the wrong thing or reading a value the wrong way.
 tests/core/       statistics and dedup scoring, called directly
 tests/collector/  parsing, the run loop, adapters against fixtures
 tests/api/        the HTTP surface through app.inject, on an in-memory database
-tests/fixtures/   captured result pages, trimmed to three listings each
+tests/fixtures/   captured result pages, trimmed to a few listings
 ```
 
 The suites mirror the source tree. A test for `packages/core/src/stats.ts` goes
@@ -47,6 +47,9 @@ without a network.
 `COLLECT_ENABLED_SOURCES="mock"`, then drives it with `app.inject`. Collection is
 a background job, so `helpers.ts` exposes `finish(app)`, which waits for the job
 rather than the response.
+
+On Windows, three data-directory tests in `tests/api/` fail because they rely
+on POSIX file permissions. CI runs on Linux.
 
 Nothing in the suite touches the network. Photos and detail pages are switched
 off in most API tests and exercised deliberately in `photos.test.ts`.

@@ -108,11 +108,11 @@ changes that.
 | `PUBLIC_DEFAULT_LIMIT` | `50` | Items per page on a public list when `?limit=` is absent |
 | `PUBLIC_MAX_LIMIT` | `200` | Hard cap on `?limit=`, regardless of what is asked for |
 | `PUBLIC_CACHE_TTL_MS` | `30000` | How long a public response is memoised; `0` disables caching |
-| `API_KEYS_REQUIRED` | `false` | `true` requires a `write`-scoped key on every mutating endpoint |
+| `API_KEYS_REQUIRED` | `false` | `true` requires a key on every mutating endpoint (`write`; `admin` for webhooks). Reads stay open |
 | `RATE_LIMIT_WINDOW_MS` | `60000` | The window every rate-limit tier below counts against |
 | `RATE_LIMIT_ANON_MAX` | `30` | Requests per window with no API key |
 | `RATE_LIMIT_KEY_MAX` | `600` | Requests per window for any key, scoped or not |
-| `RATE_LIMIT_WRITE_MAX` | `60` | Requests per window on a write endpoint |
+| `RATE_LIMIT_WRITE_MAX` | `60` | **Has no effect at present:** no route applies the write tier |
 | `WEBHOOK_TIMEOUT_MS` | `10000` | Deadline for one webhook delivery attempt |
 | `WEBHOOK_MAX_ITEMS` | `50` | Vehicles included in one webhook payload |
 | `WEBHOOK_MAX_FAILURES` | `10` | Consecutive failures before a webhook disables itself |
@@ -134,7 +134,7 @@ changes that.
 | `COLLECT_CONCURRENCY` | `3` | Sources collected at once |
 | `COLLECT_MAX_DETAILS` | `0` | Detail pages per run; off by default, see [collecting.md](collecting.md) |
 | `COLLECT_ASSET_INTERVAL_MS` | `150` | Pacing for images, separate from pages |
-| `COLLECT_BROWSER_PROFILE_DIR` | unset | Reuse a profile warmed up once by hand |
+| `COLLECT_BROWSER_PROFILE_DIR` | unset (`/data/browser-profile` in Docker) | Reuse a profile warmed up once by hand |
 | `COLLECT_BROWSER_CDP` | unset | Attach to a browser you already run |
 | `COLLECT_BROWSER_STEALTH` | `off` | `patched` applies fingerprint corrections |
 | `COLLECT_BROWSER_BLOCK_ASSETS` | `true` | `false` loads images too |
@@ -208,8 +208,7 @@ close any watching process, then:
 
 ```
 rmdir /s /q node_modules
-del package-lock.json
-npm install
+npm ci
 ```
 
 **`Unsupported engine`.** Node is older than 24. `node:sqlite` is unflagged from
@@ -273,7 +272,7 @@ A portal that refuses answers with HTTP 200 and a challenge page, so a status
 code tells you nothing. Two ways to look:
 
 ```
-COLLECT_BROWSER_DEBUG=true      # writes DATA_DIR/debug/<host>.{html,png} per fetch
+COLLECT_BROWSER_DEBUG=true      # writes DATA_DIR/debug/<host>/<time>--<page>.{html,png} per fetch
 npm run capture -- "<url>"      # fetches one page and saves it, headed if configured
 ```
 

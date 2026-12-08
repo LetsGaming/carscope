@@ -30,6 +30,8 @@ The vocabulary every other module speaks.
 | `stats.ts` | Percentiles, monthly series, price factors, sample thresholds |
 | `identity.ts` | `identityKey` and `matchScore` for deduplication |
 | `source.ts` | The `SourceAdapter` interface and time constants |
+| `hold.ts` | Why a stored car is held back |
+| `periods.ts` | Reading a search word as a build period |
 
 Every domain list is a `const` object with a derived type and a parser beside it:
 

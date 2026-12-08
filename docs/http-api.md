@@ -30,7 +30,7 @@ schema is the validator, the serialiser and the handler's types at once.
 | `GET` | `/api/webhooks` | Registered webhooks (admin) |
 | `POST` | `/api/webhooks` | Register one against a saved search (admin), 201 shows the secret once |
 | `DELETE` | `/api/webhooks/:id` | Remove one (admin) |
-| `GET` | `/media/*` | Stored photos, cached for a week |
+| `GET` | `/media/photos/*` | Stored photos, cached for a week. No other part of `DATA_DIR` is served |
 | `GET` | `/api/public/v1/searches` | Saved search names, `{id, name}` only |
 | `GET` | `/api/public/v1/searches/:id/vehicles` | Public vehicle summaries, `?limit=` |
 | `GET` | `/api/public/v1/searches/:id/market` | A narrow public market summary |
@@ -132,7 +132,7 @@ app with a different config.
   `HTTPS=true`. A browser ignores the last two on an untrustworthy origin and
   logs an error, and the first makes a page served over HTTP request its own
   assets over HTTPS, which fails.
-- CORS is registered only when `CORS_ORIGIN` names origins.
+- The internal namespace sends CORS headers only when `CORS_ORIGIN` names origins.
 - The logger redacts `cookie` and `authorization`.
 - Every query is parameterised.
 - Stored photos are raster only, decided by the file's leading bytes.
@@ -178,7 +178,7 @@ response it returns.
 first-seen for that search, oldest first, as `{ items, nextCursor }`. The
 cursor rides on `vehicles.rowid`, not `first_seen_at`: several collector
 workers resolve vehicles concurrently
-(`packages/collector/src/plugins/collector.ts` runs `cfg.concurrency` of them
+(`apps/api/src/plugins/collector.ts` runs `cfg.concurrency` of them
 at once), and `VehicleRepository.resolve` stamps its timestamp inside the same
 synchronous block as the `INSERT`, so a tight loop can produce several rows
 sharing one millisecond. A `>` cursor on that skips ties; a `>=` cursor
@@ -186,6 +186,10 @@ redelivers them. `rowid` is assigned at insert and never ties, so reading with
 the same cursor twice is exactly idempotent — see `repositories/vehicles.ts`
 `since()`. `?since=<iso>` is deliberately not offered as a cursor for the same
 reason; a plain timestamp filter would need the same guarantee and cannot give it.
+
+Known limit: SQLite can give the highest `rowid` out again after that row is
+deleted. When a merge removes the newest car, the next new car can take its
+number and the cursor skips it.
 
 ## API keys
 
@@ -221,7 +225,9 @@ cursor the public feed uses and, if there is anything new, POSTs
 per-webhook cursor (`webhooks.notified_through`) advances **only on a 2xx
 response**, so a failing endpoint is retried on the next run rather than
 losing the gap; past `WEBHOOK_MAX_FAILURES` consecutive failures the webhook is
-disabled automatically.
+disabled automatically. No endpoint enables it again. Delete it and register it
+anew; the new webhook starts at cursor 0 and receives the existing cars in
+batches.
 
 Dispatch is deliberately **not** wired into the collector run loop as a
 per-listing hook. `plugins/collector.ts` races each adapter against a stall

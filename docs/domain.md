@@ -52,16 +52,18 @@ portal. Such a run is retried after five minutes, doubling per consecutive
 failure up to the normal interval, so a portal that keeps refusing is not asked
 by every search.
 
+Repeating a search inside the `minIntervalMs` window collects nothing. Nothing
+has to be saved first: saving a search only adds it to the rail and to the
+scheduler.
+
 Makes and models are settled on the way in: a portal shouting "NISSAN SKYLINE"
 is stored as "Nissan Skyline", so one car does not read as two. Only a word that
 is entirely upper case is touched, and only when it is longer than three letters,
 so BMW, VW and GMC keep their capitals; anything carrying a digit is left exactly
 as found, because R34, RB25DET and 320d mean what they say.
 
-A listing also records the portal it is actually on. AutoUncle is an aggregator,
-and its results are adverts on mobile.de, AutoScout24 and others, so the result
-list names that portal rather than answering "where is this car" with "AutoUncle".
-Which source found it is still recorded on the listing.
+A listing records the source it was fetched from. AutoUncle is an aggregator, so
+its listings read "AutoUncle", not the portal the advert is on.
 
 When the same car appears on a second portal, each empty column is filled from
 whichever advert knows it, and the fuller gallery wins. A source never overwrites
@@ -69,9 +71,6 @@ what another already established, so two disagreeing sources cannot make a row
 flip between runs. The only exception is `first_registration`, where "1998-08"
 replaces "1998" because it is the same fact stated more precisely. Prices are
 never merged; they belong to a listing and live per source in `price_snapshots`.
-
-search inside that window collects nothing. Nothing has to be saved first:
-saving a search only adds it to the rail and to the scheduler.
 
 Location can be narrowed two ways, and they combine:
 
@@ -128,8 +127,9 @@ history is meaningless.
 1. **Exact source identity.** A `(source_id, source_listing_id)` already seen is
    the same car by definition. Fuzzy matching never runs for it.
 2. **Candidate narrowing.** A coarse `identityKey` of make, model, first
-   registration, a 2.000 km mileage bucket and market, plus, separately, any
-   vehicle of the same make with a mileage within 250 km. Without that second
+   registration, a 2.000 km mileage bucket and market, plus a shared image hash,
+   and any vehicle of the same make with a mileage within 250 km, the same city,
+   the same postal code or the same price. Without that second
    lookup, two portals that name the model differently are never even compared.
 3. **Certainty.** Same make, same mileage to the kilometre and the same price to
    the euro is one car listed twice. The **model is deliberately not part of this
@@ -190,7 +190,7 @@ ended, then the later sighting), because after a re-post the old advert's
 odometer and registration are the stale ones. Two prices seen at the same
 instant from the same source both stay: the clashing one moves a millisecond.
 
-Rules 3 to 6 also run over what is already stored, once at the end of every
+Rules 3 to 6 and the described-card rule above also run over what is already stored, once at the end of every
 collection job (`VehicleRepository.consolidate`). A duplicate that predates a
 rule, or whose gearbox only arrived with the detail page, would otherwise stay
 split, because a known advert skips matching. Merging keeps the vehicle with the
@@ -252,6 +252,11 @@ keep that from retiring cars that are simply mid-collection:
 - The sweep only considers vehicles **not seen during the current run**. Sources
   collect concurrently, so an unscoped sweep lets one source retire a car another
   source is still writing.
+
+Known defect: the listing sweep is limited to the source, not to the search. A
+complete run of one search ends every listing of that source that it did not
+see, including the listings of other searches. A skipped source or an empty
+result does the same.
 
 Retiring a car removes it from active results and keeps every price ever observed
 for it, which is the part the market view is built on.

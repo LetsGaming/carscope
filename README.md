@@ -16,10 +16,10 @@ so a source never quietly widens a search.
 
 Portals are read with a real browser where they demand one, behind a per-host
 throttle. Pages are parsed into listings, and a listing is matched against the
-cars already stored: same make, model, registration and mileage bucket, then a
-score over price, photos and title. A match becomes a second advert for one car
-rather than a second car. Prices are appended, never overwritten, so a snapshot
-keeps the rate and the amount observed on the day.
+cars already stored by a set of match rules and a score (see
+[docs/domain.md](docs/domain.md)). A match becomes a second advert for one car
+rather than a second car. A price change adds a snapshot that keeps the rate and
+the amount observed on the day.
 
 The result is a database where one row is one physical car, with every portal it
 appears on and everything it has ever been asked for.
@@ -93,9 +93,10 @@ CI runs all four on Node 24 and a change lands when every one is green.
 | `apps/api` | Complete, tested |
 | `apps/web` | Angebote, Markt and vehicle detail |
 | Photo download and local serving | Complete, tested |
-| Blocket / SE | Currency handling ready, adapter not written |
+| Blocket / SE | Adapter not written. Nothing loads exchange rates yet, so a non-EUR price counts 1:1 as EUR |
 
-There is no authentication. carscope is a single-user self-hosted tool and
-assumes a trusted network; exposing it publicly needs an authenticating proxy in
-front. Behind such a proxy, set `TRUST_PROXY` to its address or CIDR range. Hop
+There is no authentication by default. `API_KEYS_REQUIRED=true` protects the
+write endpoints only; the read endpoints stay open. carscope is a single-user
+self-hosted tool and assumes a trusted network; exposing it publicly needs an
+authenticating proxy in front. Behind such a proxy, set `TRUST_PROXY` to its address or CIDR range. Hop
 counts are not accepted; see [docs/operating.md](docs/operating.md).

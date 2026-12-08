@@ -21,7 +21,8 @@ disables it, and the adapters that need one then fail loudly instead of quietly
 returning nothing.
 
 One Chromium instance is launched lazily and reused. Each request gets a fresh
-context, images and fonts are aborted, and the page is scrolled once after load
+context (with a persistent profile, which Docker uses, all share one),
+images and fonts are aborted, and the page is scrolled once after load
 to trigger lazy-rendered rows. Photos are downloaded over plain `fetch`,
 rendering an image in a browser is waste.
 
@@ -66,7 +67,7 @@ It loads the test page with the browser exactly as configured and saves a
 screenshot under `DATA_DIR/fingerprint`. The red rows name what to change.
 
 **The route that works is AutoUncle.** It is a meta-search that already
-aggregates the portals, and it labels every listing with the one it came from. A
+aggregates the portals (carscope does not store which one a listing came from). A
 single search for a Nissan Skyline returned nineteen listings: eight from
 Kleinanzeigen, seven from AutoScout24 and **four from mobile.de**. So mobile.de's
 offers arrive after all, without touching mobile.de.
@@ -205,11 +206,11 @@ If a portal still refuses, set `COLLECT_BROWSER_CHANNEL=chrome` and install it
 with `npx playwright install chrome`. Bundled Chromium differs from real Chrome
 in ways bot protection reads (codecs, build flags, whether the user-agent it
 claims matches the binary), and that is the strongest remaining lever. The Docker
-image installs Chrome and uses it by default.
+image installs Chrome but does not select it.
 
 Stylesheets are deliberately **not** blocked: a page that renders without any CSS
-is itself a headless tell. For the same reason an init script runs before any
-page script to hide the obvious ones (`navigator.webdriver`, an empty plugin
+is itself a headless tell. With `COLLECT_BROWSER_STEALTH=patched`, an init
+script runs before any page script to hide the obvious tells (`navigator.webdriver`, an empty plugin
 list, a missing `window.chrome`), and the context declares a viewport, a locale
 and a timezone.
 
@@ -220,10 +221,10 @@ to a consent vendor are considered, because a results page carries a dozen adver
 iframes, and probing each selector in each of them costs more than the whole
 source is allowed to take.
 
-Cookies are kept per host under `DATA_DIR/browser-state`, but only when consent
-was actually given and only for twelve hours. Writing state on every request
-persists whatever cookie a challenge handed out, and the block then sticks across
-attempts.
+Without a persistent profile, cookies are kept per host under
+`DATA_DIR/browser-state` for twelve hours, when consent was given or the page
+answered below 400. A refused page without consent is not saved, so a block does
+not stick across attempts.
 
 **Failure is never silent.** The browser is wired in as a transport behind the
 same client every other request uses, so a launch failure, a missing binary, a
@@ -309,14 +310,10 @@ enable detail-page fetching — there is no detail-URL field for them, only
 `unsupported`, `intervalHours` and the query fields `customAdapter` builds
 from.
 
-Even with `COLLECT_MAX_DETAILS` set, a **first or manual search never fetches a
-detail page** — the immediate run when a search is created or "collect now" is
-pressed (`force: true`, see `POST /searches/:id/collect` and `POST
-/market/collect?force=1`) answers from the list pages alone, as fast as any
-other source. Only the scheduler's unattended re-searches (`force: false`) spend
-the extra time enriching what they find; a car left unenriched by a first search
-gets its detail page on the next automatic run instead, same as one deferred by
-the run budget.
+A forced run (`POST /api/searches/:id/collect`, or `POST /api/collect?force=1`)
+never fetches a detail page and answers from the list pages alone. A run without
+`force` does: the scheduler's re-searches, and the "Suchen" button of the web
+app.
 
 ## Photos
 
@@ -346,7 +343,7 @@ nobody browses a car that sold two years ago.
 Hot-linking would be simpler and useless: an advert takes its images offline the
 moment it is delisted, which is exactly when the price history becomes worth
 looking at. Re-fetching is keyed on the image-set hash, so an unchanged set costs
-nothing on later passes. `MAX_PHOTOS_PER_VEHICLE` caps storage at eight per car.
+nothing on later passes. `MAX_PHOTOS_PER_VEHICLE` caps storage at six per car.
 
 Set `COLLECT_STORE_PHOTOS=false` to record source URLs without downloading.
 
@@ -362,7 +359,7 @@ amounts of data on a list page:
 | Power | yes | **no** | yes | yes |
 | Gearbox | **no** | **no** | yes | yes |
 | Body style | **no** | **no** | **no** | yes |
-| Seller type | yes | **no** | yes | yes |
+| Seller type | yes | **no** | yes | **no** |
 | Postal code and city | yes | yes | yes | yes |
 | Photos | several | one | all | several |
 | Days on market | **no** | posting date | **no** | yes |
@@ -384,15 +381,9 @@ one:
   JSON-LD `ImageObject` carrying the advert title and cover photo.
 - **AutoScout24** ships a Next.js payload; listings come from
   `props.pageProps.listings`.
-- **AutoUncle** is a Next.js App Router document. The **rendered cards** are the
-  set of listings, and the RSC flight payload pushed through `self.__next_f` is
-  merged in for its cleaner values. Taking the payload alone missed cards added
-  during hydration, which exist on the page and in no streamed chunk. It also
-  states its own result count, which is compared against what was understood. The listings arrive complete in
-  the RSC flight payload, pushed as string chunks through `self.__next_f`. The
-  payload is not valid JSON as a whole, so each listing is recovered by
-  brace-matching outwards from a key only listings carry. Every record names the
-  portal it came from, which is why one request covers three.
+- **AutoUncle** is a Next.js App Router document. Listings come from the rendered
+  `<article>` cards only. Make and model come from the search URL, and one page
+  per market is read.
 
 Automated collection from these portals is against their terms of service. This
 is built for single-user, self-hosted use at a polite request rate.

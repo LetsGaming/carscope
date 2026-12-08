@@ -122,9 +122,8 @@ Column names are literals in the source. Values never are. `LIKE` patterns escap
 
 ## Migrations
 
-`001_init.sql` is the whole schema. With nothing deployed, one baseline is
-clearer than a chain recording how it was arrived at. Once something runs on it,
-the baseline freezes and changes become `002_…sql`.
+`001_init.sql` is the baseline and is frozen. Each later change is a new numbered
+file in `apps/api/src/db/migrations/`.
 
 The runner:
 
@@ -143,4 +142,5 @@ which rolls back and rethrows.
 
 Timestamps are ISO 8601 strings in UTC. Engine power is stored in watts, not
 kilowatts: 206 PS stored as 152 kW reads back as 207 PS, and watts round-trip
-both units exactly. Amounts are integers in the currency's minor unit.
+both units exactly. Amounts are integers in whole currency units (40000 is
+40,000 EUR), not minor units.
