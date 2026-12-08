@@ -1,6 +1,7 @@
 import fp from "fastify-plugin";
 import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerHookHandler } from "fastify";
 import { hashToken, hasScope, parseScopes, type Scope } from "../services/api-keys.ts";
+import { readSessionCookie, sessionHash } from "../services/sessions.ts";
 import { Forbidden, Unauthorized } from "../errors.ts";
 import type { Config } from "../config.ts";
 
@@ -14,6 +15,7 @@ declare module "fastify" {
   interface FastifyRequest {
     /** Resolved once per request by the `onRequest` hook below; null when anonymous. */
     apiKey: ApiKeyIdentity | null;
+    ownerSession: boolean;
   }
   interface FastifyInstance {
     /** A preHandler that 401s with no key and 403s with the wrong scope. */
@@ -32,6 +34,17 @@ const BEARER_PREFIX = "Bearer ";
  */
 export default fp(async function auth(app: FastifyInstance, opts: { config: Config }) {
   app.decorateRequest("apiKey", null);
+  app.decorateRequest("ownerSession", false);
+
+  const { ownerPassword } = opts.config;
+  if (ownerPassword === null) app.log.warn("OWNER_PASSWORD is not set; nobody can log in");
+
+  app.addHook("onRequest", async (req: FastifyRequest) => {
+    if (ownerPassword === null) return;
+    const token = readSessionCookie(req.headers.cookie);
+    if (token === null) return;
+    req.ownerSession = app.sessions.isLive(sessionHash(token, ownerPassword), new Date().toISOString());
+  });
 
   app.addHook("onRequest", async (req: FastifyRequest) => {
     const header = req.headers.authorization;

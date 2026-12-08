@@ -15,6 +15,7 @@ import market, { searchScoped } from "./routes/market.ts";
 import events from "./routes/events.ts";
 import sources from "./routes/sources.ts";
 import webhooks from "./routes/webhooks.ts";
+import session from "./routes/session.ts";
 import publicApi from "./routes/public/index.ts";
 import { HttpProblem } from "./errors.ts";
 import { MEDIA_PREFIX, PHOTOS_DIR } from "./routes/media.ts";
@@ -125,6 +126,7 @@ export async function build(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(auth, { config: opts.config });
   await app.register(rateLimitPlugin, { config: opts.config });
 
+  await app.register(session, { config: opts.config, prefix: "/api/session" });
   await app.register(searches, { prefix: "/api/searches" });
   await app.register(searchScoped, { prefix: "/api/searches" });
   await app.register(market, { prefix: "/api" });

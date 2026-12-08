@@ -38,6 +38,8 @@ export interface Config {
     readonly cacheTtlMs: number;
   };
   readonly apiKeysRequired: boolean;
+  /** Null means nobody can log in. */
+  readonly ownerPassword: string | null;
   readonly rateLimit: {
     readonly windowMs: number;
     readonly anonMax: number;
@@ -166,6 +168,16 @@ const list = (value: string | undefined): string[] =>
 const optional = (value: string | undefined): string | null =>
   value === undefined || value.trim() === "" ? null : value.trim();
 
+const MIN_OWNER_PASSWORD_LENGTH = 12;
+
+function toOwnerPassword(value: string | undefined): string | null {
+  const password = optional(value);
+  if (password !== null && password.length < MIN_OWNER_PASSWORD_LENGTH) {
+    throw new Error(`OWNER_PASSWORD needs at least ${MIN_OWNER_PASSWORD_LENGTH} characters`);
+  }
+  return password;
+}
+
 /** Loaded once at boot. Nothing else in the app reads process.env. */
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (env === process.env) loadEnvFile();
@@ -188,6 +200,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       cacheTtlMs: nonNegativeInt(env["PUBLIC_CACHE_TTL_MS"], 30_000),
     },
     apiKeysRequired: env["API_KEYS_REQUIRED"] === "true",
+    ownerPassword: toOwnerPassword(env["OWNER_PASSWORD"]),
     rateLimit: {
       windowMs: int(env["RATE_LIMIT_WINDOW_MS"], 60_000),
       anonMax: int(env["RATE_LIMIT_ANON_MAX"], 30),
