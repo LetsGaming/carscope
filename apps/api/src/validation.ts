@@ -1,5 +1,13 @@
 import { invalidRanges, MAX_SEARCH_WORDS, searchWords, type Criteria } from "@carscope/core";
-import { Invalid } from "./errors.ts";
+import { Invalid, QueueFull } from "./errors.ts";
+
+const MAX_WAITING_SUBMISSIONS = 20;
+
+export function assertQueueOpen(waiting: number): void {
+  if (waiting >= MAX_WAITING_SUBMISSIONS) {
+    throw new QueueFull("Es warten schon zu viele Suchen auf die Prüfung.");
+  }
+}
 
 /**
  * The rules every endpoint that accepts criteria enforces and a schema cannot

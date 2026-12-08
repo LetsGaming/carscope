@@ -10,6 +10,7 @@ import { LookupRepository } from "../repositories/lookups.ts";
 import { ApiKeyRepository } from "../repositories/api-keys.ts";
 import { WebhookRepository } from "../repositories/webhooks.ts";
 import { SessionRepository } from "../repositories/sessions.ts";
+import { SubmissionRepository } from "../repositories/submissions.ts";
 import { MarketService } from "../services/market.ts";
 
 declare module "fastify" {
@@ -24,6 +25,7 @@ declare module "fastify" {
     apiKeys: ApiKeyRepository;
     webhooks: WebhookRepository;
     sessions: SessionRepository;
+    submissions: SubmissionRepository;
     market: MarketService;
   }
 }
@@ -45,6 +47,7 @@ export default fp(async function storage(
   app.decorate("apiKeys", new ApiKeyRepository(db));
   app.decorate("webhooks", new WebhookRepository(db));
   app.decorate("sessions", new SessionRepository(db));
+  app.decorate("submissions", new SubmissionRepository(db));
   app.decorate("market", new MarketService(vehicles));
 
   app.addHook("onClose", async () => { db.close(); });

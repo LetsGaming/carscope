@@ -27,6 +27,7 @@ const ROUTES: readonly (readonly [Method, string, Access])[] = [
   ["GET", "/api/vehicles/:id/prices", "visitor"],
   ["GET", "/api/market", "visitor"],
   ["GET", "/api/sources", "visitor"],
+  ["POST", "/api/submissions", "visitor"],
 
   ["POST", "/api/searches", "owner"],
   ["PUT", "/api/searches/:id", "owner"],
@@ -39,6 +40,9 @@ const ROUTES: readonly (readonly [Method, string, Access])[] = [
   ["GET", "/api/collect", "owner"],
   ["GET", "/api/events", "owner"],
   ["PATCH", "/api/sources/:id", "owner"],
+  ["GET", "/api/submissions", "owner"],
+  ["POST", "/api/submissions/:id/accept", "owner"],
+  ["DELETE", "/api/submissions/:id", "owner"],
 
   ["GET", "/api/webhooks", "admin"],
   ["POST", "/api/webhooks", "admin"],

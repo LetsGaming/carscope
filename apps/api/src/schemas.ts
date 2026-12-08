@@ -33,7 +33,7 @@ export const CriteriaSchema = Type.Object({
   sellerType: nullableEnum(SELLER_TYPES),
   bodyStyle: nullableEnum(BODY_STYLES),
   excludeDamaged: Type.Boolean(),
-  markets: Type.Array(stringEnum(MARKETS)),
+  markets: Type.Array(stringEnum(MARKETS), { maxItems: MARKETS.length }),
   postalCode: Type.Union([Type.String({ maxLength: 10 }), Type.Null()]),
   radiusKm: Type.Union([Type.Integer({ minimum: 1, maximum: 2000 }), Type.Null()]),
 });

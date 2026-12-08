@@ -18,6 +18,10 @@ export class Invalid extends HttpProblem {
   constructor(message: string) { super(400, "invalid", message); }
 }
 
+export class QueueFull extends HttpProblem {
+  constructor(message: string) { super(429, "queue_full", message); }
+}
+
 export class Unauthorized extends HttpProblem {
   constructor(message = "missing or invalid API key") { super(401, "unauthorized", message); }
 }

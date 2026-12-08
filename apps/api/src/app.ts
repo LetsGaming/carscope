@@ -18,6 +18,7 @@ import events from "./routes/events.ts";
 import sources from "./routes/sources.ts";
 import webhooks from "./routes/webhooks.ts";
 import session from "./routes/session.ts";
+import submissions from "./routes/submissions.ts";
 import publicApi from "./routes/public/index.ts";
 import { HttpProblem } from "./errors.ts";
 import { MEDIA_PREFIX, PHOTOS_DIR } from "./routes/media.ts";
@@ -139,6 +140,7 @@ export async function build(opts: BuildOptions): Promise<FastifyInstance> {
   await app.register(events, { prefix: "/api" });
   await app.register(vehicles, { prefix: "/api/vehicles" });
   await app.register(sources, { prefix: "/api/sources" });
+  await app.register(submissions, { prefix: "/api/submissions" });
   await app.register(webhooks, { prefix: "/api/webhooks" });
   if (opts.config.public.enabled) {
     await app.register(publicApi, { config: opts.config, prefix: PUBLIC_PREFIX });
