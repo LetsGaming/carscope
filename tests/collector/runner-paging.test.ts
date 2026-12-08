@@ -30,7 +30,7 @@ function setup(pages: (page: number) => ListPage) {
     upsertListing() {}, recordPrice() {},
     markDelisted: (_s, _q, seen) => { delisted.push([...seen]); return 0; },
     savePhotos() {}, setImageHash() {}, setListingImageHash() {},
-    galleryState: () => ({ listingHash: null, galleryHash: null, photos: [] }), saveDetail() {}, needsDetail: () => false, recordRun() {},
+    galleryState: () => ({ listingHash: null, galleryHash: null, soleAdvert: true, photos: [] }), saveDetail() {}, needsDetail: () => false, recordRun() {},
   };
   const http = {
     async getText(url: string) {

@@ -179,7 +179,9 @@ function twoPortals(t: { after: (fn: () => unknown) => void }) {
     assert.equal(others.length, 0, "both adverts are one car");
     return vehicles.findById(id ?? "")?.photos ?? [];
   };
-  return { run, gallery, downloads, net };
+  /** Adverts as stored before migration 011. */
+  const upgrade = () => { db.exec("UPDATE listings SET image_hash = NULL"); };
+  return { run, gallery, downloads, net, upgrade, vehicles };
 }
 
 test("two portals with different sets download once each over two runs", async (t) => {
@@ -224,4 +226,47 @@ test("a failed fetch keeps the files that are stored", async (t) => {
 
   await s.run("beta", ["b1", "b2", "b3"]);
   assert.deepEqual(s.gallery().slice(0, 2), before, "a longer set that fails to download");
+});
+
+test("an advert stored without a hash still updates the gallery it alone supplied", async (t) => {
+  const s = twoPortals(t);
+  await s.run("alpha", ["a1", "a2"]);
+  s.upgrade();
+  await s.run("alpha", ["a3", "a4"]);
+  assert.match(s.gallery()[0]?.url ?? "", /a3/);
+  await s.run("alpha", ["a5", "a6"]);
+  assert.match(s.gallery()[0]?.url ?? "", /a5/);
+});
+
+test("an advert stored without a hash updates a gallery it shares pictures with", async (t) => {
+  const s = twoPortals(t);
+  await s.run("alpha", ["a1", "a2"]);
+  await s.run("beta", ["b1", "b2"]);
+  s.upgrade();
+  await s.run("beta", ["b3", "b4"]);
+  assert.match(s.gallery()[0]?.url ?? "", /a1/, "another advert's set of equal length");
+  await s.run("alpha", ["a1", "a3"]);
+  assert.match(s.gallery()[1]?.url ?? "", /a3/);
+});
+
+test("a merge keeps the gallery with more stored files, then with more rows", (t) => {
+  const { vehicles } = twoPortals(t);
+  const car = (id: string, files: number, rows: number): string => {
+    const { vehicle } = vehicles.resolve({
+      sourceListingId: id, url: `https://alpha.example/${id}`, title: id, price: 30_000, currency: "EUR",
+      photoUrls: [], attributes: { make: id, model: id, market: "DE" },
+    }, { ...mock, id: "alpha" }, null, "2026-11-20T12:00:00.000Z", "DE");
+    vehicles.savePhotos(vehicle.id, Array.from({ length: rows }, (_, position) => ({
+      url: `${id}${String(position)}`, position, localPath: position < files ? `photos/${id}${String(position)}` : null,
+    })));
+    return vehicle.id;
+  };
+  const merged = (keep: string, drop: string): string => {
+    vehicles.mergeInto(keep, drop);
+    return vehicles.findById(keep)?.photos[0]?.url ?? "";
+  };
+
+  assert.equal(merged(car("bare", 0, 6), car("filed", 2, 2)), "filed0");
+  assert.equal(merged(car("kept", 2, 2), car("urls", 0, 6)), "kept0");
+  assert.equal(merged(car("short", 1, 1), car("long", 1, 3)), "long0");
 });

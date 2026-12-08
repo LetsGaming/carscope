@@ -47,6 +47,8 @@ export interface GalleryState {
   readonly listingHash: string | null;
   /** The image set of the stored gallery. */
   readonly galleryHash: string | null;
+  /** Whether the car has no other advert. */
+  readonly soleAdvert: boolean;
   readonly photos: readonly { readonly url: string; readonly localPath: string | null }[];
 }
 

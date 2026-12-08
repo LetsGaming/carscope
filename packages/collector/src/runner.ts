@@ -277,7 +277,10 @@ async function refreshGallery(
     return 0;
   }
   // Another advert's set must be longer. The advert that supplied the gallery may also change it.
-  const supplied = state.listingHash !== null && state.listingHash === state.galleryHash;
+  // An advert without a hash counts as the supplier when no other advert could be, or it shares a picture.
+  const supplied = state.listingHash === null
+    ? state.soleAdvert || kept.some((p) => urls.includes(p.url))
+    : state.listingHash === state.galleryHash;
   if (!isStoredSet && urls.length <= kept.length && !(supplied && urls.length === kept.length)) return 0;
 
   const stored = await deps.photos.ensure(vehicleId, urls);

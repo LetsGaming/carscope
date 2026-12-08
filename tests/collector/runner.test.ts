@@ -22,7 +22,7 @@ function stubStore() {
     recordPrice(s) { prices.push(s); },
     markDelisted() { return 0; },
     savePhotos() {}, setImageHash() {}, setListingImageHash() {},
-    galleryState: () => ({ listingHash: null, galleryHash: null, photos: [] }), saveDetail() {}, needsDetail: () => false,
+    galleryState: () => ({ listingHash: null, galleryHash: null, soleAdvert: true, photos: [] }), saveDetail() {}, needsDetail: () => false,
     recordRun(r) { runs.push(r); },
   };
   return { store, prices, runs };

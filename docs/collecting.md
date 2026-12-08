@@ -323,7 +323,10 @@ content, so a new download never overwrites an old file. The API serves them fro
 `/media/`.
 
 A car on two portals has one gallery. It is replaced only by a longer set, or by
-a changed set of the same length from the advert that supplied it. A failed
+a changed set of the same length from the advert that supplied it. An advert
+stored before hashes were recorded counts as the supplier when it is the only
+advert of the car or shares a picture URL with the stored gallery. A merge keeps
+the gallery with more stored files, then the one with more pictures. A failed
 download keeps the picture that is already stored.
 
 Only PNG, JPEG and WebP are stored, decided by the file's leading bytes rather

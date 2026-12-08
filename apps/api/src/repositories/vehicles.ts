@@ -671,7 +671,10 @@ export class VehicleRepository {
 
       this.#db.prepare("UPDATE listings SET vehicle_id = ? WHERE vehicle_id = ?").run(keepId, dropId);
       this.#moveSnapshots(keepId, dropId, dropFresher);
-      const takePhotos = this.#photoCount(dropId) > this.#photoCount(keepId);
+      const mine = this.#photoRows(keepId);
+      const theirs = this.#photoRows(dropId);
+      const files = (rows: readonly PhotoRow[]): number => rows.filter((p) => p.local_path !== null).length;
+      const takePhotos = (files(theirs) - files(mine) || theirs.length - mine.length) > 0;
       if (takePhotos) {
         this.#db.prepare("DELETE FROM photos WHERE vehicle_id = ?").run(keepId);
         this.#db.prepare("UPDATE photos SET vehicle_id = ? WHERE vehicle_id = ?").run(keepId, dropId);
@@ -985,6 +988,9 @@ export class VehicleRepository {
     return {
       listingHash: listing?.image_hash ?? null,
       galleryHash: this.#require(vehicleId).image_hash,
+      soleAdvert: getRow<CountRow>(this.#db.prepare(
+        "SELECT COUNT(*) AS n FROM listings WHERE vehicle_id = ?",
+      ), vehicleId)?.n === 1,
       photos: this.#photoRows(vehicleId).map((p) => ({ url: p.url, localPath: p.local_path })),
     };
   }
