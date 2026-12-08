@@ -342,6 +342,9 @@ number on the windscreen. Watts round-trip both units exactly; the UI shows PS.
   listed for 60 days weighed as much as thirty cars listed for two, and the
   median followed the car that stayed longest. The sample size and the
   confidence rating count cars too.
+- **A month shows the price at that time.** The list gives an ended car the
+  lowest latest price of all its sources, including one whose advert had ended
+  before the others. So the months of an ended car can differ from its list price.
 - **Thin months are marked.** Below five vehicles a month is flagged unreliable
   and drawn faded. A rising line built on three cars is not a trend.
 - **Price factors are gated twice.** A factor is hidden unless both groups have
