@@ -7,6 +7,8 @@ import {
   type EditableCriteria, type MarketReport, type Result, type SavedSearch,
 } from "./types";
 
+const UNDO_MS = 8_000;
+
 /**
  * All server state for the workspace lives here rather than in components, so
  * views only render and emit. Watching a running collection is its own
@@ -28,6 +30,8 @@ export function useWorkspace() {
   const loading = ref(false);
   const collecting = ref(false);
   const error: Ref<string | null> = ref(null);
+  const deleting = shallowRef<SavedSearch | null>(null);
+  let deleteTimer: ReturnType<typeof setTimeout> | undefined;
 
   async function guard(work: () => Promise<void>): Promise<void> {
     error.value = null;
@@ -39,7 +43,7 @@ export function useWorkspace() {
   }
 
   const loadSearches = (): Promise<void> => guard(async () => {
-    searches.value = await api.listSearches();
+    searches.value = (await api.listSearches()).filter((s) => s.id !== deleting.value?.id);
     const first = searches.value[0];
     if (activeId.value === null && first) await select(first.id);
     else await refresh();
@@ -98,15 +102,40 @@ export function useWorkspace() {
     await select(saved.id);
   });
 
-  const remove = (id: string): Promise<void> => guard(async () => {
-    await api.deleteSearch(id);
+  /**
+   * A saved search takes its webhooks with it, so the server is only told once
+   * the chance to undo has passed.
+   */
+  const commitRemove = (): Promise<void> => guard(async () => {
+    const gone = deleting.value;
+    if (gone === null) return;
+    clearTimeout(deleteTimer);
+    deleting.value = null;
+    await api.deleteSearch(gone.id);
+  });
+
+  const remove = async (id: string): Promise<void> => {
+    await commitRemove();
+    const gone = searches.value.find((s) => s.id === id);
+    if (!gone) return;
+    deleting.value = gone;
     searches.value = searches.value.filter((s) => s.id !== id);
     if (activeId.value === id) {
       activeId.value = null;
       results.value = [];
       market.value = null;
     }
-  });
+    deleteTimer = setTimeout(() => void commitRemove(), UNDO_MS);
+  };
+
+  const undoRemove = async (): Promise<void> => {
+    const back = deleting.value;
+    if (back === null) return;
+    clearTimeout(deleteTimer);
+    deleting.value = null;
+    searches.value = [...searches.value, back].sort((a, b) => a.name.localeCompare(b.name));
+    await select(back.id);
+  };
 
   /**
    * For a car the filters cannot tell apart from a real hit. It is hidden, not
@@ -172,7 +201,7 @@ export function useWorkspace() {
 
   return {
     searches, activeId, criteria, results, market, removed, scope, heldResults, showHeld,
-    loading, collecting,
+    loading, collecting, deleting, undoRemove,
     job: progress.job, error,
     loadSearches, select, refresh, save, remove, hideResult, undoHide, setScope, toggleHeld, releaseHeld, reset, search,
   };

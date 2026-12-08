@@ -22,13 +22,13 @@ const emit = defineEmits<{ "update:apiKey": [value: string | null] }>();
 
 <style scoped>
 .field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3) 0 0; }
-label { font-size: .8125rem; color: var(--ink-2); }
+label { font-size: var(--t1); color: var(--ink-2); }
 input {
-  flex: 1; min-width: 12rem; padding: 4px var(--s2);
-  border: 1px solid var(--line-2); border-radius: var(--r); background: var(--surface); color: var(--ink);
-  font-size: .8125rem;
+  flex: 1; min-width: 12rem; padding: var(--s1) var(--s2);
+  border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg); color: var(--ink);
+  font-size: var(--t1);
 }
-.clear { font-size: .75rem; color: var(--ink-3); padding: 2px var(--s2); }
-.clear:hover { color: var(--accent); }
-.hint { flex-basis: 100%; margin: 0; font-size: .6875rem; color: var(--ink-3); }
+.clear { font-size: var(--t1); color: var(--ink-2); padding: var(--s1) var(--s2); }
+.clear:hover { color: var(--signal); }
+.hint { flex-basis: 100%; margin: 0; font-size: var(--t1); color: var(--ink-2); }
 </style>

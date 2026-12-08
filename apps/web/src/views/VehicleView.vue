@@ -25,6 +25,7 @@ onMounted(async () => {
     const [v, h] = await Promise.all([vehicleApi.detail(id), vehicleApi.prices(id)]);
     vehicle.value = v;
     history.value = h;
+    document.title = `${title.value} | Fahrzeugmarkt`;
   } catch (e) {
     error.value = e instanceof Error ? e.message : "Fahrzeug nicht gefunden";
   }
@@ -34,10 +35,11 @@ onMounted(async () => {
 <template>
   <div>
     <header class="app">
-      <RouterLink to="/" class="btn">← Angebote</RouterLink>
+      <RouterLink to="/" class="btn">Alle Angebote</RouterLink>
       <h1 v-if="vehicle">{{ title }}</h1>
     </header>
 
+    <main id="inhalt" tabindex="-1">
     <p v-if="error" class="empty">{{ error }}</p>
     <p v-else-if="!vehicle" class="empty">Lädt …</p>
 
@@ -92,39 +94,40 @@ onMounted(async () => {
         </dl>
       </aside>
     </div>
+    </main>
   </div>
 </template>
 
 <style scoped>
 .app {
   display: flex; align-items: center; gap: var(--s4);
-  padding: var(--s3) var(--s5); background: var(--surface); border-bottom: 1px solid var(--line);
+  padding: var(--s3) var(--s5); background: var(--bg); border-bottom: 1px solid var(--rule);
 }
-.app h1 { margin: 0; font-size: 1rem; font-weight: 600; }
+.app h1 { margin: 0; font-size: var(--t3); font-weight: 600; }
 .app .btn { text-decoration: none; }
 .detail { display: grid; grid-template-columns: 1fr 21rem; }
 .main { padding: var(--s5); min-width: 0; }
 .specs { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); color: var(--ink-2); margin: var(--s4) 0 0; }
-.place { color: var(--accent); text-decoration: none; }
+.place { display: inline-flex; align-items: center; min-height: var(--target); color: var(--signal); text-decoration: none; }
 .place:hover { text-decoration: underline; }
 .description { margin-top: var(--s5); }
-.description h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s3); }
+.description h2 { font-size: var(--t3); font-weight: 600; margin: 0 0 var(--s3); }
 .description p { margin: 0; white-space: pre-wrap; color: var(--ink-2); max-width: 72ch; }
 .chart { margin-top: var(--s5); }
-.chart h2, .side h2 { font-size: 1rem; font-weight: 600; margin: 0 0 var(--s3); }
-.side { border-left: 1px solid var(--line); padding: var(--s5); background: var(--surface); }
-.side h2 { font-size: .8125rem; font-weight: 500; color: var(--ink-3); margin-top: var(--s5); }
-.price { font-size: 1.75rem; font-weight: 600; letter-spacing: -.02em; margin: 0; }
+.chart h2, .side h2 { font-size: var(--t3); font-weight: 600; margin: 0 0 var(--s3); }
+.side { border-left: 1px solid var(--rule); padding: var(--s5); background: var(--bg); }
+.side h2 { font-size: var(--t1); font-weight: 500; color: var(--ink-2); margin-top: var(--s5); }
+.price { font-size: var(--t5); font-weight: 600; letter-spacing: -.02em; margin: 0; }
 .acts { margin: var(--s4) 0 0; }
 .acts .btn { text-decoration: none; display: inline-block; }
-.srcs { display: flex; gap: 4px; flex-wrap: wrap; margin: var(--s2) 0 0; }
-.srcs b { font-weight: 400; font-size: .6875rem; border: 1px solid var(--accent); color: var(--accent); border-radius: var(--r); padding: 0 5px; }
-.note { font-size: .8125rem; color: var(--ink-3); margin-top: var(--s2); }
-.facts { display: grid; grid-template-columns: 1fr auto; gap: var(--s2) var(--s4); font-size: .875rem; margin: 0; }
+.srcs { display: flex; gap: var(--s1); flex-wrap: wrap; margin: var(--s2) 0 0; }
+.srcs b { font-weight: 400; font-size: var(--t1); border: 1px solid var(--signal); color: var(--signal); border-radius: var(--r); padding: 0 var(--s1); }
+.note { font-size: var(--t1); color: var(--ink-2); margin-top: var(--s2); }
+.facts { display: grid; grid-template-columns: 1fr auto; gap: var(--s2) var(--s4); font-size: var(--t2); margin: 0; }
 .facts dt { color: var(--ink-2); }
 .facts dd { margin: 0; font-weight: 500; }
 @media (max-width: 64rem) {
   .detail { grid-template-columns: 1fr; }
-  .side { border-left: 0; border-top: 1px solid var(--line); }
+  .side { border-left: 0; border-top: 1px solid var(--rule); }
 }
 </style>

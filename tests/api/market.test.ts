@@ -62,3 +62,16 @@ test("a search text every stored car matches excludes none", async (t) => {
   assert.equal(report.activeCount, all.activeCount);
   assert.equal(report.excludedByText, 0);
 });
+
+test("each saved search reports its own count of cars", async (t) => {
+  const app = await collected(t);
+  await app.inject({
+    method: "POST", url: "/api/searches",
+    payload: { name: "Nichts", criteria: { ...EMPTY_CRITERIA, text: "Zzz" } },
+  });
+
+  const list = (await app.inject({ url: "/api/searches" })).json<{ name: string; activeCount: number }[]>();
+
+  assert.ok((list.find((s) => s.name === "R34")?.activeCount ?? 0) > 0);
+  assert.equal(list.find((s) => s.name === "Nichts")?.activeCount, 0);
+});

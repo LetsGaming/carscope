@@ -9,6 +9,8 @@ export interface SourceHealth {
   readonly created: number;
   readonly note: string | null;
   readonly consecutiveFailures: number;
+  /** When a run last succeeded, however many failed since. */
+  readonly lastOkAt: string | null;
 }
 
 interface RunRow extends SqlRow {
@@ -103,7 +105,15 @@ export class RunRepository {
       created: row.created,
       note: row.note,
       consecutiveFailures: this.#consecutiveFailures(row.source_id),
+      lastOkAt: this.#lastOkAt(row.source_id),
     }));
+  }
+
+  #lastOkAt(sourceId: string): string | null {
+    const row = getRow<LastRunRow>(this.#db.prepare(
+      "SELECT finished_at FROM runs WHERE source_id = ? AND status = ? ORDER BY finished_at DESC LIMIT 1",
+    ), sourceId, RUN_STATUS.ok);
+    return row?.finished_at ?? null;
   }
 
   #consecutiveFailures(sourceId: string): number {

@@ -49,6 +49,11 @@ export const SearchSchema = Type.Object({
   criteria: CriteriaSchema,
 });
 
+export const SearchListSchema = Type.Array(Type.Intersect([
+  SearchSchema,
+  Type.Object({ activeCount: Type.Integer() }),
+]));
+
 export const IdParams = Type.Object({ id: Type.String({ minLength: 1 }) });
 
 export const ErrorSchema = Type.Object({

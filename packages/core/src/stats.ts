@@ -200,6 +200,61 @@ export function relativeToMedian(price: number, median: number): number {
   return (price - median) / median;
 }
 
+export interface Stay {
+  readonly days: number;
+  /** False while the advert is still up: it lasted at least this long. */
+  readonly ended: boolean;
+}
+
+/**
+ * The day by which half of the adverts have ended (Kaplan-Meier). Adverts still
+ * up count as "at least this long". Leaving them out, or treating them as ended,
+ * both read too short. Null below the sample floor, or while fewer than half
+ * can be said to have ended.
+ */
+export function medianStay(stays: readonly Stay[]): number | null {
+  if (stays.length < MIN_SAMPLE_FOR_TREND) return null;
+  const sorted = [...stays].sort((a, b) => a.days - b.days || Number(b.ended) - Number(a.ended));
+  let surviving = 1;
+  let atRisk = sorted.length;
+  for (const stay of sorted) {
+    if (stay.ended) {
+      surviving *= (atRisk - 1) / atRisk;
+      // The tolerance keeps an exact half from being missed by rounding.
+      if (surviving <= 0.5 + 1e-9) return stay.days;
+    }
+    atRisk -= 1;
+  }
+  return null;
+}
+
+export const COMPARISON = { active: "active", year: "year", none: "none" } as const;
+export type ComparisonBasis = (typeof COMPARISON)[keyof typeof COMPARISON];
+
+export interface Comparison {
+  readonly basis: ComparisonBasis;
+  readonly n: number;
+  readonly min: number;
+  readonly p25: number;
+  readonly p50: number;
+  readonly p75: number;
+  readonly max: number;
+}
+
+/**
+ * What a price is compared with: the cars for sale now, or, when those are too
+ * few for a median to mean anything, every car of the past year.
+ */
+export function comparisonSet(active: readonly number[], pastYear: readonly number[]): Comparison {
+  const [basis, prices] = active.length >= MIN_SAMPLE_FOR_TREND
+    ? [COMPARISON.active, active]
+    : pastYear.length >= MIN_SAMPLE_FOR_TREND
+      ? [COMPARISON.year, pastYear]
+      : [COMPARISON.none, pastYear];
+  const { n, p25, p50, p75 } = describe(prices);
+  return { basis, n, p25, p50, p75, min: n === 0 ? 0 : Math.min(...prices), max: n === 0 ? 0 : Math.max(...prices) };
+}
+
 export function confidence(n: number): 1 | 2 | 3 | 4 | 5 {
   if (n >= 400) return 5;
   if (n >= 150) return 4;

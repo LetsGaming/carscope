@@ -1,0 +1,44 @@
+import { FUEL, GEARBOX, SELLER, type Criteria, type Range } from "@carscope/core";
+
+const NUMBER = new Intl.NumberFormat("de-DE");
+
+export const FUEL_LABELS: Readonly<Record<string, string>> = {
+  [FUEL.petrol]: "Benzin",
+  [FUEL.diesel]: "Diesel",
+  [FUEL.electric]: "Elektro",
+  [FUEL.hybrid]: "Hybrid",
+  [FUEL.lpg]: "Autogas",
+  [FUEL.cng]: "Erdgas",
+};
+export const GEARBOX_LABELS: Readonly<Record<string, string>> = {
+  [GEARBOX.manual]: "Schaltung",
+  [GEARBOX.automatic]: "Automatik",
+};
+export const SELLER_LABELS: Readonly<Record<string, string>> = {
+  [SELLER.private]: "Privat",
+  [SELLER.dealer]: "Händler",
+};
+
+function range({ min, max }: Range, unit: string, format = (n: number) => NUMBER.format(n)): string | null {
+  const suffix = unit === "" ? "" : ` ${unit}`;
+  if (min !== null && max !== null) return `${format(min)}–${format(max)}${suffix}`;
+  if (min !== null) return `ab ${format(min)}${suffix}`;
+  if (max !== null) return `bis ${format(max)}${suffix}`;
+  return null;
+}
+
+/** The criteria in one line, shown while the form is closed. */
+export function criteriaSummary(c: Criteria): string {
+  const year = range(c.registrationYear, "", String);
+  return [
+    c.markets.length === 0 ? "alle Länder" : c.markets.join(" "),
+    range(c.priceEur, "€"),
+    range(c.mileageKm, "km"),
+    year === null ? null : `EZ ${year}`,
+    range(c.powerPs, "PS"),
+    c.fuel === null ? null : FUEL_LABELS[c.fuel],
+    c.gearbox === null ? null : GEARBOX_LABELS[c.gearbox],
+    c.sellerType === null ? null : SELLER_LABELS[c.sellerType],
+    c.postalCode ? `${c.radiusKm === null ? "PLZ" : `${String(c.radiusKm)} km um`} ${c.postalCode}` : null,
+  ].filter((part): part is string => Boolean(part)).join(", ");
+}

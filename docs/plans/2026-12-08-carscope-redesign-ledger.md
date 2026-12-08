@@ -1,13 +1,26 @@
 # Plan: redesign carscope as Ledger with change marks
 
 Design: [../design.md](../design.md). Findings: [../redesign-audit.md](../redesign-audit.md)
-(codes below). Status: waiting for approval.
+(codes below). Status: approved 2026-12-08.
 
 One commit per step on main. The app works after each step. Gates after each step:
 `tsc`, `vue-tsc`, `npm test`, web build. Subagents (Sonnet) do not commit.
 
 Deviation from the brief: the lints are step 1, not a phase before the plan,
 because their rules depend on the chosen direction.
+
+## Decisions at approval
+
+- Days on market: a survival (Kaplan-Meier) estimate over ended and listed
+  adverts, "half of these adverts end within N days"; says so when fewer than half
+  have ended. Shown next to each car's own age.
+- Comparison set: live cars of the search; under 5, all cars of the last 12 months,
+  named on screen; under 5 there too, no percentage. (Step 2 data, step 5 display.)
+
+## Deviations
+
+- Work happens on branch `redesign` in `.claude/worktrees/redesign`, not on main:
+  another session edits the same checkout.
 
 ## Steps
 

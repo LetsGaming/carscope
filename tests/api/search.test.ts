@@ -75,7 +75,7 @@ test("an inverted range on a search is a 400, not an empty list", async (t) => {
 test("results carry the fields the list view renders", async (t) => {
   const { app } = await seeded(t);
   const rows = (await app.inject({ url: "/api/vehicles" })).json<{
-    id: string; price: number; firstPrice: number; vsMedian: number;
+    id: string; price: number; firstPrice: number; vsMedian: number | null;
     sources: string[]; daysListed: number; photoCount: number; url: string;
   }[]>();
 
@@ -87,7 +87,7 @@ test("results carry the fields the list view renders", async (t) => {
     assert.ok(Number.isInteger(r.daysListed));
     assert.ok(r.url.startsWith("https://"));
   }
-  assert.ok(rows.some((r) => r.vsMedian === 0), "the median vehicle sits at zero");
+  assert.ok(rows.length < 5 && rows.every((r) => r.vsMedian === null), "too few cars to compare with");
 });
 
 test("a saved search resolves to its own criteria", async (t) => {

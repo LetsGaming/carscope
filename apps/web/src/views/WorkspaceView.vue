@@ -7,23 +7,24 @@ import ApiKeyField from "../components/ApiKeyField.vue";
 import ResultRow from "../components/ResultRow.vue";
 import HeldList from "../components/HeldList.vue";
 import MarketPane from "../components/MarketPane.vue";
+import MarketLine from "../components/MarketLine.vue";
 import { useWorkspace } from "../lib/useWorkspace";
 import { useApiKey } from "../lib/useApiKey";
 import { api } from "../lib/api";
 import type { Source } from "../lib/types";
-import { relativeTime } from "../lib/format";
+import { sourceState, summarise } from "../lib/sourceState";
+import { priceScale } from "../lib/priceScale";
 
 const ws = useWorkspace();
 const { apiKey } = useApiKey();
-const tab = ref<"angebote" | "markt">("angebote");
-const layout = ref<"list" | "grid">("list");
+const showTrend = ref(false);
 const sort = ref<"vsMedian" | "price" | "days" | "mileage">("vsMedian");
 const onlyBelowMedian = ref(false);
 const sources = ref<Source[]>([]);
 const showSources = ref(false);
 
 const SORTERS = {
-  vsMedian: (a: { vsMedian: number }, b: { vsMedian: number }) => a.vsMedian - b.vsMedian,
+  vsMedian: (a: { vsMedian: number | null }, b: { vsMedian: number | null }) => (a.vsMedian ?? 0) - (b.vsMedian ?? 0),
   price: (a: { price: number }, b: { price: number }) => a.price - b.price,
   days: (a: { daysListed: number }, b: { daysListed: number }) => a.daysListed - b.daysListed,
   mileage: (a: { mileageKm: number | null }, b: { mileageKm: number | null }) =>
@@ -31,12 +32,12 @@ const SORTERS = {
 } as const;
 
 const visible = computed(() => {
-  const rows = onlyBelowMedian.value ? ws.results.value.filter((r) => r.vsMedian < 0) : ws.results.value;
+  const rows = onlyBelowMedian.value ? ws.results.value.filter((r) => r.vsMedian !== null && r.vsMedian < 0) : ws.results.value;
   return [...rows].sort(SORTERS[sort.value]);
 });
 
-const counts = computed(() =>
-  ws.activeId.value === null ? {} : { [ws.activeId.value]: ws.results.value.length });
+const comparison = computed(() => ws.market.value?.comparison ?? null);
+const scale = computed(() => (comparison.value === null ? null : priceScale(comparison.value)));
 
 /** Stored for this search but filtered out by the words in the search box. */
 const excluded = computed(() => ws.market.value?.excludedByText ?? 0);
@@ -64,11 +65,11 @@ const paged = computed(() => visible.value.slice((page.value - 1) * PAGE_SIZE, p
 watch([() => visible.value.length, sort, onlyBelowMedian], () => { page.value = 1; });
 watch(pageCount, (count) => { if (page.value > count) page.value = count; });
 
-const degraded = computed(() => sources.value.filter((s) => s.enabled && s.consecutiveFailures > 0));
-const lastRun = computed(() =>
-  sources.value.map((s) => s.finishedAt).filter((f): f is string => f !== null).sort().at(-1) ?? null);
-
-const target = computed(() => ws.criteria.value.priceEur.max);
+const enabled = computed(() => sources.value.filter((s) => s.enabled));
+const allFailed = computed(() =>
+  enabled.value.length > 0 && enabled.value.every((s) => sourceState(s) === "failed"));
+const attention = computed(() =>
+  enabled.value.some((s) => ["failed", "stale"].includes(sourceState(s))));
 
 async function loadSources(): Promise<void> {
   try {
@@ -102,202 +103,157 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
 </script>
 
 <template>
-  <div class="shell">
+  <div>
     <header class="app">
       <h1>Fahrzeugmarkt</h1>
-      <button class="status" :aria-expanded="showSources" @click="showSources = !showSources">
-        <i class="pip" :class="{ warn: degraded.length > 0 }" />
-        {{ sources.filter((s) => s.enabled).length }} von {{ sources.length }} Quellen aktiv
-        <template v-if="degraded.length"> · {{ degraded.length }} gestört</template>
-        <template v-else-if="lastRun"> · zuletzt {{ relativeTime(lastRun) }}</template>
-        <span class="caret">{{ showSources ? "▾" : "▸" }}</span>
+      <button class="link status" :class="{ over: attention }" :aria-expanded="showSources" @click="showSources = !showSources">
+        Quellen: {{ summarise(sources) }}
       </button>
-
-      <p v-if="ws.job.value && ws.collecting.value" class="progress">
-        Fragt {{ ws.job.value.current ?? "Quellen" }} ab …
-        {{ ws.job.value.done }}/{{ ws.job.value.total }}
-        <template v-if="ws.job.value.stored > 0"> · {{ ws.job.value.stored }} Angebote</template>
+      <p v-if="ws.job.value && ws.collecting.value" class="progress" role="status">
+        Fragt {{ ws.job.value.current ?? "Quellen" }} ab, {{ ws.job.value.done }} von {{ ws.job.value.total }} fertig<template
+          v-if="ws.job.value.stored > 0">, {{ ws.job.value.stored }} Angebote</template>
       </p>
-      <p v-else-if="ws.job.value?.timedOut" class="progress warn">
-        Abfrage abgebrochen, Zeitlimit erreicht. Ergebnisse sind unvollständig.
+      <p v-else-if="ws.job.value?.timedOut" class="progress over" role="status">
+        Abfrage nach Zeitlimit abgebrochen. Die Ergebnisse sind unvollständig.
       </p>
     </header>
 
     <template v-if="showSources">
       <SourcePanel :sources="sources" @toggle="toggleSource" />
-      <ApiKeyField :api-key="apiKey" @update:api-key="apiKey = $event" />
+      <ApiKeyField class="key" :api-key="apiKey" @update:api-key="apiKey = $event" />
     </template>
 
-    <FilterBar
-      v-model="ws.criteria.value"
-      :loading="ws.loading.value"
-      :collecting="ws.collecting.value"
-      @search="ws.search" />
+    <SearchRail
+      :searches="ws.searches.value" :active-id="ws.activeId.value"
+      :current-count="ws.market.value?.activeCount ?? null"
+      :saved-name="savedName" :deleted-name="ws.deleting.value?.name ?? null"
+      @select="ws.select" @remove="ws.remove" @create="create" @save="ws.save" @undo="ws.undoRemove" />
 
-    <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
+    <main>
+      <FilterBar
+        v-model="ws.criteria.value"
+        :loading="ws.loading.value"
+        :collecting="ws.collecting.value"
+        @search="ws.search" />
 
-    <div class="body">
-      <SearchRail
-        :searches="ws.searches.value" :active-id="ws.activeId.value" :counts="counts"
-        :saved-name="savedName"
-        @select="ws.select" @remove="ws.remove" @create="create" @save="ws.save" />
+      <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
 
-      <div class="main">
-        <nav class="tabs" role="tablist">
-          <button role="tab" :aria-selected="tab === 'angebote'" @click="tab = 'angebote'">
-            Angebote <span class="c">{{ ws.results.value.length }}</span>
+      <section v-if="ws.market.value" class="summary" aria-label="Markt">
+        <MarketLine :report="ws.market.value" />
+        <button class="link" aria-controls="trend" :aria-expanded="showTrend" @click="showTrend = !showTrend">
+          {{ showTrend ? "Marktverlauf ausblenden" : "Marktverlauf zeigen" }}
+        </button>
+        <MarketPane v-if="showTrend" id="trend" class="trend" :report="ws.market.value" />
+      </section>
+
+      <!-- Above the list: below a pager nobody reads why a car is missing. -->
+      <div v-if="periods.length || held || unknown || excluded" class="left-out">
+        <p v-for="p in periods" :key="p.token">
+          „{{ p.token.toUpperCase() }}“ wird als Baujahre {{ p.fromYear }}–{{ p.toYear }} gelesen, auch wenn die Anzeige das Wort nicht nennt.
+        </p>
+        <p v-if="held > 0">
+          {{ held }} {{ held === 1 ? "Anzeige" : "Anzeigen" }} zurückgehalten (Gesuche, Platzhalterpreise).
+          <button type="button" class="link" :aria-expanded="ws.showHeld.value" @click="ws.toggleHeld">
+            {{ ws.showHeld.value ? "Ausblenden" : "Ansehen" }}
           </button>
-          <button role="tab" :aria-selected="tab === 'markt'" @click="tab = 'markt'">Markt</button>
-
-          <span class="right" v-if="tab === 'angebote'">
-            <span class="viewsw" role="group" aria-label="Zeitraum">
-              <button :aria-pressed="ws.scope.value === 'active'" @click="ws.setScope('active')">Aktiv</button>
-              <button :aria-pressed="ws.scope.value === 'all'" @click="ws.setScope('all')">Alle (auch beendet)</button>
-            </span>
-            <button class="preset" :aria-pressed="onlyBelowMedian" @click="onlyBelowMedian = !onlyBelowMedian">
-              Unter Median
-            </button>
-            <select v-model="sort" aria-label="Sortierung">
-              <option value="vsMedian">Abweichung zum Markt</option>
-              <option value="price">Preis aufsteigend</option>
-              <option value="days">Zuletzt eingestellt</option>
-              <option value="mileage">Kilometer</option>
-            </select>
-            <span class="viewsw">
-              <button :aria-pressed="layout === 'list'" @click="layout = 'list'">Liste</button>
-              <button :aria-pressed="layout === 'grid'" @click="layout = 'grid'">Raster</button>
-            </span>
-          </span>
-        </nav>
-
-        <section v-show="tab === 'angebote'">
-          <p v-if="ws.removed.value" class="undo" role="status">
-            Entfernt: {{ [ws.removed.value.make, ws.removed.value.model].join(" ") }}
-            ({{ ws.removed.value.sources.join(", ") }}).
-            <button type="button" @click="ws.undoHide">Rückgängig</button>
-          </p>
-          <!--
-            Only while there is nothing to show. Replacing a populated list with
-            a loading line unmounts every row, and a collection run refreshes
-            about once a second, so the page jumped back to the top each time and
-            reading the results while they arrived was impossible.
-          -->
-          <p v-if="ws.loading.value && visible.length === 0" class="empty">Lädt …</p>
-          <p v-else-if="visible.length === 0" class="empty">
-            <template v-if="sources.filter((s) => s.enabled).length === 0">
-              Keine Quelle ist aktiv. Links unter „Quellen“ mindestens ein Portal einschalten.
-            </template>
-            <template v-else-if="degraded.length === sources.filter((s) => s.enabled).length">
-              Alle aktiven Quellen sind gestört — siehe „Quellen“ links.
-              Bis dahin kommen keine neuen Inserate herein.
-            </template>
-            <template v-else>
-              Keine Treffer. Die Portale wurden abgefragt; entweder gibt es das Fahrzeug
-              gerade nicht, oder die Kriterien sind zu eng.
-            </template>
-          </p>
-          <div v-else :class="layout === 'grid' ? 'grid' : 'list'">
-            <ResultRow
-              v-for="r in paged" :key="r.id" :result="r" :layout="layout"
-              @remove="ws.hideResult" />
-          </div>
-          <nav v-if="pageCount > 1" class="pager" aria-label="Seiten">
-            <button type="button" :disabled="page === 1" @click="page -= 1">Zurück</button>
-            <span>Seite {{ page }} von {{ pageCount }}, {{ visible.length }} Treffer</span>
-            <button type="button" :disabled="page === pageCount" @click="page += 1">Weiter</button>
-          </nav>
-          <!--
-            Collecting is deliberately broader than searching: only the make and
-            model decide what is stored, so a portal's whole Skyline page is kept
-            for a search that said "Nissan Skyline R34". Without this line the
-            difference looked like lost cars.
-          -->
-          <p v-for="p in periods" :key="p.token" class="excluded">
-            „{{ p.token.toUpperCase() }}“ wird als Baujahrsspanne {{ p.fromYear }}–{{ p.toYear }} gelesen.
-            Fahrzeuge aus diesen Jahren zählen mit, auch wenn die Anzeige das Wort nicht nennt.
-          </p>
-          <p v-if="held > 0" class="excluded">
-            {{ held }} {{ held === 1 ? "Anzeige" : "Anzeigen" }} zurückgehalten (Gesuche, Platzhalterpreise).
-            Sie zählen nicht mit, bis ein echter Preis bekannt ist.
-            <button type="button" class="link" @click="ws.toggleHeld">
-              {{ ws.showHeld.value ? "Ausblenden" : "Anzeigen" }}
-            </button>
-          </p>
-          <HeldList v-if="ws.showHeld.value" :results="ws.heldResults.value" @release="ws.releaseHeld" />
-          <p v-if="unknown > 0" class="excluded">
-            {{ unknown }} {{ unknown === 1 ? "Anzeige fehlt" : "Anzeigen fehlen" }} in der Liste, weil Leistung,
-            Erstzulassung oder Kilometerstand nicht angegeben sind und die Suche dafür einen Bereich setzt.
-          </p>
-          <p v-if="excluded > 0" class="excluded">
-            {{ excluded }} weitere gespeicherte {{ excluded === 1 ? "Anzeige passt" : "Anzeigen passen" }}
-            nicht zum Suchtext „{{ ws.criteria.value.text }}“.
-            Weniger Wörter im Suchfeld zeigen mehr davon.
-          </p>
-        </section>
-
-        <section v-show="tab === 'markt'">
-          <MarketPane v-if="ws.market.value" :report="ws.market.value" :target="target" />
-          <p v-else class="empty">Noch keine Marktdaten für diese Suche.</p>
-        </section>
+        </p>
+        <HeldList v-if="ws.showHeld.value" :results="ws.heldResults.value" @release="ws.releaseHeld" />
+        <p v-if="unknown > 0">
+          {{ unknown }} ohne Angabe zu Leistung, Erstzulassung oder Kilometerstand, für die die Suche einen Bereich setzt.
+        </p>
+        <p v-if="excluded > 0">
+          {{ excluded }} gespeicherte {{ excluded === 1 ? "Anzeige passt" : "Anzeigen passen" }} nicht zum Suchtext „{{ ws.criteria.value.text }}“.
+        </p>
       </div>
-    </div>
+
+      <div class="toolbar">
+        <h2>Angebote ({{ visible.length }})</h2>
+        <span class="segmented" role="group" aria-label="Zeitraum">
+          <button :aria-pressed="ws.scope.value === 'active'" @click="ws.setScope('active')">Aktiv</button>
+          <button :aria-pressed="ws.scope.value === 'all'" @click="ws.setScope('all')">Auch beendete</button>
+        </span>
+        <label class="check"><input v-model="onlyBelowMedian" type="checkbox"> Nur unter Median</label>
+        <label class="sort">Sortierung
+          <select v-model="sort">
+            <option value="vsMedian">Abweichung zum Median</option>
+            <option value="price">Preis aufsteigend</option>
+            <option value="days">Zuletzt eingestellt</option>
+            <option value="mileage">Kilometer</option>
+          </select>
+        </label>
+      </div>
+
+      <section id="inhalt" tabindex="-1" aria-label="Angebotsliste">
+        <p v-if="ws.removed.value" class="undo" role="status">
+          Entfernt: {{ [ws.removed.value.make, ws.removed.value.model].join(" ") }}
+          ({{ ws.removed.value.sources.join(", ") }}).
+          <button type="button" class="link" @click="ws.undoHide">Rückgängig</button>
+        </p>
+        <!--
+          Only while there is nothing to show. Replacing a populated list with a
+          loading line unmounts every row, and a collection run refreshes about
+          once a second, so the page jumped back to the top each time.
+        -->
+        <p v-if="ws.loading.value && visible.length === 0" class="empty">Lädt …</p>
+        <p v-else-if="visible.length === 0" class="empty">
+          <template v-if="enabled.length === 0">
+            Keine Quelle ist aktiv. Oben unter „Quellen“ mindestens ein Portal einschalten.
+          </template>
+          <template v-else-if="allFailed">
+            Alle aktiven Quellen sind gestört, neue Inserate kommen nicht herein. „Quellen“ oben nennt den Grund.
+          </template>
+          <template v-else>
+            Keine Treffer. Entweder gibt es das Fahrzeug gerade nicht, oder die Filter sind zu eng.
+          </template>
+        </p>
+        <div v-else class="list">
+          <ResultRow
+            v-for="r in paged" :key="r.id" :result="r" :comparison="comparison" :scale="scale"
+            @remove="ws.hideResult" />
+        </div>
+        <nav v-if="pageCount > 1" class="pager" aria-label="Seiten">
+          <button type="button" class="btn" :disabled="page === 1" @click="page -= 1">Zurück</button>
+          <span>Seite {{ page }} von {{ pageCount }}</span>
+          <button type="button" class="btn" :disabled="page === pageCount" @click="page += 1">Weiter</button>
+        </nav>
+      </section>
+    </main>
   </div>
 </template>
 
 <style scoped>
 .app {
-  display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap;
-  padding: var(--s4) var(--s5) var(--s3);
-  background: var(--surface); border-bottom: 1px solid var(--line);
+  display: flex; align-items: baseline; gap: var(--s1) var(--s4); flex-wrap: wrap;
+  padding: var(--s3) var(--s5) var(--s2); border-bottom: 1px solid var(--edge);
 }
-.app h1 { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: -.01em; }
-.status {
-  display: flex; align-items: center; gap: var(--s2);
-  font-size: .8125rem; color: var(--ink-3);
-  padding: 2px var(--s2); border-radius: var(--r);
+h1 { margin: 0; font-size: var(--t3); font-weight: 600; }
+.status { font-size: var(--t1); color: var(--ink-2); }
+.status.over { color: var(--over); }
+.progress { margin: 0 0 0 auto; font-size: var(--t1); }
+.key { padding: var(--s3) var(--s5); }
+.err { margin: 0; padding: var(--s3) var(--s5); color: var(--over); font-weight: 600; }
+.summary {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s4);
+  padding: var(--s3) var(--s5); border-top: 1px solid var(--rule);
 }
-.status:hover { color: var(--ink); background: var(--sunk); }
-.status .caret { font-size: .625rem; }
-.progress { margin: 0 0 0 auto; font-size: .8125rem; color: var(--ink-2); }
-.progress.warn { color: var(--over); }
-.pip { width: 7px; height: 7px; border-radius: 50%; background: var(--under); }
-.pip.warn { background: var(--over); }
-.err {
-  margin: 0; padding: var(--s3) var(--s5);
-  background: var(--surface); color: var(--accent);
-  border-bottom: 1px solid var(--line-2); font-size: .875rem;
+.trend { flex-basis: 100%; }
+.left-out { padding: 0 var(--s5) var(--s2); font-size: var(--t1); color: var(--ink-2); }
+.left-out p { margin: 0; }
+.toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5);
+  padding: var(--s2) var(--s5); border-top: 1px solid var(--edge); border-bottom: 1px solid var(--edge);
 }
-.body { display: grid; grid-template-columns: 15rem 1fr; }
-.rail { border-right: 1px solid var(--line); }
-.main { min-width: 0; }
-.tabs {
-  display: flex; align-items: center; gap: var(--s5);
-  padding: 0 var(--s5); background: var(--surface); border-bottom: 1px solid var(--line-2);
-}
-.tabs > button { padding: var(--s3) 0 calc(var(--s3) - 2px); border-bottom: 2px solid transparent; color: var(--ink-3); }
-.tabs > button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--accent); }
-.tabs .c { color: var(--ink-3); font-size: .8125rem; margin-left: 6px; }
-.right { margin-left: auto; display: flex; gap: var(--s3); align-items: center; }
-.right select { border: 0; background: none; color: var(--ink-2); font-size: .8125rem; }
-.preset { padding: 3px var(--s3); border: 1px solid var(--line-2); border-radius: 99px; font-size: .8125rem; color: var(--ink-2); }
-.preset[aria-pressed="true"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
-.viewsw { display: flex; border: 1px solid var(--line-2); border-radius: var(--r); overflow: hidden; }
-.viewsw button { padding: 3px var(--s3); font-size: .8125rem; color: var(--ink-3); }
-.viewsw button[aria-pressed="true"] { background: var(--sunk); color: var(--ink); }
-.undo {
-  margin: 0; padding: var(--s2) var(--s5); display: flex; gap: var(--s3); align-items: center;
-  background: var(--sunk); font-size: .8125rem; color: var(--ink-2);
-}
-.undo button, .link { color: var(--accent); text-decoration: underline; }
-.list { padding: var(--s2) var(--s5) var(--s6); }
-.grid {
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--s5); padding: var(--s4) var(--s5) var(--s6);
-}
-@media (max-width: 64rem) { .body { grid-template-columns: 1fr; } }
+h2 { margin: 0 auto 0 0; font-size: var(--t3); font-weight: 600; }
+.segmented { display: flex; border: 1px solid var(--edge); border-radius: var(--r); }
+.segmented button { padding: 0 var(--s3); }
+.segmented button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.check, .sort { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--target); }
+.check input { accent-color: var(--signal); }
+select { padding: 0 var(--s2); border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg); }
+.undo { margin: 0; padding: var(--s2) var(--s5); background: var(--sunk); }
+.list { padding: 0 var(--s5) var(--s6); }
+.pager { display: flex; justify-content: center; align-items: center; gap: var(--s4); padding-bottom: var(--s6); }
 @media (max-width: 34rem) {
-  .app, .list, .grid { padding-left: var(--s4); padding-right: var(--s4); }
-  .tabs { padding-left: var(--s4); padding-right: var(--s4); gap: var(--s4); flex-wrap: wrap; }
-  .right { margin-left: 0; width: 100%; padding-bottom: var(--s2); }
+  .app, .summary, .toolbar, .list, .left-out { padding-left: var(--s4); padding-right: var(--s4); }
 }
 </style>

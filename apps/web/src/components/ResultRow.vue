@@ -1,133 +1,119 @@
 <script setup lang="ts">
 import { computed } from "vue";
+import type { Comparison } from "@carscope/core";
 import PhotoFrame from "./PhotoFrame.vue";
+import PriceStrip from "./PriceStrip.vue";
 import { eur, num, pct, registration, relativeTime, wattToPs } from "../lib/format";
+import type { PriceScale } from "../lib/priceScale";
 import type { Result } from "../lib/types";
 
-const props = defineProps<{ result: Result; layout: "list" | "grid" }>();
+const props = defineProps<{ result: Result; comparison: Comparison | null; scale: PriceScale | null }>();
 const emit = defineEmits<{ remove: [id: string] }>();
 
 const title = computed(() =>
   [props.result.make, props.result.model, props.result.variant].filter(Boolean).join(" "));
-const drop = computed(() => props.result.firstPrice - props.result.price);
+const change = computed(() => props.result.price - props.result.firstPrice);
+
+const data = computed(() => [
+  registration(props.result.firstRegistration),
+  props.result.mileageKm === null ? "km nicht angegeben" : `${num(props.result.mileageKm)} km`,
+  props.result.powerW === null ? null : `${String(wattToPs(props.result.powerW))} PS`,
+  props.result.gearbox === null ? null : props.result.gearbox === "manual" ? "Schaltung" : "Automatik",
+].filter((part): part is string => part !== null));
 
 /**
  * How long the advert has been up, where the portal says so. Otherwise this is
- * only how long we have been watching, and it is labelled as such — a car
+ * only how long we have been watching, and it is labelled as such: a car
  * collected today has not been online for zero days.
  */
-const onlineFor = computed(() => {
+const age = computed(() => {
+  if (props.result.delistedAt !== null) return `Inserat beendet ${relativeTime(props.result.delistedAt)}`;
   const days = props.result.daysListed;
-  if (props.result.daysListedExact) {
-    return days === 0 ? "heute eingestellt" : `seit ${String(days)} Tagen online`;
-  }
-  return days === 0 ? "neu erfasst" : `seit ${String(days)} Tagen beobachtet`;
-});
-const flags = computed(() => {
-  const out: { tone: string; text: string }[] = [];
-  if (props.result.delistedAt !== null) {
-    out.push({ tone: "gone", text: `Inserat beendet ${relativeTime(props.result.delistedAt)}` });
-  }
-  if (props.result.vsMedian <= -0.05) out.push({ tone: "good", text: "unter Median" });
-  if (props.result.vsMedian >= 0.15) out.push({ tone: "warn", text: "deutlich über Median" });
-  if (drop.value > 0) out.push({ tone: "good", text: `${props.result.priceChangeCount}× gesenkt` });
-  if (props.result.daysListedExact && props.result.daysListed > 120) {
-    out.push({ tone: "warn", text: `${String(props.result.daysListed)} Tage online` });
-  }
-  return out;
+  const since = `seit ${String(days)} ${days === 1 ? "Tag" : "Tagen"}`;
+  if (props.result.daysListedExact) return days === 0 ? "heute eingestellt" : `${since} online`;
+  return days === 0 ? "neu erfasst" : `${since} beobachtet`;
 });
 </script>
 
 <template>
-  <article :class="['row', layout, { gone: result.delistedAt !== null }]">
-    <RouterLink :to="`/fahrzeug/${result.id}`" class="photo">
-      <PhotoFrame :src="result.thumbnail" :seed="result.id" :count="result.photoCount" />
+  <article :class="['row', { gone: result.delistedAt !== null }]">
+    <RouterLink :to="`/fahrzeug/${result.id}`" class="photo" tabindex="-1" aria-hidden="true">
+      <PhotoFrame :src="result.thumbnail" :seed="result.id" />
     </RouterLink>
 
-    <div class="body">
-      <h3 class="title"><RouterLink :to="`/fahrzeug/${result.id}`">{{ title }}</RouterLink></h3>
-      <p class="specs">
-        <span>{{ registration(result.firstRegistration) }}</span>
-        <span v-if="result.mileageKm !== null">{{ num(result.mileageKm) }} km</span>
-        <span v-if="result.powerW !== null">{{ wattToPs(result.powerW) }} PS</span>
-        <span v-if="result.gearbox">{{ result.gearbox === "manual" ? "Schaltung" : "Automatik" }}</span>
-      </p>
+    <div class="car">
+      <h3><RouterLink :to="`/fahrzeug/${result.id}`">{{ title }}</RouterLink></h3>
+      <p class="data"><span v-for="d in data" :key="d">{{ d }}</span></p>
       <p class="where">
         <span>{{ result.city ?? result.market }}</span>
-        <span :title="result.daysListedExact ? 'Vom Portal angegeben' : 'Seit unserer ersten Beobachtung'">
-          {{ onlineFor }}
-        </span>
-        <span class="srcs">
-          <b v-for="s in result.sources" :key="s" :class="{ merged: result.sources.length > 1 }">{{ s }}</b>
-        </span>
-      </p>
-      <p v-if="flags.length" class="flags">
-        <span v-for="f in flags" :key="f.text" :class="['flag', f.tone]">{{ f.text }}</span>
+        <span :class="{ over: result.delistedAt !== null }">{{ age }}</span>
+        <span>{{ result.sources.join(" und ") }}</span>
       </p>
     </div>
 
-    <div class="price">
-      <span class="amount">{{ eur(result.price) }}</span>
-      <span :class="['vs', result.vsMedian < 0 ? 'under' : 'over']">{{ pct(result.vsMedian) }} zum Median</span>
-      <span v-if="drop > 0" class="drop under">−{{ eur(drop) }} seit Erstlistung</span>
-      <button
-        type="button" class="remove"
-        title="Passt nicht? Aus der Liste entfernen. Bleibt auch nach einer neuen Abfrage entfernt."
-        @click="emit('remove', result.id)">
-        Entfernen
-      </button>
+    <div class="scale">
+      <PriceStrip
+        v-if="scale && comparison"
+        :scale="scale" :comparison="comparison" :price="result.price" :first-price="result.firstPrice" />
     </div>
+
+    <p class="price">
+      <span class="amount">{{ eur(result.price) }}</span>
+      <span v-if="result.vsMedian !== null" :class="result.vsMedian < 0 ? 'under' : 'over'">
+        {{ pct(result.vsMedian) }} zum Median
+      </span>
+      <span v-if="change !== 0" class="dim">
+        {{ eur(Math.abs(change)) }} {{ change < 0 ? "gesenkt" : "erhöht" }}
+      </span>
+    </p>
+
+    <button
+      type="button" class="link remove"
+      :aria-label="`${title} entfernen`"
+      title="Passt nicht? Aus der Liste entfernen. Bleibt auch nach einer neuen Abfrage entfernt."
+      @click="emit('remove', result.id)">
+      Entfernen
+    </button>
   </article>
 </template>
 
 <style scoped>
 .row {
   display: grid;
-  grid-template-columns: 15rem 1fr 11rem;
-  gap: var(--s5);
-  padding: var(--s4) 0;
-  border-bottom: 1px solid var(--line);
-  align-items: start;
+  grid-template-columns: 7.5rem minmax(0, 1.4fr) minmax(10rem, 1fr) 10rem 5.5rem;
+  grid-template-areas: "photo car scale price remove";
+  align-items: center;
+  gap: var(--s4);
+  padding: var(--s3) 0;
+  border-bottom: 1px solid var(--rule);
 }
-.photo { display: block; text-decoration: none; }
-.row.gone .photo, .row.gone .amount { opacity: .6; }
-.title { margin: 0 0 3px; font-size: 1.0625rem; font-weight: 600; letter-spacing: -.011em; line-height: 1.3; }
-.title a { text-decoration: none; }
-.row:hover .title a { color: var(--accent); }
-.specs, .where, .flags { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); }
-.specs { color: var(--ink-2); font-size: .875rem; }
-.where { margin-top: var(--s2); font-size: .8125rem; color: var(--ink-3); align-items: center; }
-.srcs { display: inline-flex; gap: 4px; }
-.srcs b { font-weight: 400; font-size: .6875rem; border: 1px solid var(--line-2); border-radius: var(--r); padding: 0 5px; }
-.srcs b.merged { border-color: var(--accent); color: var(--accent); }
-.flags { margin-top: var(--s2); }
-.flag { font-size: .75rem; border-radius: 99px; padding: 1px 8px; border: 1px solid var(--line-2); color: var(--ink-2); }
-.flag.good { border-color: var(--under); color: var(--under); }
-.flag.warn { border-color: var(--over); color: var(--over); }
-.flag.gone { background: var(--sunk); color: var(--ink-3); }
-.price { text-align: right; display: grid; gap: 2px; }
-.amount { font-size: 1.375rem; font-weight: 600; letter-spacing: -.02em; }
-.vs, .drop { font-size: .8125rem; }
-.remove { justify-self: end; margin-top: var(--s1); padding: 0; font-size: .75rem; color: var(--ink-3); text-decoration: underline; }
-.remove:hover { color: var(--accent); }
-.row.grid .remove { justify-self: start; }
+.photo { grid-area: photo; }
+.car { grid-area: car; min-width: 0; }
+.scale { grid-area: scale; }
+.price { grid-area: price; }
+.remove { grid-area: remove; justify-self: end; font-size: var(--t1); color: var(--ink-2); }
+.row.gone .photo { opacity: .6; }
 
-.row.grid {
-  grid-template-columns: 1fr;
-  gap: var(--s2);
-  border-bottom: 0;
-}
-.row.grid .price { text-align: left; }
-.row.grid .amount { font-size: 1.0625rem; }
-.row.grid .title { font-size: .9375rem; }
-.row.grid .where, .row.grid .flags { display: none; }
+h3 { margin: 0; font-size: var(--t3); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
+h3 a { display: inline-block; padding: var(--s1) 0; text-decoration: none; }
+h3 a:hover { text-decoration: underline; }
+p { margin: 0; }
+.data, .where { display: flex; flex-wrap: wrap; gap: 0 var(--s3); font-family: var(--figures); }
+.where { font-size: var(--t1); color: var(--ink-2); }
+.price { display: grid; justify-items: end; font-family: var(--figures); font-size: var(--t1); }
+.amount { font-size: var(--t4); font-weight: 600; line-height: 1.2; }
 
 @media (max-width: 64rem) {
-  .row:not(.grid) { grid-template-columns: 9rem 1fr; }
-  .row:not(.grid) .price { grid-column: 2; text-align: left; }
+  .row {
+    grid-template-columns: 7.5rem minmax(0, 1fr) 9rem;
+    grid-template-areas: "photo car price" "photo scale remove";
+  }
 }
 @media (max-width: 34rem) {
-  .row:not(.grid) { grid-template-columns: 1fr; }
-  .row:not(.grid) .price { grid-column: 1; }
+  .row {
+    grid-template-columns: 6rem minmax(0, 1fr);
+    grid-template-areas: "photo price" "car car" "scale scale" "remove remove";
+    gap: var(--s2) var(--s3);
+  }
 }
 </style>

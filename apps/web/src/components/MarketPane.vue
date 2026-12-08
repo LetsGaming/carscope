@@ -5,7 +5,7 @@ import PriceChart from "./PriceChart.vue";
 import { eur, num, pct } from "../lib/format";
 import type { MarketReport } from "../lib/types";
 
-const props = defineProps<{ report: MarketReport; target?: number | null }>();
+const props = defineProps<{ report: MarketReport }>();
 
 /** Keyed by what the report emits; the mileage threshold is the server's, not a copy. */
 const FACTOR_LABELS: Record<string, string> = {
@@ -36,32 +36,16 @@ const daysCollected = computed(() => {
 
 <template>
   <div class="mkt">
-    <div class="headline">
-      <div class="stat">
-        <span class="k">Median Angebotspreis</span>
-        <span class="v">{{ report.current.n > 0 ? eur(report.current.p50) : "–" }}</span>
-        <span class="s" v-if="report.current.n > 0">
-          Hälfte liegt zwischen {{ eur(report.current.p25) }} und {{ eur(report.current.p75) }}
-        </span>
-      </div>
-      <div class="stat">
-        <span class="k">Gegenüber Vorjahr</span>
-        <span :class="['v', report.changeYearPct === null ? 'faint' : report.changeYearPct > 0 ? 'over' : 'under']">
-          {{ report.changeYearPct === null ? "–" : pct(report.changeYearPct) }}
-        </span>
-        <span class="s">{{ report.changeYearPct === null ? "noch keine Historie" : "auf Basis der Monatsmediane" }}</span>
-      </div>
-      <div class="stat">
-        <span class="k">Steht im Schnitt</span>
-        <span class="v">{{ report.medianDaysListed ?? "–" }} <small v-if="report.medianDaysListed">Tage</small></span>
-        <span class="s">bis verkauft oder zurückgezogen</span>
-      </div>
-      <div class="stat">
-        <span class="k">Stichprobe</span>
-        <span class="v">{{ report.observationCount }}</span>
-        <span class="s">Fahrzeuge in der Historie · {{ report.activeCount }} aktuell gelistet</span>
-      </div>
-    </div>
+    <p class="facts">
+      <span v-if="report.timeOnMarket.medianDays !== null">
+        Die Hälfte der Inserate endet nach {{ report.timeOnMarket.medianDays }} Tagen.
+      </span>
+      <span v-else>Wie lange Inserate stehen, ist noch nicht berechenbar.</span>
+      <span class="dim">{{ report.timeOnMarket.ended }} von {{ report.timeOnMarket.total }} sind beendet. Beendet heißt nicht verkauft.</span>
+      <span v-if="report.changeYearPct !== null">
+        Gegenüber dem Vorjahr {{ pct(report.changeYearPct) }}, auf Basis der Monatsmediane.
+      </span>
+    </p>
 
     <section class="panel">
       <header class="chart-head">
@@ -70,11 +54,10 @@ const daysCollected = computed(() => {
           <span><i class="sw ink" />Median</span>
           <span><i class="sw mid" />mittlere Hälfte</span>
           <span><i class="sw soft" />Streubereich</span>
-          <span v-if="target != null"><i class="sw acc" />dein Ziel</span>
         </p>
       </header>
 
-      <PriceChart v-if="hasTrend" :series="report.series" :target="target ?? null" />
+      <PriceChart v-if="hasTrend" :series="report.series" />
 
       <div v-else class="cold">
         <h3>Die Angebote sind da. Der Verlauf braucht Zeit.</h3>
@@ -116,7 +99,7 @@ const daysCollected = computed(() => {
         <dl v-if="report.factors.length" class="kv">
           <template v-for="f in report.factors" :key="f.key">
             <dt>{{ FACTOR_LABELS[f.key] ?? f.key }}</dt>
-            <dd :class="f.deltaEur < 0 ? 'under' : ''">{{ pct(0) === "+0 %" ? "" : "" }}{{ f.deltaEur > 0 ? "+" : "−" }}{{ eur(Math.abs(f.deltaEur)) }}</dd>
+            <dd :class="f.deltaEur < 0 ? 'under' : ''">{{ f.deltaEur > 0 ? "+" : "−" }}{{ eur(Math.abs(f.deltaEur)) }}</dd>
           </template>
         </dl>
         <p v-else class="faint">
@@ -132,48 +115,41 @@ const daysCollected = computed(() => {
 </template>
 
 <style scoped>
-.mkt { padding: var(--s5); display: grid; gap: var(--s5); }
-.headline { display: flex; gap: var(--s7); flex-wrap: wrap; align-items: flex-end; }
-.stat { display: grid; gap: 1px; }
-.stat .k { font-size: .8125rem; color: var(--ink-3); }
-.stat .v { font-size: 1.75rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.1; }
-.stat .v small { font-size: 1rem; font-weight: 400; }
-.stat .s { font-size: .8125rem; color: var(--ink-3); }
+.mkt { padding: var(--s4) 0; display: grid; gap: var(--s5); }
+.facts { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); max-width: 90ch; }
 
 .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s4); }
-.chart-head h2 { margin: 0; font-size: 1rem; font-weight: 600; }
-.legend { margin: 0; display: flex; gap: var(--s4); flex-wrap: wrap; font-size: .8125rem; color: var(--ink-2); }
-.legend span { display: inline-flex; align-items: center; gap: 6px; }
-.sw { width: 16px; height: 8px; border-radius: 2px; }
+.chart-head h2 { margin: 0; font-size: var(--t3); font-weight: 600; }
+.legend { margin: 0; display: flex; gap: var(--s4); flex-wrap: wrap; font-size: var(--t1); color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: var(--s2); }
+.sw { width: 16px; height: 8px; border-radius: var(--r); }
 .sw.ink { background: var(--ink); }
-.sw.mid { background: var(--ink-3); opacity: .55; }
-.sw.soft { background: var(--ink-3); opacity: .25; }
-.sw.acc { background: var(--accent); }
+.sw.mid { background: var(--ink-2); opacity: .55; }
+.sw.soft { background: var(--ink-2); opacity: .25; }
 
-.cold h3 { margin: 0 0 var(--s2); font-size: 1.0625rem; font-weight: 600; }
+.cold h3 { margin: 0 0 var(--s2); font-size: var(--t3); font-weight: 600; }
 .cold p { margin: 0; color: var(--ink-2); max-width: 62ch; }
 .runway { display: grid; gap: var(--s3); margin-top: var(--s5); }
-.track { display: grid; grid-template-columns: 9.5rem 1fr 8rem; gap: var(--s4); align-items: center; font-size: .875rem; }
-.track .bar { height: 6px; border-radius: 99px; background: var(--sunk); overflow: hidden; }
-.track .bar i { display: block; height: 100%; background: var(--under); border-radius: 99px; }
-.track .bar i.wait { background: var(--line-2); }
-.track .s { color: var(--ink-3); font-size: .8125rem; }
+.track { display: grid; grid-template-columns: 9.5rem 1fr 8rem; gap: var(--s4); align-items: center; font-size: var(--t2); }
+.track .bar { height: 6px; border-radius: var(--r); background: var(--sunk); overflow: hidden; }
+.track .bar i { display: block; height: 100%; background: var(--under); border-radius: var(--r); }
+.track .bar i.wait { background: var(--edge); }
+.track .s { color: var(--ink-2); font-size: var(--t1); }
 
-.caveat { font-size: .8125rem; color: var(--ink-3); margin: var(--s3) 0 0; max-width: 62ch; }
+.caveat { font-size: var(--t1); color: var(--ink-2); margin: var(--s3) 0 0; max-width: 62ch; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); }
-.panel h2 { margin: 0 0 var(--s4); font-size: 1rem; font-weight: 600; }
-.band { display: grid; grid-template-columns: 5.75rem 1fr 1.75rem; gap: var(--s3); align-items: center; margin-bottom: 7px; font-size: .875rem; }
+.panel h2 { margin: 0 0 var(--s4); font-size: var(--t3); font-weight: 600; }
+.band { display: grid; grid-template-columns: 5.75rem 1fr 1.75rem; gap: var(--s3); align-items: center; margin-bottom: var(--s2); font-size: var(--t2); }
 .band .r { text-align: right; color: var(--ink-2); }
-.band .bar { height: 15px; border-radius: 2px; background: var(--sunk); }
-.band .bar i { display: block; height: 100%; border-radius: 2px; background: var(--ink-3); }
-.band .c { color: var(--ink-3); font-size: .8125rem; }
-.kv { display: grid; grid-template-columns: 1fr auto; gap: var(--s2) var(--s4); font-size: .875rem; margin: 0; }
+.band .bar { height: 15px; border-radius: var(--r); background: var(--sunk); }
+.band .bar i { display: block; height: 100%; border-radius: var(--r); background: var(--ink-2); }
+.band .c { color: var(--ink-2); font-size: var(--t1); }
+.kv { display: grid; grid-template-columns: 1fr auto; gap: var(--s2) var(--s4); font-size: var(--t2); margin: 0; }
 .kv dt { color: var(--ink-2); }
 .kv dd { margin: 0; font-weight: 500; }
 
 @media (max-width: 64rem) {
   .two { grid-template-columns: 1fr; }
-  .headline { gap: var(--s5); }
   .track { grid-template-columns: 8rem 1fr; }
   .track .s { grid-column: 2; }
 }
