@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from "vue";
 
-defineProps<{ error: string | null }>();
+defineProps<{ error: string | null; invalid: boolean }>();
 const emit = defineEmits<{ login: [password: string] }>();
 
 const password = ref("");
@@ -14,9 +14,10 @@ onMounted(() => field.value?.focus());
     <label for="password">Passwort</label>
     <input
       id="password" ref="field" v-model="password" type="password"
-      autocomplete="current-password" maxlength="200" required>
+      autocomplete="current-password" maxlength="200" required
+      :aria-invalid="invalid" :aria-describedby="error ? 'password-error' : undefined">
     <button type="submit" class="btn">Anmelden</button>
-    <p v-if="error" class="over" role="alert">{{ error }}</p>
+    <p v-if="error" id="password-error" class="over" role="alert">{{ error }}</p>
   </form>
 </template>
 

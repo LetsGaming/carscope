@@ -6,6 +6,7 @@ const loginAvailable = ref(false);
 /** True after a session ended on its own, until the next login. */
 const expired = ref(false);
 const loginError = ref<string | null>(null);
+const wrongPassword = ref(false);
 const logoutError = ref<string | null>(null);
 
 function lose(): void {
@@ -33,9 +34,11 @@ async function load(): Promise<void> {
 
 async function login(password: string): Promise<boolean> {
   loginError.value = null;
+  wrongPassword.value = false;
   try {
     await api.login(password);
   } catch (e) {
+    wrongPassword.value = e instanceof ApiError && e.status === 401;
     loginError.value = (e instanceof ApiError ? LOGIN_ERRORS[e.status] : undefined)
       ?? "Anmeldung nicht möglich.";
     return false;
@@ -63,10 +66,11 @@ export function useSession(): {
   loginAvailable: Ref<boolean>;
   expired: Ref<boolean>;
   loginError: Ref<string | null>;
+  wrongPassword: Ref<boolean>;
   logoutError: Ref<string | null>;
   load: () => Promise<void>;
   login: (password: string) => Promise<boolean>;
   logout: () => Promise<void>;
 } {
-  return { owner, loginAvailable, expired, loginError, logoutError, load, login, logout };
+  return { owner, loginAvailable, expired, loginError, wrongPassword, logoutError, load, login, logout };
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import FilterBar from "../components/FilterBar.vue";
 import SearchRail from "../components/SearchRail.vue";
 import SourcePanel from "../components/SourcePanel.vue";
@@ -16,6 +16,7 @@ import { changeMark, useLastVisit } from "../lib/useLastVisit";
 import { api } from "../lib/api";
 import type { Source } from "../lib/types";
 import { sourceState, summarise } from "../lib/sourceState";
+import { restoreFocus, sameItem } from "../lib/useFocus";
 import { priceScale } from "../lib/priceScale";
 
 const ws = useWorkspace();
@@ -108,6 +109,7 @@ const savedName = computed(() =>
 function create(): void {
   ws.reset();
   void ws.refresh();
+  void restoreFocus('[data-focus="query"]');
 }
 
 async function login(password: string): Promise<void> {
@@ -120,9 +122,63 @@ async function logout(): Promise<void> {
   await session.logout();
 }
 
+async function decide(id: string, action: (id: string) => Promise<void>): Promise<void> {
+  if (queue.busy.value) return;
+  const index = queue.submissions.value.findIndex((s) => s.id === id);
+  await action(id);
+  await restoreFocus(...sameItem("#queue", index), '[data-focus="queue"]', '[data-focus="logout"]');
+}
+
 async function accept(id: string): Promise<void> {
-  await queue.accept(id);
+  await decide(id, queue.accept);
   await ws.reloadSearches();
+}
+
+const reject = (id: string): Promise<void> => decide(id, queue.reject);
+
+function toggleQueue(): void {
+  showQueue.value = !showQueue.value;
+  void restoreFocus('[data-focus="logout"]');
+}
+
+function closeLogin(): void {
+  showLogin.value = false;
+  void restoreFocus('[data-focus="login"]');
+}
+
+function closeSources(): void {
+  showSources.value = false;
+  void restoreFocus('[data-focus="sources"]');
+}
+
+function closeQueue(): void {
+  showQueue.value = false;
+  queue.error.value = null;
+  void restoreFocus('[data-focus="queue"]', '[data-focus="logout"]');
+}
+
+async function hide(id: string): Promise<void> {
+  await ws.hideResult(id);
+  await restoreFocus('[data-focus="undo-car"]');
+}
+
+async function undoHide(): Promise<void> {
+  const id = ws.removed.value?.id;
+  await ws.undoHide();
+  await nextTick();
+  const index = visible.value.findIndex((r) => r.id === id);
+  if (index >= 0) page.value = Math.floor(index / PAGE_SIZE) + 1;
+  await restoreFocus(`[data-car="${id ?? ""}"] h3 a`, '[data-focus="list"]');
+}
+
+async function release(id: string): Promise<void> {
+  const index = ws.heldResults.value.findIndex((r) => r.id === id);
+  await ws.releaseHeld(id);
+  await restoreFocus(...sameItem("#held", index), '[data-focus="held"]', '[data-focus="list"]');
+}
+
+function turn(delta: number): void {
+  page.value = Math.min(pageCount.value, Math.max(1, page.value + delta));
 }
 
 /** False until the first load, so that learning the session is not a change of it. */
@@ -143,13 +199,17 @@ watch(owner, async (is) => {
   await loadSources();
   if (is) await queue.load();
 });
+// Login, logout and an expired session all take away the control in use.
+watch(owner, () => {
+  if (ready) void restoreFocus('[data-focus="logout"]', '[data-focus="login"]', "h1");
+}, { flush: "post" });
 watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
 </script>
 
 <template>
   <div>
     <header class="app">
-      <h1>Fahrzeugmarkt</h1>
+      <h1 tabindex="-1">Fahrzeugmarkt</h1>
       <p v-if="owner && ws.job.value && ws.collecting.value" class="progress" role="status">
         Fragt {{ ws.job.value.current ?? "Quellen" }} ab, {{ ws.job.value.done }} von {{ ws.job.value.total }} fertig<template
           v-if="ws.job.value.stored > 0">, {{ ws.job.value.stored }} Angebote</template>
@@ -162,30 +222,36 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
       <span class="account">
         <template v-if="owner">
           <button
-            v-if="queue.submissions.value.length > 0 || showQueue" class="link" :aria-expanded="showQueue"
-            @click="showQueue = !showQueue">
+            v-if="queue.submissions.value.length > 0 || showQueue" class="link" data-focus="queue"
+            aria-controls="queue" :aria-expanded="showQueue" @click="toggleQueue" @keydown.esc="closeQueue">
             Zur Prüfung ({{ queue.submissions.value.length }})
           </button>
-          <button class="link" @click="logout">Abmelden</button>
+          <button class="link" data-focus="logout" @click="logout">Abmelden</button>
         </template>
         <button
-          v-else-if="session.loginAvailable.value" class="link" :aria-expanded="showLogin"
-          @click="showLogin = !showLogin">
+          v-else-if="session.loginAvailable.value" class="link" data-focus="login" aria-controls="login"
+          :aria-expanded="showLogin" @click="showLogin = !showLogin" @keydown.esc="closeLogin">
           Anmelden
         </button>
       </span>
-      <button class="link status" :class="{ over: attention }" :aria-expanded="showSources" @click="showSources = !showSources">
+      <button
+        class="link status" :class="{ over: attention }" data-focus="sources" aria-controls="sources"
+        :aria-expanded="showSources" @click="showSources = !showSources" @keydown.esc="closeSources">
         Quellen: {{ summarise(sources) }}
       </button>
     </header>
 
-    <LoginForm v-if="showLogin && !owner" :error="session.loginError.value" @login="login" />
+    <LoginForm
+      v-if="showLogin && !owner" id="login" :error="session.loginError.value" :invalid="session.wrongPassword.value"
+      @login="login" @keydown.esc="closeLogin" />
     <ReviewQueue
-      v-if="owner && (showQueue || queue.error.value)" :submissions="queue.submissions.value"
+      v-if="owner && (showQueue || queue.error.value)" id="queue" :submissions="queue.submissions.value"
       :error="queue.error.value" :busy="queue.busy.value"
-      @accept="accept" @reject="queue.reject" />
+      @accept="accept" @reject="reject" @keydown.esc="closeQueue" />
 
-    <SourcePanel v-if="showSources" :sources="sources" :owner="owner" @toggle="toggleSource" />
+    <SourcePanel
+      v-if="showSources" id="sources" :sources="sources" :owner="owner"
+      @toggle="toggleSource" @keydown.esc="closeSources" />
 
     <SearchRail
       :searches="ws.searches.value" :active-id="ws.activeId.value"
@@ -218,11 +284,13 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
         </p>
         <p v-if="held > 0">
           {{ held }} {{ held === 1 ? "Anzeige" : "Anzeigen" }} zurückgehalten (Gesuche, Platzhalterpreise).
-          <button v-if="owner" type="button" class="link" :aria-expanded="ws.showHeld.value" @click="ws.toggleHeld">
+          <button
+            v-if="owner" type="button" class="link" data-focus="held" aria-controls="held"
+            :aria-expanded="ws.showHeld.value" @click="ws.toggleHeld">
             {{ ws.showHeld.value ? "Ausblenden" : "Ansehen" }}
           </button>
         </p>
-        <HeldList v-if="owner && ws.showHeld.value" :results="ws.heldResults.value" @release="ws.releaseHeld" />
+        <HeldList v-if="owner && ws.showHeld.value" id="held" :results="ws.heldResults.value" @release="release" />
         <p v-if="unknown > 0">
           {{ unknown }} ohne Angabe zu Leistung, Erstzulassung oder Kilometerstand, für die die Suche einen Bereich setzt.
         </p>
@@ -232,7 +300,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
       </div>
 
       <div class="toolbar">
-        <h2>Angebote ({{ visible.length }})</h2>
+        <h2 tabindex="-1" data-focus="list">Angebote ({{ visible.length }})</h2>
         <button
           type="button" class="link view-toggle" aria-controls="view" :aria-expanded="showView"
           @click="showView = !showView">
@@ -259,7 +327,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
         <p v-if="ws.removed.value" class="undo" role="status">
           Entfernt: {{ [ws.removed.value.make, ws.removed.value.model].join(" ") }}
           ({{ ws.removed.value.sources.join(", ") }}).
-          <button type="button" class="link" @click="ws.undoHide">Rückgängig</button>
+          <button type="button" class="link" data-focus="undo-car" @click="undoHide">Rückgängig</button>
         </p>
         <!--
           Only while there is nothing to show. Replacing a populated list with a
@@ -282,12 +350,12 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
           <ResultRow
             v-for="r in paged" :key="r.id" :result="r" :comparison="comparison" :scale="scale" :owner="owner"
             :mark="changeMark(r, since)" :search-id="ws.resultsSearchId.value"
-            @remove="ws.hideResult" />
+            @remove="hide" />
         </div>
         <nav v-if="pageCount > 1" class="pager" aria-label="Seiten">
-          <button type="button" class="btn" :disabled="page === 1" @click="page -= 1">Zurück</button>
+          <button type="button" class="btn" :aria-disabled="page === 1" @click="turn(-1)">Zurück</button>
           <span>Seite {{ page }} von {{ pageCount }}</span>
-          <button type="button" class="btn" :disabled="page === pageCount" @click="page += 1">Weiter</button>
+          <button type="button" class="btn" :aria-disabled="page === pageCount" @click="turn(1)">Weiter</button>
         </nav>
       </section>
     </main>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from "vue";
+import { computed, nextTick, ref, watch } from "vue";
+import { restoreFocus } from "../lib/useFocus";
 import type { SavedSearch } from "../lib/types";
 
 const props = defineProps<{
@@ -44,18 +45,30 @@ async function openNaming(): Promise<void> {
   field.value?.select();
 }
 
+function closeNaming(): void {
+  naming.value = false;
+  void restoreFocus('[data-focus="naming"]');
+}
+
 function confirm(): void {
   if (draft.value.trim() === "") return;
   emit("save", draft.value.trim());
-  naming.value = false;
+  closeNaming();
 }
+
+/** The undo line comes with a delete and goes with the undo or when its time is over. */
+watch(() => props.deletedName, (name) => {
+  void restoreFocus(...name !== null ? ['[data-focus="undo-search"]'] : [
+    '.pick[aria-current="true"]', '[data-focus="searches"]', '[data-focus="naming"]',
+  ]);
+}, { flush: "post" });
 </script>
 
 <template>
   <nav class="searches" aria-labelledby="searches-title">
     <h2 id="searches-title" class="sr-only">Gespeicherte Suchen</h2>
     <button
-      ref="toggle" type="button" class="link toggle" aria-controls="searches-body" :aria-expanded="open"
+      ref="toggle" type="button" class="link toggle" data-focus="searches" aria-controls="searches-body" :aria-expanded="open"
       @click="open = !open">
       <template v-if="active">Suche: {{ active.name }}<template v-if="countOf(active) !== undefined"> ({{ countOf(active) }})</template></template>
       <template v-else>Gespeicherte Suchen ({{ searches.length }})</template>
@@ -76,14 +89,14 @@ function confirm(): void {
       <span v-if="naming" class="actions">
         <input
           ref="field" v-model="draft" aria-label="Name der Suche" placeholder="Name der Suche" maxlength="80"
-          @keydown.enter.prevent="confirm()" @keydown.esc="naming = false">
+          @keydown.enter.prevent="confirm()" @keydown.esc="closeNaming()">
         <button class="btn" :disabled="draft.trim() === ''" @click="confirm()">
           {{ owner ? "Sichern" : "Zur Prüfung senden" }}
         </button>
-        <button class="link" @click="naming = false">Abbrechen</button>
+        <button class="link" @click="closeNaming()">Abbrechen</button>
       </span>
       <span v-else class="actions">
-        <button class="link" @click="openNaming()">
+        <button class="link" data-focus="naming" @click="openNaming()">
           {{ !owner ? "Zur Prüfung senden" : savedName === null ? "Suche sichern" : "Umbenennen" }}
         </button>
         <template v-if="activeId !== null">
@@ -97,7 +110,7 @@ function confirm(): void {
 
     <p v-if="deletedName !== null" class="undo" role="status">
       Suche „{{ deletedName }}“ gelöscht.
-      <button class="link" @click="emit('undo')">Rückgängig</button>
+      <button class="link" data-focus="undo-search" @click="emit('undo')">Rückgängig</button>
     </p>
   </nav>
 </template>

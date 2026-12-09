@@ -18,8 +18,8 @@ const describe = ({ criteria }: SavedSearch): string => {
     <ul v-if="submissions.length > 0">
       <li v-for="s in submissions" :key="s.id">
         <span class="what"><strong>{{ s.name }}</strong> <span class="dim">{{ describe(s) }}</span></span>
-        <button type="button" class="btn" :disabled="busy" :aria-label="`${s.name} annehmen`" @click="emit('accept', s.id)">Annehmen</button>
-        <button type="button" class="btn" :disabled="busy" :aria-label="`${s.name} ablehnen`" @click="emit('reject', s.id)">Ablehnen</button>
+        <button type="button" class="btn" :aria-disabled="busy" :aria-label="`${s.name} annehmen`" @click="emit('accept', s.id)">Annehmen</button>
+        <button type="button" class="btn" :aria-disabled="busy" :aria-label="`${s.name} ablehnen`" @click="emit('reject', s.id)">Ablehnen</button>
       </li>
     </ul>
   </section>

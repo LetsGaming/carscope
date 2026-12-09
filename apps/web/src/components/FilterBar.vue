@@ -12,10 +12,15 @@ const criteria = defineModel<EditableCriteria>({ required: true });
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-defineProps<{ loading: boolean; collecting: boolean }>();
+const props = defineProps<{ loading: boolean; collecting: boolean }>();
 const emit = defineEmits<{ search: [] }>();
 
 const open = ref(false);
+
+/** The button stays enabled, so that it keeps the focus; a repeat does nothing. */
+function submit(): void {
+  if (!props.loading && !props.collecting) emit("search");
+}
 const summary = computed(() => criteriaSummary(criteria.value));
 
 const COUNTRY_LABELS: Readonly<Record<Market, string>> = {
@@ -58,10 +63,10 @@ function toggleCountry(code: Market): void {
 </script>
 
 <template>
-  <form class="filters" @submit.prevent="emit('search')">
+  <form class="filters" @submit.prevent="submit">
     <div class="search">
-      <input v-model="criteria.text" placeholder="Marke, Modell oder Stichwort" aria-label="Marke, Modell oder Stichwort">
-      <button class="btn primary" type="submit" :disabled="loading || collecting">
+      <input v-model="criteria.text" data-focus="query" placeholder="Marke, Modell oder Stichwort" aria-label="Marke, Modell oder Stichwort">
+      <button class="btn primary" type="submit" :aria-disabled="loading || collecting">
         {{ collecting ? "Fragt Quellen ab" : "Suchen" }}
       </button>
     </div>

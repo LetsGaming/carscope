@@ -40,7 +40,9 @@ const gallery = ref<HTMLElement | null>(null);
 
 function onKey(e: KeyboardEvent): void {
   const target = e.target;
-  if (target !== document.body && !(target instanceof Node && gallery.value?.contains(target))) return;
+  // A page change leaves the focus on its heading, which counts as nowhere.
+  const nowhere = target === document.body || target instanceof HTMLHeadingElement;
+  if (!nowhere && !(target instanceof Node && gallery.value?.contains(target))) return;
   if (e.key === "ArrowRight") go(1);
   else if (e.key === "ArrowLeft") go(-1);
   else return;
@@ -78,7 +80,9 @@ watch(index, () => {
         <span class="step next" aria-hidden="true">›</span>
       </button>
 
-      <figcaption v-if="count > 1" class="counter">{{ index + 1 }} / {{ count }}</figcaption>
+      <figcaption v-if="count > 1" class="counter" aria-live="polite" aria-atomic="true">
+        <span class="sr-only">Foto </span>{{ index + 1 }} / {{ count }}
+      </figcaption>
     </div>
 
     <div v-if="count > 1" ref="strip" class="strip">

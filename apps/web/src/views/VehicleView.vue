@@ -44,7 +44,7 @@ const vsMedian = computed(() =>
     </header>
 
     <main id="inhalt" tabindex="-1" class="detail">
-      <h1>{{ vehicle ? title : "Fahrzeug" }}</h1>
+      <h1 tabindex="-1">{{ vehicle ? title : "Fahrzeug" }}</h1>
       <p v-if="error" class="faint">{{ error }}</p>
       <p v-else-if="!vehicle" class="faint">Lädt …</p>
 

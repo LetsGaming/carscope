@@ -132,6 +132,125 @@ async function budgets(browser, role, cookie) {
   }
 }
 
+/** Drives every action that removes or replaces a control, by keyboard. */
+async function focusRun(browser, width) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  const settle = () => page.waitForTimeout(500);
+  const button = (name, scope = "body") => page.locator(scope).getByRole("button", { name }).first();
+  const press = async (target, key = "Enter") => {
+    await target.focus({ timeout: 5000 });
+    await page.keyboard.press(key);
+    await settle();
+  };
+  const check = async (action) => {
+    const lost = await page.evaluate(() => {
+      const el = document.activeElement;
+      return el === null || el === document.body || !el.checkVisibility();
+    });
+    if (lost) note(`focus lost after ${action}`, `focus ${width}`);
+  };
+  const act = async (action, target, key) => {
+    await press(target, key);
+    await check(action);
+  };
+  const closed = async (action, selector) => {
+    await check(action);
+    if (await page.locator(selector).count()) note(`still open after ${action}`, `focus ${width}`);
+  };
+  const reveal = async (toggle, panel) => {
+    if (await page.locator(panel).count() === 0) await press(toggle);
+  };
+  const rail = async () => {
+    const toggle = page.locator(".searches .toggle");
+    if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") === "false") await press(toggle);
+  };
+  const naming = () => button(/^(Suche sichern|Umbenennen|Zur Prüfung senden)$/, ".searches .actions");
+  const account = (name) => button(name, "header.app");
+  const field = page.getByLabel("Name der Suche");
+
+  await page.goto(BASE, { waitUntil: "networkidle" });
+  await act("search", page.locator("form.filters button[type=submit]"));
+
+  await rail();
+  await press(naming());
+  await act("naming escape", field, "Escape");
+  await press(naming());
+  await act("naming cancel", button("Abbrechen", ".searches"));
+  await press(naming());
+  await field.fill("Vorschlag");
+  await act("naming send", field);
+
+  await reveal(account(/^Quellen:/), "section.sources");
+  await press(account(/^Quellen:/), "Escape");
+  await closed("sources escape on the toggle", "section.sources");
+
+  await reveal(account("Anmelden"), "form.login");
+  await press(page.locator("#password"), "Escape");
+  await closed("login escape", "form.login");
+  await reveal(account("Anmelden"), "form.login");
+  await page.locator("#password").fill("falsch");
+  await act("wrong password", page.locator("#password"));
+  if (await page.locator("#password[aria-invalid=true][aria-describedby]").count() === 0) {
+    note("wrong password is not marked", `focus ${width}`);
+  }
+  await page.locator("#password").fill(OWNER_PASSWORD);
+  await act("login", page.locator("#password"));
+
+  await reveal(account(/^Quellen:/), "section.sources");
+  await press(page.locator("section.sources input").first(), "Escape");
+  await closed("sources escape", "section.sources");
+
+  const next = button("Weiter", ".pager");
+  for (let i = 0; i < 20; i += 1) {
+    if (await next.isDisabled()) break;
+    await press(next);
+  }
+  await check("pager on the last page");
+
+  await act("opening a car", page.locator("article h3 a").first());
+  await act("back link", page.getByRole("link", { name: "Alle Angebote" }));
+  await act("opening a car again", page.locator("article h3 a").first());
+  await page.goBack();
+  await settle();
+  await check("history back");
+
+  await act("car remove", page.locator("article .remove").first());
+  await act("car undo", button("Rückgängig", "#inhalt"));
+
+  await press(button("Ansehen", ".left-out"));
+  await act("held release", button(/^Freigeben/, ".left-out, main"));
+
+  await reveal(account(/^Zur Prüfung \(/), "section.queue");
+  await act("queue accept", button(/annehmen$/, "section.queue"));
+  await act("queue reject", button(/ablehnen$/, "section.queue"));
+  await press(button(/annehmen$/, "section.queue"), "Escape");
+  await closed("queue escape", "section.queue");
+  await reveal(account(/^Zur Prüfung \(/), "section.queue");
+  await act("last queue item", button(/annehmen$/, "section.queue"));
+
+  await rail();
+  await press(page.locator("button.pick", { hasText: "Skyline R34" }));
+  await rail();
+  await press(naming());
+  await act("naming save", button("Sichern", ".searches"));
+
+  await rail();
+  await act("new search", button("Neue Suche", ".searches"));
+
+  await rail();
+  await press(page.locator("button.pick", { hasText: "Skyline R34" }));
+  await rail();
+  await act("search delete", button("Löschen", ".searches"));
+  await act("search delete undo", button("Rückgängig", ".searches"));
+  await rail();
+  await act("search delete again", button("Löschen", ".searches"));
+  await page.waitForTimeout(9000);
+  await check("search delete undo expiring");
+
+  await act("logout", account("Abmelden"));
+  await page.close();
+}
+
 const failures = new Map();
 const note = (finding, where) => failures.set(finding, [...(failures.get(finding) ?? []), where]);
 const browser = await chromium.launch();
@@ -140,6 +259,15 @@ try {
     const server = await serve("twelve", role);
     try {
       await budgets(browser, role, role === "owner" ? await ownerCookie() : null);
+    } finally {
+      server.kill();
+      await new Promise((done) => server.once("exit", done));
+    }
+  }
+  for (const width of [1440, 360]) {
+    const server = await serve("many", `focus-${width}`);
+    try {
+      await focusRun(browser, width);
     } finally {
       server.kill();
       await new Promise((done) => server.once("exit", done));

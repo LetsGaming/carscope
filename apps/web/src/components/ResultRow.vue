@@ -21,6 +21,9 @@ const page = computed(() => ({
   path: `/fahrzeug/${props.result.id}`,
   query: props.searchId === null ? {} : { suche: props.searchId },
 }));
+const priceId = computed(() => `price-${props.result.id}`);
+const placeId = computed(() => `place-${props.result.id}`);
+const described = computed(() => `${priceId.value} ${placeId.value}`);
 const change = computed(() => props.result.price - props.result.firstPrice);
 
 const data = computed(() => [
@@ -45,15 +48,15 @@ const age = computed(() => {
 </script>
 
 <template>
-  <article :class="['row', { gone: result.delistedAt !== null, owned: owner }]">
+  <article :class="['row', { gone: result.delistedAt !== null, owned: owner }]" :data-car="result.id">
     <RouterLink :to="page" class="photo" tabindex="-1" aria-hidden="true">
       <PhotoFrame :src="result.thumbnail" :seed="result.id" />
     </RouterLink>
 
     <div class="car">
-      <h3><span v-if="mark" class="mark">{{ mark }}</span> <RouterLink :to="page">{{ title }}</RouterLink></h3>
+      <h3><span v-if="mark" class="mark">{{ mark }}</span> <RouterLink :to="page" :aria-describedby="described">{{ title }}</RouterLink></h3>
       <p class="data"><span v-for="d in data" :key="d">{{ d }}</span></p>
-      <p class="where">
+      <p :id="placeId" class="where">
         <span>{{ result.city ?? result.market }}</span>
         <span :class="{ over: result.delistedAt !== null }">{{ age }}</span>
         <span>{{ result.sources.join(" und ") }}</span>
@@ -67,7 +70,7 @@ const age = computed(() => {
     </div>
 
     <p class="price">
-      <span class="amount">{{ eur(result.price) }}</span>
+      <span :id="priceId" class="amount">{{ eur(result.price) }}</span>
       <span v-if="result.vsMedian !== null" :class="result.vsMedian < 0 ? 'under' : 'over'">
         {{ pct(result.vsMedian) }} zum Median
       </span>
@@ -78,7 +81,7 @@ const age = computed(() => {
 
     <button
       v-if="owner" type="button" class="link remove"
-      :aria-label="`${title} entfernen`"
+      :aria-label="`${title} entfernen`" :aria-describedby="described"
       title="Passt nicht? Aus der Liste entfernen. Bleibt auch nach einer neuen Abfrage entfernt."
       @click="emit('remove', result.id)">
       Entfernen
