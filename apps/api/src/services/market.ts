@@ -1,7 +1,7 @@
 import type { Period } from "@carscope/core";
 import type { SavedSearch } from "@carscope/collector";
 import {
-  BODY, GEARBOX, SELLER, confidence, describe, priceDistribution, monthlySeries, priceFactor,
+  BODY, GEARBOX, SELLER, confidence, factorComparable, describe, priceDistribution, monthlySeries, priceFactor,
   relativeToMedian, comparisonSet, medianStay, COMPARISON, DEFAULT_WINDOW_MONTHS, LOW_MILEAGE_KM,
   type Band, type Comparison, type Criteria, type Distribution, type Factor, type MonthlyPoint,
 } from "@carscope/core";
@@ -18,6 +18,8 @@ export interface MarketReport {
   readonly series: readonly MonthlyPoint[];
   readonly bands: readonly Band[];
   readonly factors: readonly Factor[];
+  /** Features with enough cars on both sides, whether or not their difference is large enough to report. */
+  readonly factorsComparable: number;
   readonly confidence: 1 | 2 | 3 | 4 | 5;
   readonly comparison: Comparison;
   /** `medianDays` is the day by which half of the adverts have ended. */
@@ -113,7 +115,7 @@ export class MarketService {
       current,
       series,
       bands: priceDistribution(activePrices, BAND_SIZE_EUR),
-      factors: this.#factors(all),
+      ...factorsOf(all),
       confidence: confidence(cars),
       comparison: comparisonOf(active, all),
       timeOnMarket: timeOnMarket(all),
@@ -161,18 +163,23 @@ export class MarketService {
       url: r.listing_url ?? "",
     }));
   }
+}
 
-  /** Each factor self-suppresses below the sample floor rather than shipping a caveat. */
-  #factors(rows: readonly ResultRow[]): Factor[] {
-    const price = (r: ResultRow): number => r.current_price;
-    const candidates: readonly (Factor | null)[] = [
-      priceFactor("coupe", rows, price, (r) => r.body_style === BODY.coupe),
-      priceFactor("lowMileage", rows, price, (r) => r.mileage_km !== null && r.mileage_km < LOW_MILEAGE_KM),
-      priceFactor("dealer", rows, price, (r) => r.seller_type === SELLER.dealer),
-      priceFactor("manual", rows, price, (r) => r.gearbox === GEARBOX.manual),
-    ];
-    return candidates.filter((f): f is Factor => f !== null);
-  }
+/** Each factor self-suppresses below the sample floor rather than shipping a caveat. */
+function factorsOf(rows: readonly ResultRow[]): Pick<MarketReport, "factors" | "factorsComparable"> {
+  const price = (r: ResultRow): number => r.current_price;
+  const features: readonly (readonly [string, (r: ResultRow) => boolean])[] = [
+    ["coupe", (r) => r.body_style === BODY.coupe],
+    ["lowMileage", (r) => r.mileage_km !== null && r.mileage_km < LOW_MILEAGE_KM],
+    ["dealer", (r) => r.seller_type === SELLER.dealer],
+    ["manual", (r) => r.gearbox === GEARBOX.manual],
+  ];
+  return {
+    factors: features
+      .map(([key, has]) => priceFactor(key, rows, price, has))
+      .filter((f): f is Factor => f !== null),
+    factorsComparable: features.filter(([, has]) => factorComparable(rows, has)).length,
+  };
 }
 
 function comparisonOf(active: readonly ResultRow[], all: readonly ResultRow[]): Comparison {

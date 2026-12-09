@@ -39,7 +39,8 @@ export function relativeTime(iso: string | null): string {
   const minutes = Math.round(elapsed / MINUTE_MS);
   if (minutes < MINUTES_PER_HOUR) return `vor ${minutes} Min.`;
   if (elapsed < DAY_MS) return `vor ${Math.round(minutes / MINUTES_PER_HOUR)} Std.`;
-  return `vor ${Math.round(elapsed / DAY_MS)} Tagen`;
+  const days = Math.round(elapsed / DAY_MS);
+  return `vor ${days} ${days === 1 ? "Tag" : "Tagen"}`;
 }
 
 /**

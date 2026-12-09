@@ -251,6 +251,12 @@ export interface Factor {
   readonly nWithout: number;
 }
 
+/** Whether both groups are large enough for their difference to be judged at all. */
+export function factorComparable<T>(items: readonly T[], predicate: (item: T) => boolean): boolean {
+  const withIt = items.filter(predicate).length;
+  return withIt >= MIN_SAMPLE_FOR_FACTOR && items.length - withIt >= MIN_SAMPLE_FOR_FACTOR;
+}
+
 /**
  * Median difference between two groups. Deliberately unadjusted — it is a hint,
  * not a hedonic model — so it is suppressed entirely unless both groups clear
@@ -263,9 +269,9 @@ export function priceFactor<T>(
   price: (item: T) => number,
   predicate: (item: T) => boolean,
 ): Factor | null {
+  if (!factorComparable(items, predicate)) return null;
   const withIt = items.filter(predicate).map(price);
   const withoutIt = items.filter((i) => !predicate(i)).map(price);
-  if (withIt.length < MIN_SAMPLE_FOR_FACTOR || withoutIt.length < MIN_SAMPLE_FOR_FACTOR) return null;
   const first = describe(withIt);
   const second = describe(withoutIt);
   const a = first.p50;

@@ -1,4 +1,4 @@
-import { MIN_SAMPLE_FOR_TREND, type Band } from "@carscope/core";
+import { MIN_SAMPLE_FOR_FACTOR, MIN_SAMPLE_FOR_TREND, type Band } from "@carscope/core";
 import { eur } from "./format.ts";
 
 export function bandLabel({ from, to }: Band): string {
@@ -13,6 +13,13 @@ export function historyGap(series: readonly { readonly reliable: boolean }[]): s
     return `Für einen Preisverlauf sind die Daten zu dünn: Kein Monat hat mindestens ${String(MIN_SAMPLE_FOR_TREND)} Fahrzeuge.`;
   }
   return series.length < 2 ? "Ein Preisverlauf ist noch nicht berechenbar: Erst ein Monat ist erfasst." : null;
+}
+
+/** Why no feature is listed as driving the price. */
+export function factorGap(comparable: number): string {
+  return comparable === 0
+    ? `Noch zu wenige Fahrzeuge je Gruppe. Sobald beide Seiten eines Merkmals mindestens ${String(MIN_SAMPLE_FOR_FACTOR)} Fahrzeuge haben, wird der Median-Unterschied verglichen.`
+    : `Wo beide Gruppen mindestens ${String(MIN_SAMPLE_FOR_FACTOR)} Fahrzeuge haben, der Unterschied ist zu klein, um ihn zu nennen.`;
 }
 
 /** A line needs two points of one portal; one price each says nothing about change. */

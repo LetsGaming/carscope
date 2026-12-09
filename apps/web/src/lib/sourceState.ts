@@ -37,3 +37,33 @@ export function summarise(sources: Parameters<typeof sourceState>[0][], now = Da
     .map((state) => `${String(counts.get(state))} ${STATE_LABELS[state]}`);
   return parts.length === 0 ? "keine Quelle aktiv" : parts.join(", ");
 }
+
+/** Calendar days between the two times, as the reader counts them. */
+function daysBetween(from: number, to: number): number {
+  const midnight = (time: number): number => new Date(time).setHours(0, 0, 0, 0);
+  return Math.round((midnight(to) - midnight(from)) / DAY_MS);
+}
+
+function sinceDay(days: number): string {
+  if (days <= 0) return "seit heute";
+  return days === 1 ? "seit gestern" : `seit ${String(days)} Tagen`;
+}
+
+/**
+ * The portals whose stored adverts may be out of date; null when there are none.
+ * Their cars stay in the figures, so the line says "no new data", not "without".
+ */
+export function staleNotice(
+  sources: readonly (Parameters<typeof sourceState>[0] & { label: string })[],
+  now = Date.now(),
+): string | null {
+  const old = sources.filter((s) => ["failed", "stale"].includes(sourceState(s, now)));
+  const dated = old.flatMap((s) =>
+    s.lastOkAt === null ? [] : [`${s.label} ${sinceDay(daysBetween(Date.parse(s.lastOkAt), now))}`]);
+  const never = old.filter((s) => s.lastOkAt === null).map((s) => s.label);
+  const parts = [
+    dated.length === 0 ? null : `ohne neue Daten von ${dated.join(", ")}`,
+    never.length === 0 ? null : `ohne Daten von ${never.join(", ")}`,
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? null : parts.join("; ");
+}

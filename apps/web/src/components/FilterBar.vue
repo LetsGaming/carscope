@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed } from "vue";
 import { MARKET, MARKETS, type Market } from "@carscope/core";
 import { criteriaSummary, FUEL_LABELS, GEARBOX_LABELS, SELLER_LABELS } from "../lib/criteriaSummary";
 import type { EditableCriteria } from "../lib/types";
@@ -15,7 +15,7 @@ const CURRENT_YEAR = new Date().getFullYear();
 const props = defineProps<{ loading: boolean; collecting: boolean }>();
 const emit = defineEmits<{ search: [] }>();
 
-const open = ref(false);
+const open = defineModel<boolean>("open", { required: true });
 
 /** The button stays enabled, so that it keeps the focus; a repeat does nothing. */
 function submit(): void {
@@ -130,7 +130,7 @@ function toggleCountry(code: Market): void {
 </template>
 
 <style scoped>
-.filters { padding: var(--s3) var(--s5) var(--s2); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); }
+.filters { padding: var(--s2) var(--s5) var(--s1); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); }
 .search { display: flex; flex: 1 1 20rem; gap: var(--s3); max-width: 48rem; }
 .search input { flex: 1; min-width: 0; }
 input:not([type="checkbox"]), select {
@@ -148,7 +148,7 @@ legend, .field { font-size: var(--t1); color: var(--ink-2); padding: 0; }
 .countries label { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--target); }
 .countries input { accent-color: var(--signal); }
 @media (max-width: 34rem) {
-  .filters { padding: var(--s2) var(--s4) var(--s1); }
+  .filters { padding: var(--s1) var(--s4) 0; }
   .search { flex-basis: 100%; }
   .pair input { width: 5.5rem; }
 }

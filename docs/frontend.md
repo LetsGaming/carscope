@@ -27,7 +27,8 @@ is in the wrong layer.
 - `useSession` owns the login state, one for the whole app.
 - `useReviewQueue` owns the proposals that wait for the owner.
 - `useLastVisit` keeps the visit time per saved search for the change marks.
-- `priceScale`, `portalRows`, `sourceState` and `criteriaSummary` are pure
+- `priceScale`, `portalRows`, `sourceState` (also the market line's warning
+  about old portal data) and `criteriaSummary` are pure
   helpers; `useWidth` lets a chart draw at its real width.
 - `errorText.ts` turns an error into the German line on screen.
 - `api.ts` is the only module that calls `fetch`. It sends `x-carscope-request`

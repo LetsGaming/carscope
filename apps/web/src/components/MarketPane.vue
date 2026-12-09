@@ -2,7 +2,7 @@
 import { computed } from "vue";
 import { BODY, GEARBOX, LOW_MILEAGE_KM, SELLER } from "@carscope/core";
 import PriceChart from "./PriceChart.vue";
-import { bandLabel, historyGap } from "../lib/chartData";
+import { bandLabel, factorGap, historyGap } from "../lib/chartData";
 import { eur, num, pct } from "../lib/format";
 import type { MarketReport } from "../lib/types";
 
@@ -24,7 +24,7 @@ const maxBand = computed(() => Math.max(1, ...props.report.bands.map((b) => b.co
   <div class="mkt">
     <p class="facts">
       <span v-if="report.timeOnMarket.medianDays !== null">
-        Die Hälfte der Inserate endet nach {{ report.timeOnMarket.medianDays }} Tagen.
+        Die Hälfte der Inserate endet nach {{ report.timeOnMarket.medianDays }} {{ report.timeOnMarket.medianDays === 1 ? "Tag" : "Tagen" }}.
       </span>
       <span v-else>Wie lange Inserate stehen, ist noch nicht berechenbar.</span>
       <span v-if="report.timeOnMarket.total > 0" class="dim">{{ report.timeOnMarket.ended }} von {{ report.timeOnMarket.total }} sind beendet. Beendet heißt nicht verkauft.</span>
@@ -72,10 +72,7 @@ const maxBand = computed(() => Math.max(1, ...props.report.bands.map((b) => b.co
             <dd :class="f.deltaEur < 0 ? 'under' : ''">{{ f.deltaEur > 0 ? "+" : "−" }}{{ eur(Math.abs(f.deltaEur)) }}</dd>
           </template>
         </dl>
-        <p v-else class="faint">
-          Noch zu wenige Fahrzeuge je Gruppe. Sobald beide Seiten eines Merkmals mindestens
-          15 Fahrzeuge haben, erscheint der Median-Unterschied hier.
-        </p>
+        <p v-else class="faint">{{ factorGap(report.factorsComparable) }}</p>
         <p v-if="report.factors.length" class="caveat">
           Unbereinigte Median-Differenz zwischen den Gruppen. Hinweise, keine belastbaren Aufschläge.
         </p>

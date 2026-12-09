@@ -432,6 +432,14 @@ try {
                 await summary.click();
               }
               await check("");
+              if (route === "/" && scenario === "empty") {
+                await page.locator("#inhalt").getByRole("button", { name: "Filter ändern" }).click();
+                if (!await page.evaluate(() => document.activeElement?.closest("#criteria") !== null
+                  && document.activeElement?.closest("#criteria") !== undefined)) {
+                  note("the empty list does not lead into the filter form", where);
+                }
+                await check("-filters");
+              }
               if (route === "/") {
                 await page.getByRole("button", { name: /^Quellen:/ }).click();
                 await page.getByRole("button", { name: role === "owner" ? /^Zur Prüfung \(/ : /^Anmelden$/ }).click();

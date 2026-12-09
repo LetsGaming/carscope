@@ -1,5 +1,6 @@
 import { onMounted, ref, shallowRef } from "vue";
-import { ApiError, vehicleApi, type PriceSnapshot, type VehicleDetail } from "./api";
+import { api, ApiError, vehicleApi, type PriceSnapshot, type VehicleDetail } from "./api";
+import { staleNotice } from "./sourceState";
 import type { MarketReport } from "./types";
 
 const missing = (e: unknown): boolean => e instanceof ApiError && e.status === 404;
@@ -16,6 +17,12 @@ export function useVehicle(id: string, searchId: string | null) {
   const marketNote = ref<string | null>("Marktvergleich lädt …");
   /** Named only where the page chose the search itself. */
   const chosenSearch = ref<string | null>(null);
+  const warning = ref<string | null>(null);
+
+  async function loadWarning(): Promise<void> {
+    // The page stands without it; the header of the list reports the sources too.
+    warning.value = staleNotice(await api.sources().catch(() => []));
+  }
 
   async function loadCar(): Promise<void> {
     try {
@@ -37,6 +44,7 @@ export function useVehicle(id: string, searchId: string | null) {
   }
 
   onMounted(async () => {
+    void loadWarning();
     if (searchId !== null) {
       await Promise.all([loadCar(), loadMarket(searchId)]);
       return;
@@ -52,5 +60,5 @@ export function useVehicle(id: string, searchId: string | null) {
     await loadMarket(holding.id);
   });
 
-  return { vehicle, history, market, marketNote, chosenSearch, error };
+  return { vehicle, history, market, marketNote, chosenSearch, warning, error };
 }

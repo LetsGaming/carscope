@@ -34,6 +34,7 @@ const MarketSchema = Type.Object({
     nWith: Type.Integer(), nWithout: Type.Integer(),
     withMedian: Type.Number(), withoutMedian: Type.Number(),
   })),
+  factorsComparable: Type.Integer(),
   confidence: Type.Integer(),
   comparison: Type.Object({
     basis: Type.String(), n: Type.Integer(), min: Type.Number(), p25: Type.Number(),

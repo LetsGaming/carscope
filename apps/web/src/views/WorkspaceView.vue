@@ -16,7 +16,7 @@ import { useReviewQueue } from "../lib/useReviewQueue";
 import { byChange, changeMark, changeSummary, useLastVisit } from "../lib/useLastVisit";
 import { api } from "../lib/api";
 import type { Source } from "../lib/types";
-import { sourceState, summarise } from "../lib/sourceState";
+import { sourceState, staleNotice, summarise } from "../lib/sourceState";
 import { restoreFocus, sameItem, showStart } from "../lib/useFocus";
 import { readListQuery, writeListQuery, type Sort } from "../lib/listQuery";
 import { listLoading } from "../lib/listReady";
@@ -37,6 +37,7 @@ const showQueue = ref(false);
 const showLogin = ref(false);
 const showTrend = ref(false);
 const showView = ref(false);
+const showFilters = ref(false);
 const sort = ref<Sort>(opened.sort);
 const onlyBelowMedian = ref(opened.belowMedian);
 const sources = ref<Source[]>([]);
@@ -127,6 +128,14 @@ const allFailed = computed(() =>
   enabled.value.length > 0 && enabled.value.every((s) => sourceState(s) === "failed"));
 const attention = computed(() =>
   enabled.value.some((s) => ["failed", "stale"].includes(sourceState(s))));
+
+const warning = computed(() => staleNotice(sources.value));
+
+async function changeFilters(): Promise<void> {
+  showFilters.value = true;
+  await nextTick();
+  document.querySelector<HTMLElement>("#criteria input")?.focus();
+}
 
 async function loadSources(): Promise<void> {
   try {
@@ -260,7 +269,10 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
 <template>
   <div>
     <header class="app">
-      <h1 tabindex="-1">Fahrzeugmarkt</h1>
+      <div class="brand">
+        <h1 tabindex="-1">Fahrzeugmarkt</h1>
+        <p v-if="!owner" class="about">Inserate eines Autos auf mehreren Portalen werden zusammengefasst, die Preise verfolgt.</p>
+      </div>
       <p v-if="owner && ws.job.value && ws.collecting.value" class="progress" role="status">
         Fragt {{ ws.job.value.current ?? "Quellen" }} ab, {{ ws.job.value.done }} von {{ ws.job.value.total }} fertig<template
           v-if="ws.job.value.stored > 0">, {{ ws.job.value.stored }} Angebote</template>
@@ -314,6 +326,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
     <main>
       <FilterBar
         v-model="ws.criteria.value"
+        v-model:open="showFilters"
         :loading="ws.loading.value"
         :collecting="ws.collecting.value"
         @search="runSearch" />
@@ -321,7 +334,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
       <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
 
       <section v-if="ws.market.value" class="summary" aria-label="Markt">
-        <MarketLine :report="ws.market.value" />
+        <MarketLine :report="ws.market.value" :warning="warning" />
         <button class="link" aria-controls="trend" :aria-expanded="showTrend" @click="showTrend = !showTrend">
           {{ showTrend ? "Marktverlauf ausblenden" : "Marktverlauf zeigen" }}
         </button>
@@ -395,6 +408,9 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
           <template v-else>
             Keine Treffer. Entweder gibt es das Fahrzeug gerade nicht, oder die Filter sind zu eng.
           </template>
+          <button type="button" class="link" aria-controls="criteria" :aria-expanded="showFilters" @click="changeFilters">
+            Filter ändern
+          </button>
         </p>
         <div v-else class="list">
           <template v-for="{ car, removed } in paged" :key="car.id">
@@ -421,9 +437,11 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
 <style scoped>
 .app {
   display: flex; align-items: baseline; gap: var(--s1) var(--s4); flex-wrap: wrap;
-  padding: var(--s2) var(--s5); border-bottom: 1px solid var(--edge);
+  padding: var(--s1) var(--s5); border-bottom: 1px solid var(--edge);
 }
-h1 { margin: 0 auto 0 0; font-size: var(--t3); font-weight: 600; }
+h1 { margin: 0; font-size: var(--t3); font-weight: 600; line-height: 1.3; }
+.brand { margin-right: auto; }
+.about { margin: 0; font-size: var(--t1); line-height: 1.3; color: var(--ink-2); }
 .status { font-size: var(--t1); color: var(--ink-2); }
 .status.over { color: var(--over); }
 .progress, .notice { margin: 0; font-size: var(--t1); }
@@ -431,14 +449,17 @@ h1 { margin: 0 auto 0 0; font-size: var(--t3); font-weight: 600; }
 .err { margin: 0; padding: var(--s3) var(--s5); color: var(--over); font-weight: 600; }
 .summary {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s4);
-  padding: var(--s2) var(--s5); border-top: 1px solid var(--rule);
+  padding: var(--s1) var(--s5); border-top: 1px solid var(--rule); line-height: 1.3;
 }
 .trend { flex-basis: 100%; }
-.left-out { padding: 0 var(--s5) var(--s1); font-size: var(--t1); color: var(--ink-2); }
+.left-out {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s4);
+  padding: 0 var(--s5) var(--s1); font-size: var(--t1); line-height: 1.3; color: var(--ink-2);
+}
 .left-out p { margin: 0; }
 .toolbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5);
-  padding: var(--s2) var(--s5); border-top: 1px solid var(--edge); border-bottom: 1px solid var(--edge);
+  padding: var(--s1) var(--s5); border-top: 1px solid var(--edge); border-bottom: 1px solid var(--edge);
 }
 .view { display: contents; }
 .view-toggle { display: none; }
@@ -457,6 +478,14 @@ select { padding: 0 var(--s2); border: 1px solid var(--edge); border-radius: var
 @media (max-width: 34rem) {
   .app, .summary, .toolbar, .list, .left-out { padding-left: var(--s4); padding-right: var(--s4); }
   .summary { display: block; }
+  /* The account links share the line of the name; the sentence follows below. */
+  .brand { display: contents; }
+  h1 { margin-right: auto; }
+  .about { order: 1; flex-basis: 100%; }
+  .status { order: 2; }
+  /* Running text, so that two short notices share a line. */
+  .left-out { display: block; }
+  .left-out p { display: inline; margin-right: var(--s2); }
   .view-toggle { display: inline-flex; }
   .view { display: none; }
   .view.open { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); }

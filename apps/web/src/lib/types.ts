@@ -91,6 +91,7 @@ export interface MarketReport {
   series: MonthlyPoint[];
   bands: Band[];
   factors: { key: string; deltaEur: number; nWith: number; nWithout: number }[];
+  factorsComparable: number;
   confidence: number;
   comparison: Comparison;
   timeOnMarket: { medianDays: number | null; ended: number; total: number };

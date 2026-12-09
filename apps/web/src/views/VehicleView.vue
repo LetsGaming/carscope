@@ -25,7 +25,7 @@ function toList(event: MouseEvent): void {
   else router.back();
 }
 const search = route.query["suche"];
-const { vehicle, history, market, marketNote, chosenSearch, error } = useVehicle(
+const { vehicle, history, market, marketNote, chosenSearch, warning, error } = useVehicle(
   String(route.params["id"]), typeof search === "string" && search !== "" ? search : null,
 );
 
@@ -75,7 +75,7 @@ const vsMedian = computed(() =>
             v-if="scale && comparison" class="strip"
             :scale="scale" :comparison="comparison" :price="price" :first-price="firstPrice" />
           <template v-if="market">
-            <MarketLine :report="market" />
+            <MarketLine :report="market" :warning="warning" />
             <p v-if="chosenSearch" class="dim chosen">Vergleich mit der gespeicherten Suche „{{ chosenSearch }}“.</p>
           </template>
           <p v-else class="dim">{{ marketNote }}</p>
