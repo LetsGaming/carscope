@@ -73,3 +73,27 @@ test("a stored Stagea is not returned for a Skyline search", (t) => {
   assert.equal(models({ ...EMPTY_CRITERIA, text: "Skyline" }).includes("Stagea"), true,
     "without a searched model nothing is checked against the model field");
 });
+
+test("a stored car whose model carries one typo is listed, a Stagea still is not", (t) => {
+  const db: DatabaseSync = openDatabase(":memory:");
+  t.after(() => db.close());
+  const vehicles = new VehicleRepository(db);
+
+  const typo = byId(R34[0] ?? "").listing;
+  const typoed = { ...typo, title: "Nissan Skylin R34 GTT", attributes: { ...typo.attributes, model: "Skylin" } };
+  for (const [source, listing] of [
+    ["kleinanzeigen", typoed],
+    ["kleinanzeigen", byId(STAGEA).listing],
+  ] as const) {
+    const portal = adapter(source);
+    const { vehicle } = vehicles.resolve(listing, portal, null, NOW, "DE");
+    vehicles.upsertListing(vehicle.id, listing, portal, NOW);
+    vehicles.recordPrice({
+      vehicleId: vehicle.id, observedAt: NOW, sourceId: source,
+      amount: listing.price, currency: "EUR", baseAmount: listing.price, rate: 1,
+    });
+  }
+
+  const models = vehicles.search(SEARCH, true).map((r) => r.model);
+  assert.deepEqual(models, ["Skylin"]);
+});

@@ -191,7 +191,8 @@ export function matchesText(haystack: string, tokens: readonly string[]): boolea
   return tokens.every((token) => hay.includes(token) || words.some((w) => sameWord(w, token)));
 }
 
-const TYPO_MIN_LENGTH = 5;
+/** Shortest word that may differ by one typo; shorter ones are other words (r32 and r33). */
+export const TYPO_MIN_LENGTH = 5;
 
 /** Equal, or one edit apart when both words are long enough that one edit is a typo, not another word. */
 function sameWord(a: string, b: string): boolean {

@@ -1,4 +1,4 @@
-import { HOLD, PLACEHOLDER_PRICE_BELOW_EUR, modelTerms, psToWatt, searchWords, type Criteria, type Period } from "@carscope/core";
+import { HOLD, PLACEHOLDER_PRICE_BELOW_EUR, TYPO_MIN_LENGTH, modelTerms, psToWatt, searchWords, type Criteria, type Period } from "@carscope/core";
 import { splitMakeModel } from "@carscope/collector";
 import type { SqlRow } from "../db/index.ts";
 
@@ -87,14 +87,37 @@ const YEAR ="CAST(substr(v.first_registration, 1, 4) AS INTEGER)";
  * written once.
  */
 export function textClause(word: string): { sql: string; params: Param[] } {
-  const like = `%${escapeLike(word)}%`;
+  const patterns = likePatterns(word);
+  const name = patterns.map(() => "v.make || ' ' || v.model || ' ' || COALESCE(v.variant, '') LIKE ? ESCAPE '\\'").join(" OR ");
+  const title = patterns.map(() => "l.title LIKE ? ESCAPE '\\'").join(" OR ");
   return {
     sql: `(
-      v.make || ' ' || v.model || ' ' || COALESCE(v.variant, '') LIKE ? ESCAPE '\\'
-      OR EXISTS (SELECT 1 FROM listings l WHERE l.vehicle_id = v.id AND l.title LIKE ? ESCAPE '\\')
+      ${name}
+      OR EXISTS (SELECT 1 FROM listings l WHERE l.vehicle_id = v.id AND (${title}))
     )`,
-    params: [like, like],
+    params: [...patterns, ...patterns],
   };
+}
+
+/**
+ * The word itself and, for a word long enough, every spelling one typo away
+ * (a letter missing, wrong or extra), so "Skylin" is found by "skyline". It
+ * mirrors the collector's check, which is why a car it stored is also listed.
+ */
+function likePatterns(word: string): string[] {
+  const letters = [...word].map(escapeLike);
+  const around = (middle: string[]): string => `%${middle.join("")}%`;
+  const patterns = new Set([around(letters)]);
+  if (letters.length >= TYPO_MIN_LENGTH) {
+    letters.forEach((_, i) => {
+      patterns.add(around(letters.filter((__, j) => j !== i)));
+      patterns.add(around(letters.map((l, j) => (j === i ? "_" : l))));
+    });
+    for (let i = 0; i <= letters.length; i++) {
+      patterns.add(around([...letters.slice(0, i), "_", ...letters.slice(i)]));
+    }
+  }
+  return [...patterns];
 }
 
 /**
@@ -141,8 +164,9 @@ export function buildFilter(
   const searchedModel = splitMakeModel(c).model;
   const terms = searchedModel === null ? [] : modelTerms(searchedModel);
   if (terms.length > 0) {
-    clauses.push(`(${terms.map(() => "v.model LIKE ? ESCAPE '\\'").join(" OR ")})`);
-    params.push(...terms.map((t) => `%${escapeLike(t)}%`));
+    const patterns = terms.flatMap(likePatterns);
+    clauses.push(`(${patterns.map(() => "v.model LIKE ? ESCAPE '\\'").join(" OR ")})`);
+    params.push(...patterns);
   }
 
   // A car that does not state a value cannot be placed in a range. Strictly it is
