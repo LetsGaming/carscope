@@ -19,7 +19,7 @@ export function historyGap(series: readonly { readonly reliable: boolean }[]): s
 export function factorGap(comparable: number): string {
   return comparable === 0
     ? `Noch zu wenige Fahrzeuge je Gruppe. Sobald beide Seiten eines Merkmals mindestens ${String(MIN_SAMPLE_FOR_FACTOR)} Fahrzeuge haben, wird der Median-Unterschied verglichen.`
-    : `Wo beide Gruppen mindestens ${String(MIN_SAMPLE_FOR_FACTOR)} Fahrzeuge haben, der Unterschied ist zu klein, um ihn zu nennen.`;
+    : `Wo beide Gruppen mindestens ${String(MIN_SAMPLE_FOR_FACTOR)} Fahrzeuge haben, ist der Unterschied zu klein, um ihn zu nennen.`;
 }
 
 /** A line needs two points of one portal; one price each says nothing about change. */

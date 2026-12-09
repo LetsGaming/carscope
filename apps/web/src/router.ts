@@ -1,3 +1,4 @@
+import { nextTick } from "vue";
 import { createRouter, createWebHistory, START_LOCATION } from "vue-router";
 import { restoreFocusInPlace } from "./lib/useFocus";
 import { listReady } from "./lib/listReady";
@@ -25,6 +26,16 @@ router.afterEach((to) => {
 });
 
 // Not on the first load, where the first Tab belongs to the skip link.
-router.afterEach((to, from) => {
-  if (from !== START_LOCATION && to.path !== from.path) void restoreFocusInPlace("h1");
+router.afterEach(async (to, from) => {
+  if (from === START_LOCATION || to.path === from.path) return;
+  // Only a step back restores the scroll position, so only then is the car's row where the reader is.
+  const wentBack = from.name === "vehicle" && to.name === "workspace" && window.history.state?.forward === from.fullPath;
+  if (!wentBack) {
+    await restoreFocusInPlace("h1");
+    return;
+  }
+  // The list registers its loading while it is set up, which is after this hook.
+  await nextTick();
+  await listReady();
+  await restoreFocusInPlace(`[data-car="${CSS.escape(String(from.params["id"]))}"] h3 a`, "h1");
 });

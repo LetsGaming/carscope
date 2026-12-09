@@ -330,6 +330,7 @@ async function listRun(browser, width, cookie) {
     const link = page.locator(".list article h3 a").nth(9);
     await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
     const before = await state();
+    const car = await link.evaluate((el) => el.closest("[data-car]").dataset.car);
     await link.click();
     await settle();
     if ((await state()).y !== 0) note("car page does not start at the top", where);
@@ -339,7 +340,24 @@ async function listRun(browser, width, cookie) {
     if (after.sort !== "price") note(`sort lost after ${way}`, where);
     if (!after.pager.startsWith("Seite 2 ")) note(`page lost after ${way}`, where);
     if (Math.abs(after.y - before.y) > 2) note(`scroll lost after ${way}`, where);
+    const focused = await page.evaluate((id) =>
+      document.activeElement?.matches(`[data-car="${id}"] h3 a`) ?? false, car);
+    if (!focused) note(`the car that was open has no focus after ${way}`, where);
   }
+
+  const gone = page.locator(".list article").nth(3);
+  const goneId = await gone.getAttribute("data-car");
+  const change = (method, path) => page.evaluate(([m, p]) =>
+    fetch(p, { method: m, headers: { "x-carscope-request": "1" } }).then((r) => r.ok), [method, path]);
+  await gone.locator("h3 a").click();
+  await settle();
+  if (!await change("DELETE", `/api/vehicles/${goneId}`)) note("the car could not be removed", where);
+  await page.goBack();
+  await settle();
+  if (!await page.evaluate(() => document.activeElement?.tagName === "H1")) {
+    note("no focus on the heading when the open car is gone", where);
+  }
+  await change("POST", `/api/vehicles/${goneId}/restore`);
 
   await view();
   await page.getByRole("button", { name: "Auch beendete" }).click();
@@ -359,6 +377,70 @@ async function listRun(browser, width, cookie) {
   const [, shown, count] = junk.pager.match(/Seite (\d+) von (\d+)/) ?? [];
   if (junk.sort !== "vsMedian" || junk.all || shown === undefined || shown !== count) {
     note("unknown values in the address are not replaced", where);
+  }
+  await page.close();
+}
+
+/** A slow or failed request, a stale link and an undo line that no longer fits the list. */
+async function edgeRun(browser, width, cookie) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  await page.context().addCookies([cookie]);
+  const where = `edge ${width}`;
+  const results = (url) => url.pathname === "/api/vehicles";
+  const undo = page.locator(".list .undo");
+  const settle = async () => {
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
+  };
+  const hide = async () => {
+    await page.locator(".list article .remove").nth(3).click();
+    await settle();
+  };
+  await page.goto(BASE, { waitUntil: "networkidle" });
+
+  await page.route(results, async (route) => {
+    await new Promise((done) => setTimeout(done, 3000));
+    await route.continue();
+  });
+  const before = await page.locator(".list article").nth(2).getAttribute("data-car");
+  await page.locator(".list article .remove").nth(3).click();
+  await page.waitForTimeout(800);
+  const slow = await page.evaluate(() => {
+    const line = document.querySelector(".list .undo");
+    return {
+      after: line?.previousElementSibling?.getAttribute("data-car") ?? null,
+      focused: document.activeElement?.getAttribute("data-focus") === "undo-car",
+    };
+  });
+  if (slow.after !== before || !slow.focused) note("a slow refresh delays the undo line", where);
+  await page.waitForTimeout(3000);
+  await page.unroute(results);
+
+  const toggle = page.locator(".view-toggle");
+  if (await toggle.isVisible()) await toggle.click();
+  await page.locator("#view select").selectOption("price");
+  await settle();
+  if (await undo.count()) note("a sort change keeps the undo line", where);
+  await hide();
+  await page.getByLabel("Nur unter Median").check();
+  await settle();
+  if (await undo.count()) note("a filter change keeps the undo line", where);
+  await hide();
+  await page.locator("form.filters button[type=submit]").click();
+  await settle();
+  if (await undo.count()) note("a new search keeps the undo line", where);
+
+  await page.goto(`${BASE}/fahrzeug/car-2?suche=nope`, { waitUntil: "networkidle" });
+  if (await page.locator(".chosen").count() === 0) note("a deleted comparison search is not replaced", where);
+
+  const address = "/?suche=s1&sort=price&seite=2";
+  for (const [what, matches] of [["results", results], ["searches", (url) => url.pathname === "/api/searches"]]) {
+    await page.route(matches, (route) => route.abort());
+    await page.goto(BASE + address, { waitUntil: "networkidle" });
+    await page.waitForTimeout(500);
+    const url = new URL(page.url());
+    if (url.pathname + url.search !== address) note(`a failed load of the ${what} rewrites the address`, where);
+    await page.unroute(matches);
   }
   await page.close();
 }
@@ -393,6 +475,7 @@ try {
       const cookie = await ownerCookie();
       await undoRun(browser, width, cookie);
       await listRun(browser, width, cookie);
+      await edgeRun(browser, width, cookie);
     } finally {
       server.kill();
       await new Promise((done) => server.once("exit", done));

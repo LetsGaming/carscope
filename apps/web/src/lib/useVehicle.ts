@@ -7,7 +7,7 @@ const missing = (e: unknown): boolean => e instanceof ApiError && e.status === 4
 
 /**
  * One car and the market it is compared with: the saved search the address names,
- * else the first one that lists the car.
+ * else, or if that one is gone, the first one that lists the car.
  */
 export function useVehicle(id: string, searchId: string | null) {
   const vehicle = shallowRef<VehicleDetail | null>(null);
@@ -32,32 +32,29 @@ export function useVehicle(id: string, searchId: string | null) {
     }
   }
 
-  async function loadMarket(from: string): Promise<void> {
+  /** False where the search does not exist, so that another one can take its place. */
+  async function loadMarket(from: string): Promise<boolean> {
     try {
       market.value = await vehicleApi.searchMarket(from);
       marketNote.value = null;
     } catch (e) {
-      marketNote.value = missing(e)
-        ? "Die Suche dieses Vergleichs ist nicht mehr vorhanden."
-        : "Der Marktvergleich konnte nicht geladen werden.";
+      if (missing(e)) return false;
+      marketNote.value = "Der Marktvergleich konnte nicht geladen werden.";
     }
+    return true;
   }
 
   onMounted(async () => {
     void loadWarning();
-    if (searchId !== null) {
-      await Promise.all([loadCar(), loadMarket(searchId)]);
-      return;
-    }
-    await loadCar();
-    if (vehicle.value === null) return;
+    const [, named] = await Promise.all([loadCar(), searchId === null ? false : loadMarket(searchId)]);
+    if (named || vehicle.value === null) return;
     const holding = vehicle.value.comparisonSearch;
     if (holding === null) {
       marketNote.value = "Kein Marktvergleich: Keine gespeicherte Suche enthält dieses Fahrzeug.";
       return;
     }
     chosenSearch.value = holding.name;
-    await loadMarket(holding.id);
+    if (!await loadMarket(holding.id)) marketNote.value = "Die Suche dieses Vergleichs ist nicht mehr vorhanden.";
   });
 
   return { vehicle, history, market, marketNote, chosenSearch, warning, error };

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { bandLabel, hasPriceLine, historyGap } from "../../apps/web/src/lib/chartData.ts";
+import { bandLabel, factorGap, hasPriceLine, historyGap } from "../../apps/web/src/lib/chartData.ts";
 import { eur } from "../../apps/web/src/lib/format.ts";
 
 test("open price rows say which side they collect", () => {
@@ -20,4 +20,8 @@ test("a car's price is drawn only when one portal has two points", () => {
   assert.equal(hasPriceLine([]), false);
   assert.equal(hasPriceLine([{ sourceId: "a" }, { sourceId: "b" }]), false);
   assert.equal(hasPriceLine([{ sourceId: "a" }, { sourceId: "b" }, { sourceId: "a" }]), true);
+});
+
+test("a difference too small to name is said in correct German", () => {
+  assert.match(factorGap(3), /Fahrzeuge haben, ist der Unterschied zu klein, um ihn zu nennen\.$/);
 });

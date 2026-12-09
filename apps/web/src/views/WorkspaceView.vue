@@ -87,17 +87,31 @@ const periods = computed(() => ws.market.value?.periods ?? []);
  * a refresh only moves the reader off a page that no longer exists.
  */
 const page = ref(opened.page);
-/** False until the first results, which a restored page has to wait for. */
+/**
+ * False until results have arrived, which a restored page has to wait for. A
+ * failed load leaves it false, so the address keeps what was asked for.
+ */
 const loaded = ref(false);
-/** Where the removed car stood among the visible ones. */
-const removedAt = ref(0);
-const lines = computed(() => withUndo(visible.value, ws.removed.value, removedAt.value));
+/** Where each removed car stood among the visible ones. */
+const removedAt = new Map<string, number>();
+const lines = computed(() => {
+  const gone = ws.removed.value;
+  return withUndo(visible.value, gone, removedAt.get(gone?.id ?? "") ?? 0);
+});
 const pageCount = computed(() => pageCountOf(lines.value.length));
 const paged = computed(() => pageOf(lines.value, page.value));
 
-watch([sort, onlyBelowMedian, () => ws.scope.value], () => { page.value = 1; });
+watch([sort, onlyBelowMedian, () => ws.scope.value], () => {
+  page.value = 1;
+  // The line's place belongs to the list as it was.
+  ws.removed.value = null;
+});
 watch([pageCount, () => ws.loading.value, loaded], ([count, loading, ready]) => {
   if (ready && !loading && page.value > count) page.value = count;
+});
+
+watch([() => ws.market.value, () => ws.loading.value], ([report, loading]) => {
+  if (report !== null && !loading) loaded.value = true;
 });
 
 const listState = computed(() => ({
@@ -209,11 +223,14 @@ function closeQueue(): void {
 }
 
 async function hide(id: string): Promise<void> {
-  const at = visible.value.findIndex((r) => r.id === id);
+  removedAt.set(id, visible.value.findIndex((r) => r.id === id));
   await ws.hideResult(id);
-  if (ws.removed.value?.id === id) removedAt.value = at;
-  await restoreFocus('[data-focus="undo-car"]');
 }
+
+// As soon as the line is there: the refresh behind it can be slow.
+watch(() => ws.removed.value, (gone) => {
+  if (gone !== null) void restoreFocus('[data-focus="undo-car"]');
+}, { flush: "post" });
 
 async function undoHide(): Promise<void> {
   const id = ws.removed.value?.id;
@@ -244,7 +261,6 @@ onMounted(async () => {
   await session.load();
   ready = true;
   await ws.loadSearches(opened.searchId);
-  loaded.value = true;
   await loadSources();
   await nextTick();
   listShown();

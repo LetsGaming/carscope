@@ -280,6 +280,7 @@ export function useWorkspace() {
    */
   const search = (): Promise<void> => guard(async () => {
     sent.value = false;
+    removed.value = null;
     await refresh();
     if (!owner.value) return;
     collecting.value = true;
