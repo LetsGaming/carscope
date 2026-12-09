@@ -113,7 +113,7 @@ const age = computed(() => {
 h3 { margin: 0; font-size: var(--t3); font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; }
 h3 a { display: inline-block; padding: var(--s1) 0; text-decoration: none; }
 h3 a:hover { text-decoration: underline; }
-.mark { margin-right: var(--s1); font-size: var(--t1); color: var(--signal); }
+.mark { margin-right: var(--s1); font-size: var(--t2); color: var(--signal); }
 p { margin: 0; }
 .data, .where { display: flex; flex-wrap: wrap; gap: 0 var(--s3); font-family: var(--figures); }
 .where { font-size: var(--t1); color: var(--ink-2); }

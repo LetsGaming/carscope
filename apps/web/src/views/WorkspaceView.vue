@@ -13,7 +13,7 @@ import MarketLine from "../components/MarketLine.vue";
 import { useWorkspace } from "../lib/useWorkspace";
 import { useSession } from "../lib/useSession";
 import { useReviewQueue } from "../lib/useReviewQueue";
-import { changeMark, useLastVisit } from "../lib/useLastVisit";
+import { byChange, changeMark, changeSummary, useLastVisit } from "../lib/useLastVisit";
 import { api } from "../lib/api";
 import type { Source } from "../lib/types";
 import { sourceState, summarise } from "../lib/sourceState";
@@ -52,8 +52,12 @@ const SORTERS = {
 
 const visible = computed(() => {
   const rows = onlyBelowMedian.value ? ws.results.value.filter((r) => r.vsMedian !== null && r.vsMedian < 0) : ws.results.value;
-  return [...rows].sort(SORTERS[sort.value]);
+  if (sort.value !== "changes") return [...rows].sort(SORTERS[sort.value]);
+  const marked = byChange(since.value);
+  return [...rows].sort((a, b) => marked(a, b) || SORTERS.vsMedian(a, b));
 });
+
+const changes = computed(() => changeSummary(visible.value, since.value));
 
 /** What the closed view controls of a narrow screen would otherwise hide. */
 const viewState = computed(() => [
@@ -347,7 +351,10 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
       </div>
 
       <div class="toolbar">
-        <h2 tabindex="-1" data-focus="list">Angebote ({{ visible.length }})</h2>
+        <div class="head">
+          <h2 tabindex="-1" data-focus="list">Angebote ({{ visible.length }})</h2>
+          <p v-if="changes" class="changes">{{ changes }}</p>
+        </div>
         <button
           type="button" class="link view-toggle" aria-controls="view" :aria-expanded="showView"
           @click="showView = !showView">
@@ -365,6 +372,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
               <option value="price">Preis aufsteigend</option>
               <option value="days">Zuletzt eingestellt</option>
               <option value="mileage">Kilometer</option>
+              <option value="changes">Änderungen zuerst</option>
             </select>
           </label>
         </div>
@@ -434,7 +442,9 @@ h1 { margin: 0 auto 0 0; font-size: var(--t3); font-weight: 600; }
 }
 .view { display: contents; }
 .view-toggle { display: none; }
-h2 { margin: 0 auto 0 0; font-size: var(--t3); font-weight: 600; }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); margin-right: auto; }
+h2 { margin: 0; font-size: var(--t3); font-weight: 600; }
+.changes { margin: 0; color: var(--signal); font-weight: 600; }
 .segmented { display: flex; border: 1px solid var(--edge); border-radius: var(--r); }
 .segmented button { padding: 0 var(--s3); }
 .segmented button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }

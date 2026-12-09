@@ -11,6 +11,10 @@ test("the address brings the list back as it was", () => {
   assert.deepEqual(writeListQuery(defaults), {});
 });
 
+test("the address keeps the sort by changes", () => {
+  assert.equal(readListQuery({ sort: "changes" }).sort, "changes");
+});
+
 test("an unknown value in the address counts as the default", () => {
   assert.deepEqual(readListQuery({ sort: "toString", unter: "yes", zeitraum: "x", seite: "0", suche: "" }), defaults);
   for (const seite of ["-1", "2.5", "1e3", "abc", ["2", "3"], null]) {

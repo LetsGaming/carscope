@@ -16,6 +16,8 @@ const SCENARIOS = ["few", "empty", "many"];
 const ROLES = ["visitor", "owner"];
 // docs/design.md, "Budgets (12 results)". FEW holds 4 active cars; "twelve" adds 8.
 const BUDGET = { firstCar: { 1440: 280, 360: 420 }, pageHeight: { 1440: 1600 }, tabs: 2 };
+// A visit 20 days old, so the saved search "s1" shows change marks.
+const LAST_VISIT = JSON.stringify({ visitAt: new Date(Date.now() - 20 * 86_400_000).toISOString(), since: null });
 const OWNER_PASSWORD = randomBytes(32).toString("base64url");
 if (shots) mkdirSync(shots, { recursive: true });
 
@@ -393,6 +395,7 @@ try {
           for (const width of WIDTHS) {
             const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme });
             if (cookie) await page.context().addCookies([cookie]);
+            await page.addInitScript((visit) => localStorage.setItem("carscope.visit.s1", visit), LAST_VISIT);
             page.on("response", (res) => {
               if (res.status() >= 400) note(`status ${res.status()} ${new URL(res.url()).pathname}`, `${scenario} ${role}`);
             });
@@ -416,6 +419,10 @@ try {
                 const pick = page.locator("button.pick", { hasText: "Skyline R34" });
                 if (await pick.isVisible()) await pick.click();
                 await page.waitForLoadState("networkidle");
+                if (scenario !== "empty" && (await page.locator(".changes").count() === 0
+                  || await page.locator("article .mark").count() === 0)) {
+                  note("a returning visit shows no change marks", where);
+                }
               }
               titles.add(await page.title());
               // Charts and their tables are checked open.

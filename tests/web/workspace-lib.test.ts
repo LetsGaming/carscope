@@ -6,7 +6,7 @@ import { criteriaSummary } from "../../apps/web/src/lib/criteriaSummary.ts";
 import { rebaseCriteria, sameCriteria } from "../../apps/web/src/lib/searchForm.ts";
 import { position, priceScale } from "../../apps/web/src/lib/priceScale.ts";
 import { portalRows } from "../../apps/web/src/lib/portalRows.ts";
-import { changeMark, nextVisit, readVisit } from "../../apps/web/src/lib/useLastVisit.ts";
+import { byChange, changeMark, changeSummary, nextVisit, readVisit } from "../../apps/web/src/lib/useLastVisit.ts";
 
 const NOW = Date.parse("2026-12-08T12:00:00Z");
 const source = {
@@ -135,4 +135,20 @@ test("the car page lists one row per portal, the price of the car first", () => 
   assert.deepEqual(rows.map((r) => [r.sourceId, r.price, r.endedAt]),
     [["c", 29_000, null], ["a", 31_000, null], ["b", 20_000, "2026-02-01"]]);
   assert.deepEqual(rows[0]?.urls, ["new", "old"]);
+});
+
+const SINCE = "2026-12-01T00:00:00Z";
+const fresh = { id: "new", firstSeenAt: "2026-12-02T00:00:00Z", priceChangedAt: null };
+const repriced = { id: "priced", firstSeenAt: "2026-11-01T00:00:00Z", priceChangedAt: "2026-12-03T00:00:00Z" };
+const same = { id: "same", firstSeenAt: "2026-11-01T00:00:00Z", priceChangedAt: null };
+
+test("the list counts what changed, and says nothing otherwise", () => {
+  assert.equal(changeSummary([fresh, fresh, repriced, same], SINCE), "2 neu, 1 Preis geändert");
+  assert.equal(changeSummary([repriced, repriced], SINCE), "2 Preise geändert");
+  assert.equal(changeSummary([same], SINCE), null);
+  assert.equal(changeSummary([fresh, repriced], null), null);
+});
+
+test("changes first puts new cars before changed prices", () => {
+  assert.deepEqual([same, repriced, fresh].sort(byChange(SINCE)).map((c) => c.id), ["new", "priced", "same"]);
 });

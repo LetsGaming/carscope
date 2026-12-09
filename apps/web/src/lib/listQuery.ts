@@ -1,4 +1,4 @@
-export const SORTS = ["vsMedian", "price", "days", "mileage"] as const;
+export const SORTS = ["vsMedian", "price", "days", "mileage", "changes"] as const;
 export type Sort = (typeof SORTS)[number];
 
 /** What the list shows, as far as the address keeps it. */
