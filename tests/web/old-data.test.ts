@@ -46,6 +46,6 @@ test("a missing factor says whether the groups or the difference are too small",
   assert.equal(factorComparable(cars, (c) => c.dealer), true);
   assert.equal(factorComparable(cars.slice(0, 29), (c) => c.dealer), false);
   assert.match(factorGap(0), /zu wenige Fahrzeuge/);
-  assert.match(factorGap(1), /Unterschied ist zu klein/);
+  assert.match(factorGap(1), /ist der Unterschied zu klein/);
   assert.doesNotMatch(factorGap(1), /zu wenige/);
 });
