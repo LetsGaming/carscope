@@ -174,15 +174,33 @@ export function modelTerms(searchedModel: string): string[] {
  */
 export function modelAgrees(listedModel: string | null | undefined, terms: readonly string[]): boolean {
   if (terms.length === 0 || !listedModel?.trim()) return true;
-  return textTokens(listedModel).some((token) => terms.includes(token));
+  return textTokens(listedModel).some((token) => terms.some((term) => sameWord(token, term)));
 }
 
-/** Every token must appear somewhere in the haystack. */
+/**
+ * Every token must appear in the haystack, as a substring or, for a word long
+ * enough to survive it, with one typo ("Skylin" for "Skyline").
+ */
 export function matchesText(haystack: string, tokens: readonly string[]): boolean {
   if (tokens.length === 0) return true;
   const hay = haystack
     .toLowerCase()
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "");
-  return tokens.every((token) => hay.includes(token));
+  const words = textTokens(hay);
+  return tokens.every((token) => hay.includes(token) || words.some((w) => sameWord(w, token)));
+}
+
+const TYPO_MIN_LENGTH = 5;
+
+/** Equal, or one edit apart when both words are long enough that one edit is a typo, not another word. */
+function sameWord(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length < TYPO_MIN_LENGTH || b.length < TYPO_MIN_LENGTH) return false;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  const [long, short] = a.length > b.length ? [a, b] : [b, a];
+  return long.slice(i + 1) === short.slice(i);
 }

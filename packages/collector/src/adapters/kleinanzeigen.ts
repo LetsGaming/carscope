@@ -42,6 +42,9 @@ const SELLER: Readonly<Record<string, string>> = { private: "privat", dealer: "g
 
 const range = (min: number | null, max: number | null): string => `${min ?? ""},${max ?? ""}`;
 
+/** Buyers' adverts that the portal files as offers despite `anzeige:angebote`. */
+const WANTED_TITLE = /^\s*\[?(suche|gesuch|ankauf)\b/i;
+
 export const kleinanzeigen: SourceAdapter = {
   id: "kleinanzeigen",
   label: "Kleinanzeigen",
@@ -96,6 +99,7 @@ export const kleinanzeigen: SourceAdapter = {
     const galleries = galleriesFrom(body);
     const listings = articles
       .flatMap(toRawListing)
+      .filter((listing) => !WANTED_TITLE.test(listing.title))
       // A top advert is listed twice on one page.
       .filter((listing, i, all) => all.findIndex((l) => l.sourceListingId === listing.sourceListingId) === i)
       .map((listing) => {
