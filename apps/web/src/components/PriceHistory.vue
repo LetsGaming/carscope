@@ -3,6 +3,7 @@ import { computed, ref } from "vue";
 import { DAY_MS, PLACEHOLDER_PRICE_BELOW_EUR } from "@carscope/core";
 import { date, eur } from "../lib/format";
 import { useWidth } from "../lib/useWidth";
+import { hasPriceLine } from "../lib/chartData";
 import type { PriceSnapshot } from "../lib/api";
 
 const props = defineProps<{ history: PriceSnapshot[] }>();
@@ -19,6 +20,8 @@ const points = computed(() => {
   const real = props.history.filter((p) => p.baseAmount >= PLACEHOLDER_PRICE_BELOW_EUR);
   return real.length > 0 ? real : props.history;
 });
+
+const drawn = computed(() => hasPriceLine(points.value));
 
 const bounds = computed(() => {
   const values = points.value.map((p) => p.baseAmount);
@@ -65,7 +68,7 @@ const gridLines = computed(() => {
   <div ref="box">
     <p v-if="points.length === 0" class="faint">Noch kein Preis erfasst.</p>
     <template v-else>
-      <svg :width="width" :height="H" :viewBox="`0 0 ${width} ${H}`" role="img"
+      <svg v-if="drawn" :width="width" :height="H" :viewBox="`0 0 ${width} ${H}`" role="img"
            aria-label="Preisverlauf dieses Fahrzeugs, die Werte stehen in der Tabelle darunter">
         <g v-for="v in gridLines" :key="v">
           <line :x1="L" :y1="y(v)" :x2="width - R" :y2="y(v)" stroke="var(--rule)" />
@@ -81,7 +84,7 @@ const gridLines = computed(() => {
         <text :x="L" :y="H - 6">{{ date(span.first) }}</text>
         <text v-if="span.last !== span.first" :x="width - R" :y="H - 6" text-anchor="end">{{ date(span.last) }}</text>
       </svg>
-      <p v-if="lines.length > 1" class="legend">
+      <p v-if="drawn && lines.length > 1" class="legend">
         <span v-for="line in lines" :key="line.sourceId">
           <svg width="28" height="10" viewBox="0 -1 28 10" aria-hidden="true">
             <line x1="0" y1="4" x2="28" y2="4" stroke="var(--signal)" stroke-width="2" :stroke-dasharray="line.dash" />
@@ -90,7 +93,7 @@ const gridLines = computed(() => {
           {{ line.sourceId }}
         </span>
       </p>
-      <details class="values">
+      <details class="values" :open="!drawn">
         <summary>Preise als Tabelle</summary>
         <table>
           <thead><tr><th scope="col">Datum</th><th scope="col">Portal</th><th scope="col">Preis</th></tr></thead>

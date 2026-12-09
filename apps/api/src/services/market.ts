@@ -1,6 +1,6 @@
 import type { Period } from "@carscope/core";
 import {
-  BODY, GEARBOX, SELLER, confidence, describe, histogram, monthlySeries, priceFactor,
+  BODY, GEARBOX, SELLER, confidence, describe, priceDistribution, monthlySeries, priceFactor,
   relativeToMedian, comparisonSet, medianStay, COMPARISON, DEFAULT_WINDOW_MONTHS, LOW_MILEAGE_KM,
   type Band, type Comparison, type Criteria, type Distribution, type Factor, type MonthlyPoint,
 } from "@carscope/core";
@@ -103,7 +103,7 @@ export class MarketService {
     return {
       current,
       series,
-      bands: histogram(activePrices, BAND_SIZE_EUR),
+      bands: priceDistribution(activePrices, BAND_SIZE_EUR),
       factors: this.#factors(all),
       confidence: confidence(cars),
       comparison: comparisonOf(active, all),

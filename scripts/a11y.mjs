@@ -428,7 +428,9 @@ try {
               // Charts and their tables are checked open.
               const trend = page.getByRole("button", { name: "Marktverlauf zeigen" });
               if (await trend.isVisible()) await trend.click();
-              for (const summary of await page.getByText(/als Tabelle$/).all()) await summary.click();
+              for (const summary of await page.locator("details:not([open]) > summary", { hasText: /als Tabelle$/ }).all()) {
+                await summary.click();
+              }
               await check("");
               if (route === "/") {
                 await page.getByRole("button", { name: /^Quellen:/ }).click();

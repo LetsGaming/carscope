@@ -24,7 +24,11 @@ const MarketSchema = Type.Object({
     DistributionSchema,
     Type.Object({ month: Type.String(), reliable: Type.Boolean() }),
   ])),
-  bands: Type.Array(Type.Object({ from: Type.Integer(), to: Type.Integer(), count: Type.Integer() })),
+  bands: Type.Array(Type.Object({
+    from: Type.Union([Type.Integer(), Type.Null()]),
+    to: Type.Union([Type.Integer(), Type.Null()]),
+    count: Type.Integer(),
+  })),
   factors: Type.Array(Type.Object({
     key: Type.String(), deltaEur: Type.Integer(),
     nWith: Type.Integer(), nWithout: Type.Integer(),

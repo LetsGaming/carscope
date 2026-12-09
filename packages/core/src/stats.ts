@@ -185,23 +185,62 @@ export function monthlySeries(observations: readonly Observation[]): MonthlyPoin
     }));
 }
 
+/** A price row, `from` inclusive, `to` exclusive. Null marks the open end that collects outliers. */
 export interface Band {
-  readonly from: number;
-  readonly to: number;
+  readonly from: number | null;
+  readonly to: number | null;
   readonly count: number;
 }
 
+export const MAX_PRICE_BANDS = 8;
+export const MIN_SAMPLE_FOR_DISTRIBUTION = 10;
+
+/**
+ * At most MAX_PRICE_BANDS rows. The band doubles until the middle 80 % of the
+ * prices fit beside the two open rows; what still lies outside is collected in them.
+ */
 export function histogram(values: readonly number[], bandSize: number): Band[] {
   if (values.length === 0 || bandSize <= 0) return [];
-  const min = Math.floor(Math.min(...values) / bandSize) * bandSize;
-  const max = Math.ceil(Math.max(...values) / bandSize) * bandSize;
-  const bands: Band[] = [];
-  for (let from = min; from < max; from += bandSize) {
-    const to = from + bandSize;
-    bands.push({ from, to, count: values.filter((v) => v >= from && v < to).length });
+  const sorted = [...values].sort((a, b) => a - b);
+  const p10 = percentile(sorted, 0.1);
+  const p90 = percentile(sorted, 0.9);
+  let size = bandSize;
+  while (Math.floor(p90 / size) - Math.floor(p10 / size) + 1 > MAX_PRICE_BANDS - 2) size *= 2;
+
+  const first = Math.floor(percentile(sorted, 0) / size);
+  const last = Math.floor(percentile(sorted, 1) / size);
+  const within = (from: number | null, to: number | null): Band => ({
+    from,
+    to,
+    count: sorted.filter((v) => (from === null || v >= from) && (to === null || v < to)).length,
+  });
+  const rows = (start: number): Band[] => {
+    const low = start > first;
+    const room = MAX_PRICE_BANDS - (low ? 1 : 0);
+    const high = last - start + 1 > room;
+    const closed = high ? room - 1 : last - start + 1;
+    const end = start + closed;
+    return [
+      ...(low ? [within(null, start * size)] : []),
+      ...Array.from({ length: closed }, (_, i) => within((start + i) * size, (start + i + 1) * size)),
+      ...(high ? [within(end * size, null)] : []),
+    ];
+  };
+
+  // The window with the most prices in closed rows; the lowest one wins a tie.
+  const closedCount = (bands: readonly Band[]): number =>
+    bands.reduce((sum, b) => sum + (b.from === null || b.to === null ? 0 : b.count), 0);
+  let best = rows(first);
+  for (let start = first + 1; start <= Math.floor(p90 / size); start += 1) {
+    const candidate = rows(start);
+    if (closedCount(candidate) > closedCount(best)) best = candidate;
   }
-  return bands;
+  return best;
 }
+
+/** The distribution of a set large enough to have a shape. */
+export const priceDistribution = (values: readonly number[], bandSize: number): Band[] =>
+  values.length < MIN_SAMPLE_FOR_DISTRIBUTION ? [] : histogram(values, bandSize);
 
 export interface Factor {
   readonly key: string;

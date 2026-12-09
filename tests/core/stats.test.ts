@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { describe as summarise, histogram, monthlySeries, percentile, priceFactor, confidence } from "../../packages/core/src/stats.ts";
+import { describe as summarise, histogram, monthlySeries, percentile, priceFactor, priceDistribution, confidence } from "../../packages/core/src/stats.ts";
 
 test("percentile interpolates between order statistics", () => {
   const s = [10, 20, 30, 40];
@@ -69,4 +69,43 @@ test("confidence rises with sample size", () => {
   assert.equal(confidence(2), 1);
   assert.equal(confidence(40), 3);
   assert.equal(confidence(500), 5);
+});
+
+const counted = (bands: ReturnType<typeof histogram>): number => bands.reduce((sum, b) => sum + b.count, 0);
+
+test("a price on the upper bound is counted", () => {
+  assert.equal(counted(histogram([1000, 1500, 2000], 1000)), 3);
+  assert.deepEqual(histogram([8000, 8000], 4000), [{ from: 8000, to: 12000, count: 2 }]);
+});
+
+test("high outliers share one open row", () => {
+  const bulk = Array.from({ length: 40 }, (_, i) => 28_000 + i * 600);
+  const bands = histogram([...bulk, 189_000], 4000);
+  assert.equal(bands.length, 8);
+  assert.deepEqual(bands.at(-1), { from: 56_000, to: null, count: 1 });
+  assert.equal(bands[0]?.from, 28_000);
+  assert.equal(counted(bands), 41);
+});
+
+test("a low outlier gets its own open row", () => {
+  const bulk = Array.from({ length: 40 }, (_, i) => 60_000 + i * 600);
+  const bands = histogram([1000, ...bulk, 300_000], 4000);
+  assert.ok(bands.length <= 8);
+  assert.deepEqual(bands[0], { from: null, to: 60_000, count: 1 });
+  assert.equal(bands.at(-1)?.to, null);
+  assert.equal(counted(bands), 42);
+});
+
+test("a wide market widens the rows instead of piling into the last one", () => {
+  const wide = Array.from({ length: 100 }, (_, i) => 20_000 + i * 1800);
+  const bands = histogram(wide, 4000);
+  assert.ok(bands.length <= 8);
+  assert.ok((bands.at(-1)?.count ?? 0) < 25);
+  assert.equal(counted(bands), 100);
+});
+
+test("under ten prices there is no distribution", () => {
+  const nine = Array.from({ length: 9 }, (_, i) => 1000 + i);
+  assert.deepEqual(priceDistribution(nine, 4000), []);
+  assert.equal(counted(priceDistribution([...nine, 2000], 4000)), 10);
 });

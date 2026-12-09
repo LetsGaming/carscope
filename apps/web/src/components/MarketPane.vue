@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { BODY, DAY_MS, GEARBOX, LOW_MILEAGE_KM, SELLER } from "@carscope/core";
+import { BODY, GEARBOX, LOW_MILEAGE_KM, SELLER } from "@carscope/core";
 import PriceChart from "./PriceChart.vue";
+import { bandLabel, historyGap } from "../lib/chartData";
 import { eur, num, pct } from "../lib/format";
 import type { MarketReport } from "../lib/types";
 
@@ -15,23 +16,8 @@ const FACTOR_LABELS: Record<string, string> = {
   [GEARBOX.manual]: "Schaltung statt Automatik",
 };
 
-const hasTrend = computed(() => props.report.series.some((p) => p.reliable));
+const gap = computed(() => historyGap(props.report.series));
 const maxBand = computed(() => Math.max(1, ...props.report.bands.map((b) => b.count)));
-
-/** Day one has a distribution but no history; the runway says what unlocks when. */
-const RUNWAY = [
-  { label: "Angebote ansehen", need: 0 },
-  { label: "Preisverteilung", need: 0 },
-  { label: "Standzeiten", need: 30 },
-  { label: "Preissenkungen", need: 60 },
-  { label: "Jahresverlauf", need: 365 },
-];
-
-const daysCollected = computed(() => {
-  const first = props.report.series[0];
-  if (!first) return 0;
-  return Math.round((Date.now() - Date.parse(`${first.month}-01T00:00:00Z`)) / DAY_MS);
-});
 </script>
 
 <template>
@@ -41,7 +27,7 @@ const daysCollected = computed(() => {
         Die Hälfte der Inserate endet nach {{ report.timeOnMarket.medianDays }} Tagen.
       </span>
       <span v-else>Wie lange Inserate stehen, ist noch nicht berechenbar.</span>
-      <span class="dim">{{ report.timeOnMarket.ended }} von {{ report.timeOnMarket.total }} sind beendet. Beendet heißt nicht verkauft.</span>
+      <span v-if="report.timeOnMarket.total > 0" class="dim">{{ report.timeOnMarket.ended }} von {{ report.timeOnMarket.total }} sind beendet. Beendet heißt nicht verkauft.</span>
       <span v-if="report.changeYearPct !== null">
         Gegenüber dem Vorjahr {{ pct(report.changeYearPct) }}, auf Basis der Monatsmediane.
       </span>
@@ -50,7 +36,7 @@ const daysCollected = computed(() => {
     <section class="panel">
       <header class="chart-head">
         <h2>Preisentwicklung</h2>
-        <p class="legend">
+        <p v-if="!gap" class="legend">
           <span><i class="sw ink" />Median</span>
           <span><i class="sw mid" />mittlere Hälfte</span>
           <span><i class="sw soft" />Streubereich</span>
@@ -58,38 +44,21 @@ const daysCollected = computed(() => {
         </p>
       </header>
 
-      <PriceChart v-if="hasTrend" :series="report.series" />
-
-      <div v-else class="cold">
-        <h3>Die Angebote sind da. Der Verlauf braucht Zeit.</h3>
-        <p>
-          Historische Preise sind nirgends öffentlich abrufbar, die Datenbank füllt sich also ab dem
-          ersten Lauf und nicht rückwirkend. Suchen, Filtern und Vergleichen funktioniert sofort.
+      <p v-if="gap" class="faint">{{ gap }}</p>
+      <template v-else>
+        <PriceChart :series="report.series" />
+        <p class="caveat">
+          Beruht auf {{ report.observationCount }} Fahrzeugen, je Fahrzeug und Monat ein Preis. Monate mit weniger als fünf
+          Fahrzeugen sind blass hinterlegt und mit einem Ring markiert, weil einzelne Ausreißer sie stark ziehen.
         </p>
-        <div class="runway">
-          <div v-for="r in RUNWAY" :key="r.label" class="track">
-            <span>{{ r.label }}</span>
-            <span class="bar">
-              <i :class="{ wait: daysCollected < r.need }"
-                 :style="{ width: `${r.need === 0 ? 100 : Math.min(100, (daysCollected / r.need) * 100)}%` }" />
-            </span>
-            <span class="s">{{ r.need === 0 ? "sofort" : `ab etwa ${r.need} Tagen` }}</span>
-          </div>
-        </div>
-      </div>
-
-      <p class="caveat" v-if="hasTrend">
-        Beruht auf {{ report.observationCount }} Fahrzeugen, je Fahrzeug und Monat ein Preis. Monate mit weniger als fünf
-        Fahrzeugen sind blass hinterlegt und mit einem Ring markiert, weil einzelne Ausreißer sie stark ziehen.
-      </p>
+      </template>
     </section>
 
     <div class="two">
-      <section class="panel">
+      <section v-if="report.bands.length" class="panel">
         <h2>Was gerade angeboten wird</h2>
-        <p v-if="report.bands.length === 0" class="faint">Keine aktiven Angebote.</p>
-        <div v-for="b in report.bands" :key="b.from" class="band">
-          <span class="r">{{ eur(b.from) }}</span>
+        <div v-for="b in report.bands" :key="bandLabel(b)" class="band">
+          <span class="r">{{ bandLabel(b) }}</span>
           <span class="bar"><i :style="{ width: `${(b.count / maxBand) * 100}%` }" /></span>
           <span class="c">{{ b.count }}</span>
         </div>
@@ -129,19 +98,10 @@ const daysCollected = computed(() => {
 .sw.mid { background: var(--ink-2); opacity: .55; }
 .sw.soft { background: var(--ink-2); opacity: .25; }
 
-.cold h3 { margin: 0 0 var(--s2); font-size: var(--t3); font-weight: 600; }
-.cold p { margin: 0; color: var(--ink-2); max-width: 62ch; }
-.runway { display: grid; gap: var(--s3); margin-top: var(--s5); }
-.track { display: grid; grid-template-columns: 9.5rem 1fr 8rem; gap: var(--s4); align-items: center; font-size: var(--t2); }
-.track .bar { height: 6px; border-radius: var(--r); background: var(--sunk); overflow: hidden; }
-.track .bar i { display: block; height: 100%; background: var(--under); border-radius: var(--r); }
-.track .bar i.wait { background: var(--edge); }
-.track .s { color: var(--ink-2); font-size: var(--t1); }
-
 .caveat { font-size: var(--t1); color: var(--ink-2); margin: var(--s3) 0 0; max-width: 62ch; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); }
 .panel h2 { margin: 0 0 var(--s4); font-size: var(--t3); font-weight: 600; }
-.band { display: grid; grid-template-columns: 5.75rem 1fr 1.75rem; gap: var(--s3); align-items: center; margin-bottom: var(--s2); font-size: var(--t2); }
+.band { display: grid; grid-template-columns: 7rem 1fr 1.75rem; gap: var(--s3); align-items: center; margin-bottom: var(--s2); font-size: var(--t2); }
 .band .r { text-align: right; color: var(--ink-2); }
 .band .bar { height: 15px; border-radius: var(--r); background: var(--sunk); }
 .band .bar i { display: block; height: 100%; border-radius: var(--r); background: var(--ink-2); }
@@ -152,7 +112,5 @@ const daysCollected = computed(() => {
 
 @media (max-width: 64rem) {
   .two { grid-template-columns: 1fr; }
-  .track { grid-template-columns: 8rem 1fr; }
-  .track .s { grid-column: 2; }
 }
 </style>

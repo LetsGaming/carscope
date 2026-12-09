@@ -9,7 +9,7 @@ import {
   type Criteria, type Market, type Range,
 } from "@carscope/core";
 
-import type { Comparison } from "@carscope/core";
+import type { Band, Comparison } from "@carscope/core";
 
 export type { Comparison, Criteria, Market, Range } from "@carscope/core";
 
@@ -89,7 +89,7 @@ export interface MonthlyPoint extends Distribution { month: string; reliable: bo
 export interface MarketReport {
   current: Distribution;
   series: MonthlyPoint[];
-  bands: { from: number; to: number; count: number }[];
+  bands: Band[];
   factors: { key: string; deltaEur: number; nWith: number; nWithout: number }[];
   confidence: number;
   comparison: Comparison;
