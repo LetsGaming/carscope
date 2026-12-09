@@ -19,17 +19,21 @@ is in the wrong layer.
   market line and the result list, and holds view-only state such as the sort
   order and the open disclosures.
 - `VehicleView.vue` is the car page; `useVehicle` loads the car, its price
-  history and the market of the saved search in `?suche=`, or else of the first
-  saved search that lists the car (`comparisonSearch`).
+  history and the market of the saved search in `?suche=`. Without one, or if it
+  no longer exists, it takes the first saved search that lists the car
+  (`comparisonSearch`) and names it under the market line.
 - `useWorkspace` owns searches, criteria, results and the report.
 - `useCollectionProgress` owns the SSE stream, the reconnect attempts and the
   polling fallback.
 - `useSession` owns the login state, one for the whole app.
 - `useReviewQueue` owns the proposals that wait for the owner.
-- `useLastVisit` keeps the visit time per saved search for the change marks.
+- `useLastVisit` keeps the visit time per saved search for the change marks, the
+  change count and the "Änderungen zuerst" sort.
 - `priceScale`, `portalRows`, `sourceState` (also the market line's warning
   about old portal data) and `criteriaSummary` are pure
-  helpers; `useWidth` lets a chart draw at its real width.
+  helpers, as are `listQuery`, `listPage` and `chartData` (what a chart may
+  show and what to say instead); `useWidth` lets a chart draw at its real width.
+- `useFocus` and `listReady` place the keyboard focus and the scroll position.
 - `errorText.ts` turns an error into the German line on screen.
 - `api.ts` is the only module that calls `fetch`. It sends `x-carscope-request`
   on every request and reports every 401 to `useSession`, which then falls back
@@ -48,7 +52,12 @@ and its market position, then one row of adverts per portal, price history,
 photos, data and description.
 
 Below 34rem the saved searches and the view controls of the list sit behind a
-disclosure that names what is selected. A name without spaces must wrap.
+disclosure that names what is selected. A name without spaces must wrap. A row
+puts photo and price first, then title, data, and place, with "Entfernen" on the
+line of the place.
+
+A visitor reads one sentence under the name that says what the site does. The
+market line, on both pages, names the portals whose data is old (`staleNotice`).
 
 ## List state
 
@@ -56,6 +65,29 @@ Sort, "Nur unter Median", period, page and the open saved search live in the
 address (`listQuery`), so a reload, a shared link and the way back from a car
 page show the same list. The router restores the scroll position once the rows
 are on screen (`listReady`). Unsaved edits in the filter form are not kept.
+
+The address is written only after results have arrived, so a failed first load
+keeps what was asked for.
+
+## Focus
+
+No action may leave the focus on `body`.
+
+- A control that can be busy or at its limit gets `aria-disabled`, not
+  `disabled`, and ignores the press.
+- Where an action removes its control, `restoreFocus` takes the first target that
+  exists: the next item of the same list, then the control that opened it.
+- A route change focuses the `h1`. A step back from a car page focuses that car's
+  link without scrolling, and the `h1` only if the car is no longer listed.
+- A new page of the list focuses and shows the list heading.
+
+## Undo in place
+
+A removed car leaves an undo line in its place (`withUndo`), so no later row
+moves. The line appears and takes the focus before the list has reloaded. A new
+search, another saved search, or a change of sort, period or "Nur unter Median"
+drops it. A deleted saved search has its own undo line under the searches for 8
+seconds.
 
 ## Errors
 

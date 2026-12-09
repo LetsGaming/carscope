@@ -13,7 +13,10 @@ the first collection runs can end adverts that older versions kept live.
 - Owner login with `OWNER_PASSWORD` (12 to 200 characters; put it in single quotes in `.env` if it contains `#`). The session lasts 30 days.
 - Review queue: visitors can propose a search; the owner accepts or rejects it.
 - A file named `carscope.offline` next to the database stops the server from contacting any portal.
-- A saved search marks cars as "Neu" or "Preis geändert" since your last visit.
+- A saved search marks cars as "Neu" or "Preis geändert" since your last visit, counts them above the list and can sort them first.
+- The address keeps sort, filters, page and saved search, so a reload and the way back from a car page show the same list at the same place.
+- The car page compares with a saved search that holds the car, also when it was not opened from one.
+- The market line warns when a portal has no new data. Visitors read one sentence on what the site does.
 
 ### Changed
 
@@ -22,6 +25,10 @@ the first collection runs can end adverts that older versions kept live.
 - A run ends only adverts that its own search saw before, not every advert of the source. An advert that no saved search tracks (also one seen only by "Suchen") ends when a complete run of its source does not see it and it was last seen more than 14 days ago. A later sighting revives it.
 - A car listed on several portals keeps its photos: the longer gallery stays, also through merges.
 - The web app is redesigned: each car sits on one price scale, the source state is shown as it is, and the car page leads with price, market position and adverts. Error messages are in German.
+- The keyboard focus stays in place after every action. Back from a car page it is on that car.
+- A removed car can be brought back from a line where it was.
+- Charts appear only where the data supports them; otherwise the page says what is missing.
+- On a phone, a row of the list is shorter and the controls take less height.
 - **Breaking:** `TRUST_PROXY` no longer accepts a hop count. A bare number such as `1` now stops the server at startup. Set it to the address or CIDR range of your reverse proxy (for example `127.0.0.1` or `172.18.0.0/16`), or to `false`.
 - **Breaking:** every change and every collection needs the owner (a session or an API key). `API_KEYS_REQUIRED` is removed. Visitors can still view, but see no source error texts, postal code, radius, removed cars or held cars, and are limited to 120 requests per minute.
 - Changing routes are now limited by `RATE_LIMIT_WRITE_MAX`.

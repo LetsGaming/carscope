@@ -54,10 +54,12 @@ There is no third grey. `--ink-3` is removed.
 | Set of choices (countries) | Checkboxes with full names |
 | Status | Plain text, coloured only with a word that says the same |
 | Change mark | Signal text "Neu" or "Preis geändert" before the title |
+| Change count | Signal text beside the list heading, such as "2 neu, 1 Preis geändert" |
+| Undo | A line in the place of the removed row |
 
 ## Layouts
 
-**Workspace**, in this order: header (name, source state), saved searches,
+**Workspace**, in this order: header (name, one sentence for visitors, source state), saved searches,
 criteria as one summary line that opens the form, market line (median, middle
 half, set and size, "Verlauf" disclosure), counts of adverts left out, list.
 
@@ -65,16 +67,27 @@ Row columns: photo, car (title, data, place and age, portals), price strip, pric
 and deviation, remove (owner only; a visitor row has no column for it). Below 64rem the strip moves under the car. Below 34rem the
 row is one column with a small photo beside the price, and saved searches and the
 list's view controls (period, below median, sort) are each behind a disclosure
-that names what is selected.
+that names what is selected. There, "Entfernen" shares the line of place and
+portal. The deviation from the median and the change mark use `--t2`.
 
 **Car page**, in this order: title, price and market position, adverts (one row per
-portal: price, date seen, link), price history, photos, data, description.
+portal: price, date seen, link), price history, photos, data, description. The
+market position comes from the saved search the list showed, or else from the
+first one that lists the car, which the page then names.
 
 ## Honest data
 
 - Each comparison names its set and size: "Median 37.550 € aus 12 aktiven Angeboten".
 - Thin, missing and not yet computable values say which of the three they are.
 - A merged car shows price differences between its adverts.
+- The market line names the portals without new data, and since when.
+- A market history is drawn only with two months and at least one reliable one;
+  otherwise one sentence says why there is none.
+- A car's price line needs two prices of one portal; otherwise the table is open.
+- The price distribution needs 10 cars, has at most 8 rows and collects outliers
+  in an open first or last row.
+- Where no feature is listed as moving the price, the page says whether the
+  groups are too small or the difference is.
 - A source is shown as fresh, stale (no success for 24 h), failed (with the time
   of the last good run), empty or never run. Stale data never looks fresh.
 - An ended advert says so in the list and on its page. Ended is not "sold".
@@ -86,7 +99,8 @@ dash. No significance tags. A label never repeats its heading.
 
 ## Access
 
-WCAG AA in both themes. Visible focus. Skip link, one `main`, one `h1` per route,
+WCAG AA in both themes. Visible focus, which stays in place through every action
+(see [frontend.md](frontend.md#focus)). Skip link, one `main`, one `h1` per route,
 a title per route. Targets at least 24px. DOM order equals visual order. Chart
 text never scales below 13px and every chart has its values as text.
 
