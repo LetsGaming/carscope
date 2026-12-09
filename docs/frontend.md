@@ -48,6 +48,13 @@ photos, data and description.
 Below 34rem the saved searches and the view controls of the list sit behind a
 disclosure that names what is selected. A name without spaces must wrap.
 
+## List state
+
+Sort, "Nur unter Median", period, page and the open saved search live in the
+address (`listQuery`), so a reload, a shared link and the way back from a car
+page show the same list. The router restores the scroll position once the rows
+are on screen (`listReady`). Unsaved edits in the filter form are not kept.
+
 ## Errors
 
 A component never prints `Error.message` of an arbitrary error. `errorText` maps a

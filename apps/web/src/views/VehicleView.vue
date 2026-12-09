@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { COMPARISON, relativeToMedian } from "@carscope/core";
 import MarketLine from "../components/MarketLine.vue";
 import PhotoGallery from "../components/PhotoGallery.vue";
@@ -12,6 +12,18 @@ import { priceScale } from "../lib/priceScale";
 import { useVehicle } from "../lib/useVehicle";
 
 const route = useRoute();
+const router = useRouter();
+/** The list this page was opened from. Going back to it keeps its place. */
+const from: unknown = window.history.state?.back;
+const list = typeof from === "string" && router.resolve(from).name === "workspace" ? from : null;
+
+function toList(event: MouseEvent): void {
+  // A modified click opens a new tab.
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (list === null) void router.push("/");
+  else router.back();
+}
 const search = route.query["suche"];
 const { vehicle, history, market, marketNote, error } = useVehicle(
   String(route.params["id"]), typeof search === "string" && search !== "" ? search : null,
@@ -40,7 +52,7 @@ const vsMedian = computed(() =>
 <template>
   <div>
     <header class="app">
-      <RouterLink to="/" class="link">Alle Angebote</RouterLink>
+      <a :href="list ?? '/'" class="link" @click="toList">Alle Angebote</a>
     </header>
 
     <main id="inhalt" tabindex="-1" class="detail">

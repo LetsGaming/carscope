@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from "vue";
+import { useRoute, useRouter } from "vue-router";
 import FilterBar from "../components/FilterBar.vue";
 import SearchRail from "../components/SearchRail.vue";
 import SourcePanel from "../components/SourcePanel.vue";
@@ -16,11 +17,18 @@ import { changeMark, useLastVisit } from "../lib/useLastVisit";
 import { api } from "../lib/api";
 import type { Source } from "../lib/types";
 import { sourceState, summarise } from "../lib/sourceState";
-import { restoreFocus, sameItem } from "../lib/useFocus";
+import { restoreFocus, sameItem, showStart } from "../lib/useFocus";
+import { readListQuery, writeListQuery, type Sort } from "../lib/listQuery";
+import { listLoading } from "../lib/listReady";
 import { priceScale } from "../lib/priceScale";
 import { pageCountOf, pageHolding, pageOf, withUndo } from "../lib/listPage";
 
+const route = useRoute();
+const router = useRouter();
+const opened = readListQuery(route.query);
+const listShown = listLoading();
 const ws = useWorkspace();
+ws.scope.value = opened.scope;
 const since = useLastVisit(ws.resultsSearchId);
 const session = useSession();
 const owner = session.owner;
@@ -29,8 +37,8 @@ const showQueue = ref(false);
 const showLogin = ref(false);
 const showTrend = ref(false);
 const showView = ref(false);
-const sort = ref<"vsMedian" | "price" | "days" | "mileage">("vsMedian");
-const onlyBelowMedian = ref(false);
+const sort = ref<Sort>(opened.sort);
+const onlyBelowMedian = ref(opened.belowMedian);
 const sources = ref<Source[]>([]);
 const showSources = ref(false);
 
@@ -73,7 +81,9 @@ const periods = computed(() => ws.market.value?.periods ?? []);
  * market pane below an endless list. A new filter or search starts at page one;
  * a refresh only moves the reader off a page that no longer exists.
  */
-const page = ref(1);
+const page = ref(opened.page);
+/** False until the first results, which a restored page has to wait for. */
+const loaded = ref(false);
 /** Where the removed car stood among the visible ones. */
 const removedAt = ref(0);
 const lines = computed(() => withUndo(visible.value, ws.removed.value, removedAt.value));
@@ -81,8 +91,16 @@ const pageCount = computed(() => pageCountOf(lines.value.length));
 const paged = computed(() => pageOf(lines.value, page.value));
 
 watch([sort, onlyBelowMedian, () => ws.scope.value], () => { page.value = 1; });
-watch([pageCount, () => ws.loading.value], ([count, loading]) => {
-  if (!loading && page.value > count) page.value = count;
+watch([pageCount, () => ws.loading.value, loaded], ([count, loading, ready]) => {
+  if (ready && !loading && page.value > count) page.value = count;
+});
+
+const listState = computed(() => ({
+  sort: sort.value, belowMedian: onlyBelowMedian.value, scope: ws.scope.value,
+  page: page.value, searchId: ws.activeId.value,
+}));
+watch([listState, loaded], ([state, ready]) => {
+  if (ready && route.name === "workspace") void router.replace({ query: writeListQuery(state), hash: route.hash });
 });
 
 function pickSearch(id: string): void {
@@ -200,7 +218,10 @@ async function release(id: string): Promise<void> {
 }
 
 function turn(delta: number): void {
-  page.value = Math.min(pageCount.value, Math.max(1, page.value + delta));
+  const next = Math.min(pageCount.value, Math.max(1, page.value + delta));
+  if (next === page.value) return;
+  page.value = next;
+  void showStart('[data-focus="list"]');
 }
 
 /** False until the first load, so that learning the session is not a change of it. */
@@ -209,10 +230,14 @@ let ready = false;
 onMounted(async () => {
   await session.load();
   ready = true;
-  await ws.loadSearches();
+  await ws.loadSearches(opened.searchId);
+  loaded.value = true;
   await loadSources();
+  await nextTick();
+  listShown();
   if (owner.value) await queue.load();
 });
+onUnmounted(listShown);
 watch(owner, async (is) => {
   if (!ready) return;
   showQueue.value = false;

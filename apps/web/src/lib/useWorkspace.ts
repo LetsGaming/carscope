@@ -66,9 +66,10 @@ export function useWorkspace() {
   /** Reads the list only: the selection and the form stay as they are. */
   const reloadSearches = (): Promise<void> => guard(readSearches);
 
-  const loadSearches = (): Promise<void> => guard(async () => {
+  /** Opens the wanted search, or the first one where it is not there. */
+  const loadSearches = (wanted: string | null = null): Promise<void> => guard(async () => {
     await readSearches();
-    const first = searches.value[0];
+    const first = searches.value.find((s) => s.id === wanted) ?? searches.value[0];
     if (activeId.value === null && first) await select(first.id);
     else await refresh();
   });

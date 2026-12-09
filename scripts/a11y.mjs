@@ -278,6 +278,78 @@ async function undoRun(browser, width, cookie) {
   await page.close();
 }
 
+/** The list comes back from a car page, and a new page starts at its top. */
+async function listRun(browser, width, cookie) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  await page.context().addCookies([cookie]);
+  const where = `list ${width}`;
+  const settle = async () => {
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(500);
+  };
+  const state = () => page.evaluate(() => ({
+    sort: document.querySelector("#view select")?.value,
+    below: document.querySelector("#view input[type=checkbox]")?.checked,
+    all: document.querySelectorAll("#view .segmented button")[1]?.getAttribute("aria-pressed") === "true",
+    pager: document.querySelector(".pager span")?.textContent ?? "",
+    y: Math.round(scrollY),
+  }));
+  const view = async () => {
+    const toggle = page.locator(".view-toggle");
+    if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
+  };
+  await page.goto(BASE, { waitUntil: "networkidle" });
+  await view();
+  await page.locator("#view select").selectOption("price");
+  await settle();
+  await page.locator(".pager").getByRole("button", { name: "Weiter" }).click();
+  await settle();
+  const top = await page.evaluate(() => {
+    const heading = document.querySelector('[data-focus="list"]');
+    return { focused: document.activeElement === heading, y: heading?.getBoundingClientRect().top ?? -1 };
+  });
+  if (!top.focused || top.y < -1 || top.y > 50) note("pager does not go to the list start", where);
+
+  for (const [way, back] of [
+    ["history back", () => page.goBack()],
+    ["the back link", () => page.getByRole("link", { name: "Alle Angebote" }).click()],
+  ]) {
+    const link = page.locator(".list article h3 a").nth(9);
+    await link.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const before = await state();
+    await link.click();
+    await settle();
+    if ((await state()).y !== 0) note("car page does not start at the top", where);
+    await back();
+    await settle();
+    const after = await state();
+    if (after.sort !== "price") note(`sort lost after ${way}`, where);
+    if (!after.pager.startsWith("Seite 2 ")) note(`page lost after ${way}`, where);
+    if (Math.abs(after.y - before.y) > 2) note(`scroll lost after ${way}`, where);
+  }
+
+  await view();
+  await page.getByRole("button", { name: "Auch beendete" }).click();
+  await page.getByLabel("Nur unter Median").check();
+  await settle();
+  if (!(await state()).pager.startsWith("Seite 1 ")) note("a filter change keeps the old page", where);
+  await page.locator(".pager").getByRole("button", { name: "Weiter" }).click();
+  await settle();
+  await page.reload();
+  await settle();
+  const reloaded = await state();
+  if (!reloaded.below || !reloaded.all || !reloaded.pager.startsWith("Seite 2 ")) note("a reload loses the list state", where);
+
+  await page.goto(`${BASE}/?sort=toString&seite=999&suche=nope&zeitraum=x`, { waitUntil: "networkidle" });
+  await settle();
+  const junk = await state();
+  const [, shown, count] = junk.pager.match(/Seite (\d+) von (\d+)/) ?? [];
+  if (junk.sort !== "vsMedian" || junk.all || shown === undefined || shown !== count) {
+    note("unknown values in the address are not replaced", where);
+  }
+  await page.close();
+}
+
 const failures = new Map();
 const note = (finding, where) => failures.set(finding, [...(failures.get(finding) ?? []), where]);
 const browser = await chromium.launch();
@@ -303,7 +375,9 @@ try {
   for (const width of [1440, 360]) {
     const server = await serve("many", `list-${width}`);
     try {
-      await undoRun(browser, width, await ownerCookie());
+      const cookie = await ownerCookie();
+      await undoRun(browser, width, cookie);
+      await listRun(browser, width, cookie);
     } finally {
       server.kill();
       await new Promise((done) => server.once("exit", done));
