@@ -99,6 +99,8 @@ export function textClause(word: string): { sql: string; params: Param[] } {
   };
 }
 
+const TYPO_MAX_LENGTH = 20;
+
 /**
  * The word itself and, for a word long enough, every spelling one typo away
  * (a letter missing, wrong or extra), so "Skylin" is found by "skyline". It
@@ -108,7 +110,9 @@ function likePatterns(word: string): string[] {
   const letters = [...word].map(escapeLike);
   const around = (middle: string[]): string => `%${middle.join("")}%`;
   const patterns = new Set([around(letters)]);
-  if (letters.length >= TYPO_MIN_LENGTH) {
+  // A longer word is not a model name. The cap keeps a hostile query string from
+  // growing the OR chain past what SQLite parses (expression depth 1000).
+  if (letters.length >= TYPO_MIN_LENGTH && letters.length <= TYPO_MAX_LENGTH) {
     letters.forEach((_, i) => {
       patterns.add(around(letters.filter((__, j) => j !== i)));
       patterns.add(around(letters.map((l, j) => (j === i ? "_" : l))));

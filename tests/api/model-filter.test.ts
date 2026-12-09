@@ -97,3 +97,11 @@ test("a stored car whose model carries one typo is listed, a Stagea still is not
   const models = vehicles.search(SEARCH, true).map((r) => r.model);
   assert.deepEqual(models, ["Skylin"]);
 });
+
+test("a very long search word builds one pattern, not a chain per spelling", (t) => {
+  const db: DatabaseSync = openDatabase(":memory:");
+  t.after(() => db.close());
+  const vehicles = new VehicleRepository(db);
+  const word = "x".repeat(200);
+  assert.deepEqual(vehicles.search({ ...EMPTY_CRITERIA, text: word }, true), []);
+});
