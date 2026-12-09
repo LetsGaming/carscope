@@ -19,7 +19,8 @@ is in the wrong layer.
   market line and the result list, and holds view-only state such as the sort
   order and the open disclosures.
 - `VehicleView.vue` is the car page; `useVehicle` loads the car, its price
-  history and, when opened from a saved search (`?suche=`), that search's market.
+  history and the market of the saved search in `?suche=`, or else of the first
+  saved search that lists the car (`comparisonSearch`).
 - `useWorkspace` owns searches, criteria, results and the report.
 - `useCollectionProgress` owns the SSE stream, the reconnect attempts and the
   polling fallback.

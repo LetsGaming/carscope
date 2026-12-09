@@ -133,6 +133,16 @@ export class VehicleRepository {
     ) !== undefined;
   }
 
+  /** Whether `search` would return this car, asked of this car alone. */
+  holds(criteria: Criteria, activeOnly: boolean, id: string): boolean {
+    const { where, params, price } = buildFilter(criteria, activeOnly, this.periods(criteria, activeOnly));
+    return getRow<SqlRow>(this.#db.prepare(`
+      WITH candidate AS (SELECT v.id FROM vehicles v WHERE v.id = ? AND ${where}),
+      ${carPrice("IN (SELECT id FROM candidate)")}
+      SELECT 1 FROM latest WHERE latest.pick = 1 AND ${price.where}
+    `), id, ...params, ...price.params) !== undefined;
+  }
+
   /**
    * Results are filtered by criteria against the whole corpus, not by which
    * saved search collected them. Saving a search schedules collection; it is not

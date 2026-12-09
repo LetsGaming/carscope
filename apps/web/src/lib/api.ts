@@ -122,6 +122,8 @@ export interface VehicleDetail {
   currentPrice: PriceSnapshot; firstPrice: PriceSnapshot;
   photos: { url: string; localPath: string | null; position: number }[];
   listings: VehicleListing[];
+  /** The first saved search that lists the car. */
+  comparisonSearch: { id: string; name: string } | null;
 }
 
 export interface PriceSnapshot {

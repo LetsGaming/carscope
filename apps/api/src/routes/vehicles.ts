@@ -54,6 +54,11 @@ const VehicleSchema = Type.Object({
   })),
 });
 
+/** Id and name only: a search's criteria can say where the owner lives. */
+const DetailSchema = Type.Composite([VehicleSchema, Type.Object({
+  comparisonSearch: Type.Union([Type.Object({ id: Type.String(), name: Type.String() }), Type.Null()]),
+})]);
+
 const vehicles: FastifyPluginAsyncTypebox = async (app) => {
   const write = {
     onRequest: app.requireScope(SCOPE.write),
@@ -68,9 +73,12 @@ const vehicles: FastifyPluginAsyncTypebox = async (app) => {
   };
 
   app.get("/:id", {
-    schema: { params: IdParams, response: { 200: VehicleSchema, 404: ErrorSchema } },
+    schema: { params: IdParams, response: { 200: DetailSchema, 404: ErrorSchema } },
     preHandler: app.limitViewing,
-  }, async (req) => toVehicleDto(findFor(req, req.params.id)));
+  }, async (req) => {
+    const vehicle = findFor(req, req.params.id);
+    return { ...toVehicleDto(vehicle), comparisonSearch: app.market.searchHolding(app.searches.list(), vehicle) };
+  });
 
   app.delete("/:id", {
     schema: { params: IdParams, response: { 204: Type.Null(), 404: ErrorSchema } },

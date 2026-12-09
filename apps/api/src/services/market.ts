@@ -1,4 +1,5 @@
 import type { Period } from "@carscope/core";
+import type { SavedSearch } from "@carscope/collector";
 import {
   BODY, GEARBOX, SELLER, confidence, describe, priceDistribution, monthlySeries, priceFactor,
   relativeToMedian, comparisonSet, medianStay, COMPARISON, DEFAULT_WINDOW_MONTHS, LOW_MILEAGE_KM,
@@ -81,6 +82,14 @@ export class MarketService {
 
   constructor(vehicles: VehicleRepository) {
     this.#vehicles = vehicles;
+  }
+
+  /** The first of the searches that lists the car; an ended car counts in the list that shows ended ones. */
+  searchHolding(
+    searches: readonly SavedSearch[], car: { readonly id: string; readonly delistedAt: string | null },
+  ): { id: string; name: string } | null {
+    const found = searches.find((s) => this.#vehicles.holds(s.criteria, car.delistedAt === null, car.id));
+    return found === undefined ? null : { id: found.id, name: found.name };
   }
 
   report(criteria: Criteria, windowMonths = DEFAULT_WINDOW_MONTHS): MarketReport {

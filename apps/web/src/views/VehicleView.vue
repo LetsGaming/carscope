@@ -25,7 +25,7 @@ function toList(event: MouseEvent): void {
   else router.back();
 }
 const search = route.query["suche"];
-const { vehicle, history, market, marketNote, error } = useVehicle(
+const { vehicle, history, market, marketNote, chosenSearch, error } = useVehicle(
   String(route.params["id"]), typeof search === "string" && search !== "" ? search : null,
 );
 
@@ -74,7 +74,10 @@ const vsMedian = computed(() =>
           <PriceStrip
             v-if="scale && comparison" class="strip"
             :scale="scale" :comparison="comparison" :price="price" :first-price="firstPrice" />
-          <MarketLine v-if="market" :report="market" />
+          <template v-if="market">
+            <MarketLine :report="market" />
+            <p v-if="chosenSearch" class="dim chosen">Vergleich mit der gespeicherten Suche „{{ chosenSearch }}“.</p>
+          </template>
           <p v-else class="dim">{{ marketNote }}</p>
         </section>
 
@@ -155,6 +158,7 @@ p { margin: 0; }
 .price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s4); }
 .amount { font-size: var(--t5); font-weight: 600; }
 .strip { max-width: 30rem; }
+.chosen { overflow-wrap: anywhere; }
 .adverts { margin: 0; padding: 0; list-style: none; }
 .adverts li {
   display: grid; grid-template-columns: 9rem 7rem minmax(0, 1fr) auto; align-items: center;

@@ -4,15 +4,18 @@ import type { MarketReport } from "./types";
 
 const missing = (e: unknown): boolean => e instanceof ApiError && e.status === 404;
 
-/** One car and, when a saved search is named, the market it is compared with. */
+/**
+ * One car and the market it is compared with: the saved search the address names,
+ * else the first one that lists the car.
+ */
 export function useVehicle(id: string, searchId: string | null) {
   const vehicle = shallowRef<VehicleDetail | null>(null);
   const history = shallowRef<PriceSnapshot[]>([]);
   const market = shallowRef<MarketReport | null>(null);
   const error = ref<string | null>(null);
-  const marketNote = ref<string | null>(searchId === null
-    ? "Keine Vergleichsmenge gewählt. Den Marktvergleich zeigt diese Seite, wenn sie aus der Liste einer gespeicherten Suche geöffnet wird."
-    : "Marktvergleich lädt …");
+  const marketNote = ref<string | null>("Marktvergleich lädt …");
+  /** Named only where the page chose the search itself. */
+  const chosenSearch = ref<string | null>(null);
 
   async function loadCar(): Promise<void> {
     try {
@@ -22,10 +25,9 @@ export function useVehicle(id: string, searchId: string | null) {
     }
   }
 
-  async function loadMarket(): Promise<void> {
-    if (searchId === null) return;
+  async function loadMarket(from: string): Promise<void> {
     try {
-      market.value = await vehicleApi.searchMarket(searchId);
+      market.value = await vehicleApi.searchMarket(from);
       marketNote.value = null;
     } catch (e) {
       marketNote.value = missing(e)
@@ -34,7 +36,21 @@ export function useVehicle(id: string, searchId: string | null) {
     }
   }
 
-  onMounted(() => void Promise.all([loadCar(), loadMarket()]));
+  onMounted(async () => {
+    if (searchId !== null) {
+      await Promise.all([loadCar(), loadMarket(searchId)]);
+      return;
+    }
+    await loadCar();
+    if (vehicle.value === null) return;
+    const holding = vehicle.value.comparisonSearch;
+    if (holding === null) {
+      marketNote.value = "Kein Marktvergleich: Keine gespeicherte Suche enthält dieses Fahrzeug.";
+      return;
+    }
+    chosenSearch.value = holding.name;
+    await loadMarket(holding.id);
+  });
 
-  return { vehicle, history, market, marketNote, error };
+  return { vehicle, history, market, marketNote, chosenSearch, error };
 }
