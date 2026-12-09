@@ -104,6 +104,11 @@ result list does require every word. A search for "Nissan Skyline R34" therefore
 stores every Skyline the portal returned and lists the ones whose make, model,
 variant or advert title carry all three words.
 
+The collector's check tolerates one typo in a word of five or more letters (a
+seller's "Skylin"), so such an advert is stored. The SQL query does not, so a
+car that exists only as a typo'd advert is stored but missing from the result
+list until another portal's advert for it, with the correct spelling, joins it.
+
 A car's own model field has the last word. A Stagea advertised as "Skyline
 RB26" mentions the searched word in its title but is not a Skyline, so when the
 search names a model, the collector and the SQL query both require the car's
