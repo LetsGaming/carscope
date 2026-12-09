@@ -251,6 +251,33 @@ async function focusRun(browser, width) {
   await page.close();
 }
 
+/** The undo line takes the removed row's place, with the focus, inside the viewport. */
+async function undoRun(browser, width, cookie) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  await page.context().addCookies([cookie]);
+  const where = `undo ${width}`;
+  await page.goto(BASE, { waitUntil: "networkidle" });
+  const last = page.locator(".list article").last();
+  const before = await page.locator(".list article").nth(-2).getAttribute("data-car");
+  await last.locator(".remove").click();
+  await page.waitForTimeout(500);
+  const undo = await page.evaluate(() => {
+    const button = document.querySelector('[data-focus="undo-car"]');
+    const box = button?.getBoundingClientRect();
+    const line = button?.closest(".undo");
+    return {
+      focused: button !== null && document.activeElement === button,
+      inView: box !== undefined && box.top >= 0 && box.bottom <= innerHeight,
+      after: line?.previousElementSibling?.getAttribute("data-car") ?? null,
+      last: line !== null && line?.nextElementSibling === null,
+    };
+  });
+  if (!undo.focused) note("undo line has no focus", where);
+  if (!undo.inView) note("undo line is out of view", where);
+  if (undo.after !== before || !undo.last) note("undo line is not where the car was", where);
+  await page.close();
+}
+
 const failures = new Map();
 const note = (finding, where) => failures.set(finding, [...(failures.get(finding) ?? []), where]);
 const browser = await chromium.launch();
@@ -268,6 +295,15 @@ try {
     const server = await serve("many", `focus-${width}`);
     try {
       await focusRun(browser, width);
+    } finally {
+      server.kill();
+      await new Promise((done) => server.once("exit", done));
+    }
+  }
+  for (const width of [1440, 360]) {
+    const server = await serve("many", `list-${width}`);
+    try {
+      await undoRun(browser, width, await ownerCookie());
     } finally {
       server.kill();
       await new Promise((done) => server.once("exit", done));

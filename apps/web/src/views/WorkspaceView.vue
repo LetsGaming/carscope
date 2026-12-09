@@ -18,6 +18,7 @@ import type { Source } from "../lib/types";
 import { sourceState, summarise } from "../lib/sourceState";
 import { restoreFocus, sameItem } from "../lib/useFocus";
 import { priceScale } from "../lib/priceScale";
+import { pageCountOf, pageHolding, pageOf, withUndo } from "../lib/listPage";
 
 const ws = useWorkspace();
 const since = useLastVisit(ws.resultsSearchId);
@@ -69,17 +70,35 @@ const periods = computed(() => ws.market.value?.periods ?? []);
 
 /**
  * Rendering several hundred cards at once made the page heavy and buried the
- * market pane below an endless list. The page resets whenever the set changes,
- * so a refresh during collection never leaves the reader on a page that no
- * longer exists.
+ * market pane below an endless list. A new filter or search starts at page one;
+ * a refresh only moves the reader off a page that no longer exists.
  */
-const PAGE_SIZE = 24;
 const page = ref(1);
-const pageCount = computed(() => Math.max(1, Math.ceil(visible.value.length / PAGE_SIZE)));
-const paged = computed(() => visible.value.slice((page.value - 1) * PAGE_SIZE, page.value * PAGE_SIZE));
+/** Where the removed car stood among the visible ones. */
+const removedAt = ref(0);
+const lines = computed(() => withUndo(visible.value, ws.removed.value, removedAt.value));
+const pageCount = computed(() => pageCountOf(lines.value.length));
+const paged = computed(() => pageOf(lines.value, page.value));
 
-watch([() => visible.value.length, sort, onlyBelowMedian], () => { page.value = 1; });
-watch(pageCount, (count) => { if (page.value > count) page.value = count; });
+watch([sort, onlyBelowMedian, () => ws.scope.value], () => { page.value = 1; });
+watch([pageCount, () => ws.loading.value], ([count, loading]) => {
+  if (!loading && page.value > count) page.value = count;
+});
+
+function pickSearch(id: string): void {
+  page.value = 1;
+  void ws.select(id);
+}
+
+function runSearch(): void {
+  page.value = 1;
+  void ws.search();
+}
+
+function undoDelete(): void {
+  page.value = 1;
+  void ws.undoRemove();
+}
 
 const enabled = computed(() => sources.value.filter((s) => s.enabled));
 const allFailed = computed(() =>
@@ -107,6 +126,7 @@ const savedName = computed(() =>
   ws.searches.value.find((s) => s.id === ws.activeId.value)?.name ?? null);
 
 function create(): void {
+  page.value = 1;
   ws.reset();
   void ws.refresh();
   void restoreFocus('[data-focus="query"]');
@@ -158,7 +178,9 @@ function closeQueue(): void {
 }
 
 async function hide(id: string): Promise<void> {
+  const at = visible.value.findIndex((r) => r.id === id);
   await ws.hideResult(id);
+  if (ws.removed.value?.id === id) removedAt.value = at;
   await restoreFocus('[data-focus="undo-car"]');
 }
 
@@ -167,7 +189,7 @@ async function undoHide(): Promise<void> {
   await ws.undoHide();
   await nextTick();
   const index = visible.value.findIndex((r) => r.id === id);
-  if (index >= 0) page.value = Math.floor(index / PAGE_SIZE) + 1;
+  if (index >= 0) page.value = pageHolding(index);
   await restoreFocus(`[data-car="${id ?? ""}"] h3 a`, '[data-focus="list"]');
 }
 
@@ -258,14 +280,14 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
       :current-count="ws.market.value?.activeCount ?? null"
       :saved-name="savedName" :deleted-name="ws.deleting.value?.name ?? null"
       :owner="owner" :sent="ws.sent.value"
-      @select="ws.select" @remove="ws.remove" @create="create" @save="ws.save" @undo="ws.undoRemove" />
+      @select="pickSearch" @remove="ws.remove" @create="create" @save="ws.save" @undo="undoDelete" />
 
     <main>
       <FilterBar
         v-model="ws.criteria.value"
         :loading="ws.loading.value"
         :collecting="ws.collecting.value"
-        @search="ws.search" />
+        @search="runSearch" />
 
       <p v-if="ws.error.value" class="err" role="alert">{{ ws.error.value }}</p>
 
@@ -324,18 +346,13 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
       </div>
 
       <section id="inhalt" tabindex="-1" aria-label="Angebotsliste">
-        <p v-if="ws.removed.value" class="undo" role="status">
-          Entfernt: {{ [ws.removed.value.make, ws.removed.value.model].join(" ") }}
-          ({{ ws.removed.value.sources.join(", ") }}).
-          <button type="button" class="link" data-focus="undo-car" @click="undoHide">Rückgängig</button>
-        </p>
         <!--
           Only while there is nothing to show. Replacing a populated list with a
           loading line unmounts every row, and a collection run refreshes about
           once a second, so the page jumped back to the top each time.
         -->
-        <p v-if="ws.loading.value && visible.length === 0" class="empty">Lädt …</p>
-        <p v-else-if="visible.length === 0" class="empty">
+        <p v-if="ws.loading.value && lines.length === 0" class="empty">Lädt …</p>
+        <p v-else-if="lines.length === 0" class="empty">
           <template v-if="enabled.length === 0">
             Keine Quelle ist aktiv.<template v-if="owner"> Oben unter „Quellen“ mindestens ein Portal einschalten.</template>
           </template>
@@ -347,10 +364,16 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
           </template>
         </p>
         <div v-else class="list">
-          <ResultRow
-            v-for="r in paged" :key="r.id" :result="r" :comparison="comparison" :scale="scale" :owner="owner"
-            :mark="changeMark(r, since)" :search-id="ws.resultsSearchId.value"
-            @remove="hide" />
+          <template v-for="{ car, removed } in paged" :key="car.id">
+            <p v-if="removed" class="undo" role="status">
+              Entfernt: {{ [car.make, car.model].join(" ") }} ({{ car.sources.join(", ") }}).
+              <button type="button" class="link" data-focus="undo-car" @click="undoHide">Rückgängig</button>
+            </p>
+            <ResultRow
+              v-else :result="car" :comparison="comparison" :scale="scale" :owner="owner"
+              :mark="changeMark(car, since)" :search-id="ws.resultsSearchId.value"
+              @remove="hide" />
+          </template>
         </div>
         <nav v-if="pageCount > 1" class="pager" aria-label="Seiten">
           <button type="button" class="btn" :aria-disabled="page === 1" @click="turn(-1)">Zurück</button>
@@ -393,7 +416,7 @@ h2 { margin: 0 auto 0 0; font-size: var(--t3); font-weight: 600; }
 .check, .sort { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--target); }
 .check input { accent-color: var(--signal); }
 select { padding: 0 var(--s2); border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg); }
-.undo { margin: 0; padding: var(--s2) var(--s5); background: var(--sunk); }
+.undo { margin: 0; padding: var(--s3); border-bottom: 1px solid var(--rule); background: var(--sunk); }
 .list { padding: 0 var(--s5) var(--s6); }
 .pager { display: flex; justify-content: center; align-items: center; gap: var(--s4); padding-bottom: var(--s6); }
 @media (max-width: 34rem) {
