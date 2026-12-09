@@ -71,7 +71,7 @@ const age = computed(() => {
 
     <p class="price">
       <span :id="priceId" class="amount">{{ eur(result.price) }}</span>
-      <span v-if="result.vsMedian !== null" :class="result.vsMedian < 0 ? 'under' : 'over'">
+      <span v-if="result.vsMedian !== null" class="deviation" :class="result.vsMedian < 0 ? 'under' : 'over'">
         {{ pct(result.vsMedian) }} zum Median
       </span>
       <span v-if="change !== 0" class="dim">
@@ -119,6 +119,7 @@ p { margin: 0; }
 .where { font-size: var(--t1); color: var(--ink-2); }
 .price { display: grid; justify-items: end; font-family: var(--figures); font-size: var(--t1); }
 .amount { font-size: var(--t4); font-weight: 600; line-height: 1.2; }
+.deviation { font-size: var(--t2); }
 
 @media (max-width: 64rem) {
   .row {
@@ -132,10 +133,17 @@ p { margin: 0; }
 }
 @media (max-width: 34rem) {
   .row, .row.owned {
-    grid-template-columns: 6rem minmax(0, 1fr);
-    grid-template-areas: "photo price" "car car" "scale scale";
-    gap: var(--s2) var(--s3);
+    grid-template-columns: 6rem minmax(0, 1fr) auto;
+    grid-template-areas: "photo price price" "title title title" "data data data" "where where where" "scale scale scale";
+    gap: 0 var(--s3);
   }
-  .row.owned { grid-template-areas: "photo price" "car car" "scale scale" "remove remove"; }
+  /* "Entfernen" shares the line of place and portal, so the car's lines join the row's grid. */
+  .row.owned { grid-template-areas: "photo price price" "title title title" "data data data" "where where remove" "scale scale scale"; }
+  .car { display: contents; }
+  h3 { grid-area: title; margin-top: var(--s2); }
+  .data { grid-area: data; }
+  .where { grid-area: where; min-width: 0; align-self: center; }
+  .scale { margin-top: var(--s2); }
+  .remove { align-self: center; }
 }
 </style>

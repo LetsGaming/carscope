@@ -14,8 +14,8 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const WIDTHS = [360, 544, 1024, 1440];
 const SCENARIOS = ["few", "empty", "many"];
 const ROLES = ["visitor", "owner"];
-// docs/design.md, "Budgets (12 results)". FEW holds 4 active cars; "twelve" adds 8.
-const BUDGET = { firstCar: { 1440: 280, 360: 420 }, pageHeight: { 1440: 1600 }, tabs: 2 };
+// docs/design.md, "Budgets (12 results)": the first car stays 8px inside its budget.
+const BUDGET = { firstCar: { 1440: 272, 360: 412 }, pageHeight: { 1440: 1600 }, tabs: 2 };
 // A visit 20 days old, so the saved search "s1" shows change marks.
 const LAST_VISIT = JSON.stringify({ visitAt: new Date(Date.now() - 20 * 86_400_000).toISOString(), since: null });
 const OWNER_PASSWORD = randomBytes(32).toString("base64url");
@@ -103,19 +103,26 @@ const inspect = () => {
   return [...found];
 };
 
-async function budgets(browser, role, cookie) {
+/** "twelve" is a first visit; "notices" a return to a search that leaves cars out for two reasons. */
+async function budgets(browser, scenario, role, cookie) {
   for (const width of [1440, 360]) {
     const page = await browser.newPage({ viewport: { width, height: 900 } });
     if (cookie) await page.context().addCookies([cookie]);
-    const where = `budget ${role} ${width}`;
+    const returning = scenario === "notices";
+    if (returning) await page.addInitScript((visit) => localStorage.setItem("carscope.visit.s1", visit), LAST_VISIT);
+    const where = `budget ${scenario} ${role} ${width}`;
     await page.goto(BASE, { waitUntil: "networkidle" });
     await page.evaluate(() => document.fonts.ready);
     const measured = await page.evaluate(() => ({
       cars: document.querySelectorAll("article").length,
+      notices: document.querySelectorAll(".left-out > p").length,
+      changes: document.querySelector(".changes") !== null,
+      about: document.querySelector("header .about") !== null,
+      warning: document.querySelector(".market .over") !== null,
       firstCar: Math.round((document.querySelector("article")?.getBoundingClientRect().top ?? Infinity) + scrollY),
       pageHeight: document.documentElement.scrollHeight,
     }));
-    if (shots) await page.screenshot({ path: join(shots, `twelve-${role}-${width}.png`), fullPage: true });
+    if (shots) await page.screenshot({ path: join(shots, `${scenario}-${role}-${width}.png`), fullPage: true });
     // Tab to the skip link, follow it, then Tab until the focus is in the first car.
     await page.keyboard.press("Tab");
     await page.keyboard.press("Enter");
@@ -127,6 +134,10 @@ async function budgets(browser, role, cookie) {
     }
     console.log(`${where}: ${measured.cars} cars, first at y=${measured.firstCar}, height ${measured.pageHeight}, ${tabs} tabs`);
     if (measured.cars !== 12) note("budget run does not show 12 cars", where);
+    if (measured.notices !== (returning ? 2 : 1) || measured.changes !== returning
+      || measured.about !== (role === "visitor") || !measured.warning) {
+      note("budget run does not show the state it measures", where);
+    }
     if (measured.firstCar > BUDGET.firstCar[width]) note(`budget first car over ${BUDGET.firstCar[width]}px`, where);
     if (measured.pageHeight > (BUDGET.pageHeight[width] ?? Infinity)) note(`budget page height over ${BUDGET.pageHeight[width]}px`, where);
     if (tabs > BUDGET.tabs) note(`budget over ${BUDGET.tabs} tabs to the first car`, where);
@@ -356,13 +367,15 @@ const failures = new Map();
 const note = (finding, where) => failures.set(finding, [...(failures.get(finding) ?? []), where]);
 const browser = await chromium.launch();
 try {
-  for (const role of ROLES) {
-    const server = await serve("twelve", role);
-    try {
-      await budgets(browser, role, role === "owner" ? await ownerCookie() : null);
-    } finally {
-      server.kill();
-      await new Promise((done) => server.once("exit", done));
+  for (const scenario of ["twelve", "notices"]) {
+    for (const role of ROLES) {
+      const server = await serve(scenario, role);
+      try {
+        await budgets(browser, scenario, role, role === "owner" ? await ownerCookie() : null);
+      } finally {
+        server.kill();
+        await new Promise((done) => server.once("exit", done));
+      }
     }
   }
   for (const width of [1440, 360]) {

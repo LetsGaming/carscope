@@ -133,7 +133,7 @@ li.on { border-bottom-color: var(--signal); font-weight: 600; }
 .sent, .undo { flex-basis: 100%; margin: 0; }
 p { margin: 0; }
 @media (max-width: 34rem) {
-  .searches { padding: var(--s1) var(--s4); }
+  .searches { padding: 0 var(--s4); }
   .toggle { display: inline-block; max-width: 100%; min-width: 0; text-align: left; overflow-wrap: anywhere; }
   .body { display: none; }
   .body.open { display: flex; flex-basis: 100%; flex-direction: column; align-items: flex-start; gap: var(--s2); }

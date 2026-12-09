@@ -104,4 +104,6 @@ colour, size or spacing values outside `tokens.css`.
 | Page height at 1440 | 2667px | 1600px |
 | Tab presses to the first car, with skip link | 41 | 2 |
 
-`npm run a11y` measures all four, for a visitor and for the owner.
+`npm run a11y` measures all four, for a visitor and for the owner, on a first
+visit and on a return with two kinds of left-out adverts and a change count. The
+first car stays at least 8px inside its budget (272 / 412px).

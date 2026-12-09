@@ -356,7 +356,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
         </p>
         <HeldList v-if="owner && ws.showHeld.value" id="held" :results="ws.heldResults.value" @release="release" />
         <p v-if="unknown > 0">
-          {{ unknown }} ohne Angabe zu Leistung, Erstzulassung oder Kilometerstand, für die die Suche einen Bereich setzt.
+          {{ unknown }} ohne Angabe zu einem Filter (Leistung, EZ, km).
         </p>
         <p v-if="excluded > 0">
           {{ excluded }} gespeicherte {{ excluded === 1 ? "Anzeige passt" : "Anzeigen passen" }} nicht zum Suchtext „{{ ws.criteria.value.text }}“.
@@ -487,6 +487,11 @@ select { padding: 0 var(--s2); border: 1px solid var(--edge); border-radius: var
   .left-out { display: block; }
   .left-out p { display: inline; margin-right: var(--s2); }
   .view-toggle { display: inline-flex; }
+  .app { row-gap: 0; }
+  /* The change count wraps under the heading, so the view toggle keeps its place beside both. */
+  .toolbar { padding-top: 0; padding-bottom: 0; }
+  .head { flex: 1 1 0; min-width: 0; padding: var(--s1) 0; line-height: 1.3; }
+  .changes { font-size: var(--t1); }
   .view { display: none; }
   .view.open { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); }
 }

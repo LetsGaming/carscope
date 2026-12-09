@@ -44,10 +44,14 @@ function daysBetween(from: number, to: number): number {
   return Math.round((midnight(to) - midnight(from)) / DAY_MS);
 }
 
-function sinceDay(days: number): string {
+/** A date from two days on: a count of days would disagree with the elapsed time in the source list. */
+function sinceDay(then: number, now: number): string {
+  const days = daysBetween(then, now);
   if (days <= 0) return "seit heute";
-  return days === 1 ? "seit gestern" : `seit ${String(days)} Tagen`;
+  return days === 1 ? "seit gestern" : `seit ${DAY_AND_MONTH.format(then)}`;
 }
+
+const DAY_AND_MONTH = new Intl.DateTimeFormat("de-DE", { day: "2-digit", month: "2-digit" });
 
 /**
  * The portals whose stored adverts may be out of date; null when there are none.
@@ -59,7 +63,7 @@ export function staleNotice(
 ): string | null {
   const old = sources.filter((s) => ["failed", "stale"].includes(sourceState(s, now)));
   const dated = old.flatMap((s) =>
-    s.lastOkAt === null ? [] : [`${s.label} ${sinceDay(daysBetween(Date.parse(s.lastOkAt), now))}`]);
+    s.lastOkAt === null ? [] : [`${s.label} ${sinceDay(Date.parse(s.lastOkAt), now)}`]);
   const never = old.filter((s) => s.lastOkAt === null).map((s) => s.label);
   const parts = [
     dated.length === 0 ? null : `ohne neue Daten von ${dated.join(", ")}`,

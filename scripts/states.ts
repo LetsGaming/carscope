@@ -6,7 +6,7 @@ import { openDatabase, transaction } from "../apps/api/src/db/index.ts";
 import { SubmissionRepository } from "../apps/api/src/repositories/submissions.ts";
 
 /** Throwaway databases that force the states the UI has to show. */
-export const SCENARIOS = ["empty", "few", "twelve", "many"] as const;
+export const SCENARIOS = ["empty", "few", "twelve", "notices", "many"] as const;
 /** The longest name the form accepts, without a place to break. Sorts last. */
 const UNBROKEN_NAME = "Z".padEnd(80, "w");
 
@@ -24,6 +24,10 @@ const now = Date.now();
 const ago = (days: number): string => new Date(now - days * DAY_MS).toISOString();
 
 const criteria: Criteria = { ...EMPTY_CRITERIA, make: "Nissan", model: "Skyline" };
+/** The scenarios the layout budgets are measured in. */
+const budgeted = scenario === "twelve" || scenario === "notices";
+// A mileage range leaves out the car without a mileage, which adds the second notice.
+const first: Criteria = scenario === "notices" ? { ...criteria, mileageKm: { min: null, max: 2_000_000 } } : criteria;
 const search = db.prepare("INSERT INTO searches (id, name, criteria, created_at, updated_at) VALUES (?,?,?,?,?)");
 const vehicle = db.prepare(`
   INSERT INTO vehicles (id, make, model, variant, first_registration, mileage_km, power_w, gearbox,
@@ -89,15 +93,18 @@ const generated = (n: number): readonly Car[] =>
   }));
 
 transaction(db, () => {
-  search.run("s1", "Skyline R34", JSON.stringify(criteria), ago(300), ago(0));
+  search.run("s1", "Skyline R34", JSON.stringify(first), ago(300), ago(0));
   search.run("s2", "Stagea Kombi mit sehr langem Namen für die Seitenleiste", JSON.stringify({ ...criteria, model: "Stagea" }), ago(100), ago(0));
-  // Not in "twelve": its layout budgets are set for two searches.
-  if (scenario !== "twelve") {
+  // The layout budgets are set for two searches.
+  if (!budgeted) {
     search.run("s3", UNBROKEN_NAME, JSON.stringify(criteria), ago(50), ago(0));
   }
 
   const cars = scenario === "empty" ? [] : scenario === "few" ? FEW
-    : scenario === "twelve" ? [...FEW, ...generated(8)] : [...FEW, ...generated(200)];
+    : scenario === "twelve" ? [...FEW, ...generated(8)]
+    // One more car makes up for the one the range leaves out; the held one states its mileage to stay counted.
+    : scenario === "notices" ? [...FEW, ...generated(9), { variant: "GT-T", city: "Kiel", seenDays: 5, held: "wanted", mileageKm: 90_000, portals: { kleinanzeigen: [[5, 123] as const] } }]
+    : [...FEW, ...generated(200)];
   cars.forEach((car, i) => add(`car-${String(i)}`, car));
 
   // mock: fresh. kleinanzeigen: stale. autoscout24: failed after a good run. autouncle: never run.
@@ -114,7 +121,7 @@ transaction(db, () => {
 
 // What the owner finds in the review queue.
 const submissions = new SubmissionRepository(db);
-if (scenario !== "twelve") submissions.add(UNBROKEN_NAME, { ...criteria, markets: ["AT"] });
+if (!budgeted) submissions.add(UNBROKEN_NAME, { ...criteria, markets: ["AT"] });
 submissions.add("Silvia S15", { ...EMPTY_CRITERIA, make: "Nissan", model: "Silvia" });
 submissions.add("Vorschlag mit einem sehr langen Namen für die schmale Ansicht", { ...criteria, markets: ["DE", "AT"] });
 
