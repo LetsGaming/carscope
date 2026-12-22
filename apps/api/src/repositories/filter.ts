@@ -1,6 +1,6 @@
 import {
-  HOLD, MODEL_FAMILY_MIN_CHARS, PLACEHOLDER_PRICE_BELOW_EUR, TYPO_MIN_LENGTH, compactName, modelTerms, psToWatt,
-  searchWords, type Criteria, type Period,
+  HOLD, MODEL_FAMILY_MIN_CHARS, PLACEHOLDER_PRICE_BELOW_EUR, modelTerms, nameSpellings, psToWatt,
+  searchWords, toleratesTypo, type Criteria, type Period,
 } from "@carscope/core";
 import { makeSpellings, splitMakeModel } from "@carscope/collector";
 import type { SqlRow } from "../db/index.ts";
@@ -97,8 +97,7 @@ export function textClause(word: string): { sql: string; params: Param[] } {
   // A word that carries a digit is one name however it is spaced: "MX 5" and
   // "S 2000" are found by "mx5" and "s2000". A word of letters alone is not
   // squeezed, or "gti" would be found in "GT Individual".
-  const squeezedWord = /\d/.test(word) ? compactName(word) : "";
-  const squeezed = squeezedWord === "" ? [] : likePatterns(squeezedWord);
+  const squeezed = /\d/.test(word) ? nameSpellings(word).filter((s) => s !== "").flatMap(likePatterns) : [];
 
   // A make is the same make however it is written: "VW" finds a Volkswagen.
   const makes = makeSpellings(word);
@@ -152,7 +151,7 @@ function likePatterns(word: string): string[] {
   const patterns = new Set([around(letters)]);
   // A longer word is not a model name. The cap keeps a hostile query string from
   // growing the OR chain past what SQLite parses (expression depth 1000).
-  if (letters.length >= TYPO_MIN_LENGTH && letters.length <= TYPO_MAX_LENGTH) {
+  if (toleratesTypo(word) && letters.length <= TYPO_MAX_LENGTH) {
     letters.forEach((_, i) => {
       patterns.add(around(letters.filter((__, j) => j !== i)));
       patterns.add(around(letters.map((l, j) => (j === i ? "_" : l))));

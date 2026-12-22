@@ -43,6 +43,13 @@ test("a model filed under its family, or written with its generation, is that mo
   assert.equal(containsName("Golfplatz in der Nähe", "Golf"), false);
 });
 
+test("a coupé or a convertible carries a C in its code and is still that model; all-wheel drive is another one", () => {
+  assert.equal(containsName("BMW 330 Ci Cabrio", "330i"), true);
+  assert.equal(containsName("BMW e46 330Ci individual", "330i"), true);
+  assert.equal(containsName("BMW 330 330xi touring", "330i"), false);
+  assert.equal(containsName("BMW 330 330d Touring", "330i"), false);
+});
+
 test("letters alone are never joined into a name", () => {
   assert.equal(containsName("Golf GT Individual", "GTI"), false);
   assert.equal(containsName("330 C i Edition", "330ci"), true);

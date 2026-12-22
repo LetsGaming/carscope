@@ -281,7 +281,7 @@
    "live": true
   },
   "autoscout24:7490ddd0-2e00-4395-9f50-3e9725045bd1": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c55",
    "live": true
   },
@@ -321,7 +321,7 @@
    "live": true
   },
   "autoscout24:8f45f163-a316-435c-8411-b6a341b4c828": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c62",
    "live": true
   },
@@ -354,7 +354,7 @@
    "matches": "yes",
    "car": "c67",
    "live": true,
-   "doubt": "330 Ci (coupe or convertible name of the 330i). Counted as a match."
+   "doubt": "330 Ci. Counted as a match (user decision of 22 Dec 2026)."
   },
   "autoscout24:ec025eee-76b5-4cf2-a2ff-70449973a8f2": {
    "matches": "yes",
@@ -362,7 +362,7 @@
    "live": true
   },
   "autoscout24:481a6941-6b7f-4efe-8eba-483ea15ed9e8": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c69",
    "live": true
   },
@@ -464,14 +464,12 @@
   "autoscout24:7ca80ee8-2e72-4b64-a341-8f3cd2637974": {
    "matches": "yes",
    "car": "c89",
-   "live": true,
-   "doubt": "330 Ci. Counted as a match."
+   "live": true
   },
   "autoscout24:a6d3f7f3-268e-4457-a076-bdcb0e05fd5e": {
    "matches": "yes",
    "car": "c90",
-   "live": true,
-   "doubt": "330 Ci. Counted as a match."
+   "live": true
   },
   "autoscout24:426b8fee-0f29-4272-93f6-7947d12685c8": {
    "matches": "yes",
@@ -496,8 +494,7 @@
   "autoscout24:9f2455d6-1e5e-48fa-9dfc-a8f0486d72c3": {
    "matches": "yes",
    "car": "c95",
-   "live": true,
-   "doubt": "330 Ci. Counted as a match."
+   "live": true
   },
   "autoscout24:413d3e21-ff37-4ed4-bc9a-0b0ccae306ed": {
    "matches": "yes",
@@ -3360,10 +3357,9 @@
    "live": true
   },
   "autouncle:103811098": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c630",
-   "live": true,
-   "doubt": "330 XI (all-wheel drive). Counted as a match for 330i."
+   "live": true
   },
   "autouncle:103150702": {
    "matches": "no",
@@ -7336,7 +7332,7 @@
    "live": true
   },
   "autoscout24:634586cd-3e84-4f7d-9f08-775fbe6b5c4c": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c630",
    "live": true
   },
@@ -7661,7 +7657,7 @@
    "live": true
   },
   "autoscout24:5be356e0-8685-430a-b3f1-c4686f1c8c88": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c1434",
    "live": true
   },
@@ -7676,7 +7672,7 @@
    "live": true
   },
   "autoscout24:354b8137-b36d-4cf5-baf7-0343a435e578": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c1437",
    "live": true
   },
@@ -7856,7 +7852,7 @@
    "live": true
   },
   "autoscout24:a627c0b5-11ca-4c27-b5fb-b5908024a994": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c1469",
    "live": true
   },
@@ -7866,7 +7862,7 @@
    "live": true
   },
   "autoscout24:4e6ddded-e84c-4820-b326-bf63c4506249": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c1471",
    "live": true
   },
@@ -8041,7 +8037,7 @@
    "live": true
   },
   "autoscout24:0a15e925-73bc-4136-b13f-bf02fdfc6779": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c1504",
    "live": true
   },
@@ -8206,7 +8202,7 @@
    "live": true
   },
   "autoscout24:89f5d64d-15d1-4d08-a814-49c97919fee2": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c1536",
    "live": true
   },
@@ -8396,7 +8392,7 @@
    "live": true
   },
   "autoscout24:eb280ba7-4f5e-4709-9be6-ff3ed6fb9a11": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c1564",
    "live": true
   },
@@ -8481,7 +8477,7 @@
    "live": true
   },
   "autoscout24:cd4c900d-899e-464c-abea-9e5702cecfa7": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c1576",
    "live": true
   },
@@ -8806,7 +8802,7 @@
    "live": true
   },
   "autoscout24:9ea2551a-d76c-4afe-a9a0-b795e3761272": {
-   "matches": "yes",
+   "matches": "no",
    "car": "c1616",
    "live": true
   },

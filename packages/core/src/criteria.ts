@@ -158,6 +158,19 @@ export const MODEL_ALIASES: Readonly<Record<string, readonly string[]>> = {
 /** Letters and digits only, so "S 2000", "S-2000" and "s2000" are one name. */
 export const compactName = (text: string): string => textTokens(text).join("");
 
+const CODE_WITH_ENGINE_LETTER = /^(\d{3})([id])$/;
+
+/**
+ * The ways one model code is written. BMW puts a C into the code of a coupé or a
+ * convertible, so a 330Ci is a 330i and a 330Cd a 330d. An X for all-wheel
+ * drive makes another model and is not a spelling.
+ */
+export function nameSpellings(name: string): string[] {
+  const whole = compactName(name);
+  const code = CODE_WITH_ENGINE_LETTER.exec(whole);
+  return code === null ? [whole] : [whole, `${code[1] ?? ""}c${code[2] ?? ""}`];
+}
+
 /** How many neighbouring words may spell one name: "C 200", "MX 5", "330 C i". */
 const NAME_WINDOW = 3;
 
@@ -167,8 +180,9 @@ const NAME_WINDOW = 3;
  * must be a word of its own: joined words would find "GTI" in "GT Individual".
  */
 export function containsName(haystack: string, name: string): boolean {
-  const wanted = compactName(name);
+  const [wanted = "", ...others] = nameSpellings(name);
   if (wanted === "") return true;
+  if (others.some((other) => containsName(haystack, other))) return true;
   const tokens = textTokens(haystack);
   const widest = /\d/.test(wanted) ? NAME_WINDOW : 1;
   for (let start = 0; start < tokens.length; start += 1) {
@@ -235,6 +249,11 @@ export function matchesText(haystack: string, tokens: readonly string[]): boolea
   return tokens.every((token) => hay.includes(token) || words.some((w) => sameWord(w, token)));
 }
 
+const HAS_DIGIT = /\d/;
+
+/** Whether a word may be found one typo away: long enough, and a word rather than a code. */
+export const toleratesTypo = (word: string): boolean => word.length >= TYPO_MIN_LENGTH && !HAS_DIGIT.test(word);
+
 /** Shortest word that may differ by one typo; shorter ones are other words (r32 and r33). */
 export const TYPO_MIN_LENGTH = 5;
 
@@ -242,6 +261,8 @@ export const TYPO_MIN_LENGTH = 5;
 function sameWord(a: string, b: string): boolean {
   if (a === b) return true;
   if (a.length < TYPO_MIN_LENGTH || b.length < TYPO_MIN_LENGTH) return false;
+  // A code is exact: 330xi and 330ci, S2000 and S3000 are one letter apart and different cars.
+  if (HAS_DIGIT.test(a) || HAS_DIGIT.test(b)) return false;
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;
