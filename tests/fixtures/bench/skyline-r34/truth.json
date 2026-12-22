@@ -1,0 +1,507 @@
+{
+ "adverts": {
+  "autouncle:231551475": {
+   "matches": "no",
+   "car": "c1",
+   "live": true
+  },
+  "autouncle:230234514": {
+   "matches": "no",
+   "car": "c2",
+   "live": true
+  },
+  "autouncle:231135059": {
+   "matches": "yes",
+   "car": "c3",
+   "live": true
+  },
+  "autouncle:230005144": {
+   "matches": "no",
+   "car": "c4",
+   "live": true
+  },
+  "autouncle:231551458": {
+   "matches": "no",
+   "car": "c5",
+   "live": true
+  },
+  "autouncle:230762877": {
+   "matches": "no",
+   "car": "c6",
+   "live": true
+  },
+  "autouncle:231447651": {
+   "matches": "no",
+   "car": "c7",
+   "live": true
+  },
+  "autouncle:229720598": {
+   "matches": "yes",
+   "car": "c8",
+   "live": true
+  },
+  "autouncle:231274506": {
+   "matches": "yes",
+   "car": "c9",
+   "live": true
+  },
+  "autouncle:231251100": {
+   "matches": "no",
+   "car": "c10",
+   "live": true
+  },
+  "autouncle:224946622": {
+   "matches": "no",
+   "car": "c11",
+   "live": true
+  },
+  "autouncle:230858197": {
+   "matches": "no",
+   "car": "c12",
+   "live": true
+  },
+  "autouncle:213378673": {
+   "matches": "no",
+   "car": "c13",
+   "live": true
+  },
+  "autouncle:230598710": {
+   "matches": "no",
+   "car": "c14",
+   "live": true
+  },
+  "autouncle:226251157": {
+   "matches": "no",
+   "car": "c15",
+   "live": true
+  },
+  "autouncle:229670665": {
+   "matches": "yes",
+   "car": "c16",
+   "live": true
+  },
+  "autouncle:228510151": {
+   "matches": "yes",
+   "car": "c17",
+   "live": true
+  },
+  "autouncle:225012624": {
+   "matches": "yes",
+   "car": "c18",
+   "live": true
+  },
+  "autouncle:222492320": {
+   "matches": "no",
+   "car": "c19",
+   "live": true
+  },
+  "autouncle:221221719": {
+   "matches": "no",
+   "car": "c20",
+   "live": true
+  },
+  "autouncle:216889527": {
+   "matches": "yes",
+   "car": "c21",
+   "live": true
+  },
+  "autouncle:231595491": {
+   "matches": "yes",
+   "car": "c22",
+   "live": true
+  },
+  "autouncle:231428033": {
+   "matches": "yes",
+   "car": "c23",
+   "live": true
+  },
+  "autouncle:229475741": {
+   "matches": "yes",
+   "car": "c24",
+   "live": true
+  },
+  "autouncle:229382757": {
+   "matches": "no",
+   "car": "c25",
+   "live": true
+  },
+  "kleinanzeigen:3562811585": {
+   "matches": "yes",
+   "car": "c8",
+   "live": true
+  },
+  "kleinanzeigen:3542882173": {
+   "matches": "yes",
+   "car": "c24",
+   "live": true
+  },
+  "kleinanzeigen:3601354788": {
+   "matches": "held",
+   "car": "c26",
+   "live": true
+  },
+  "kleinanzeigen:3597317563": {
+   "matches": "yes",
+   "car": "c22",
+   "live": true
+  },
+  "kleinanzeigen:3593579109": {
+   "matches": "yes",
+   "car": "c27",
+   "live": true
+  },
+  "kleinanzeigen:3592642709": {
+   "matches": "yes",
+   "car": "c9",
+   "live": true
+  },
+  "kleinanzeigen:3561434310": {
+   "matches": "yes",
+   "car": "c16",
+   "live": true
+  },
+  "kleinanzeigen:3588929275": {
+   "matches": "yes",
+   "car": "c3",
+   "live": true
+  },
+  "kleinanzeigen:3479688471": {
+   "matches": "yes",
+   "car": "c18",
+   "live": true
+  },
+  "autoscout24:70554fa0-33d0-408d-8320-3284421118cc": {
+   "matches": "yes",
+   "car": "c24",
+   "live": true
+  },
+  "autoscout24:4980f599-f00e-4e25-90f9-08a01d86ef78": {
+   "matches": "no",
+   "car": "c25",
+   "live": true
+  },
+  "autoscout24:c3675355-c615-4287-b198-0bbf6732d1f0": {
+   "matches": "no",
+   "car": "c28",
+   "live": true
+  },
+  "autoscout24:eec906b9-c5ef-4324-94ca-d8284808807b": {
+   "matches": "no",
+   "car": "c29",
+   "live": true
+  },
+  "autoscout24:e62679c1-f7b0-40e9-81fb-c396dedd9eb3": {
+   "matches": "no",
+   "car": "c30",
+   "live": true
+  },
+  "autoscout24:50deefec-9db3-4f99-9403-6baa70306cec": {
+   "matches": "no",
+   "car": "c31",
+   "live": true
+  },
+  "autoscout24:41a5c378-95d5-4b97-8d5e-5bf5a3917589": {
+   "matches": "no",
+   "car": "c32",
+   "live": true
+  },
+  "autoscout24:cefa6c6a-2735-437b-9d3f-b5eeae2c3508": {
+   "matches": "yes",
+   "car": "c33",
+   "live": true
+  },
+  "autoscout24:83156fcf-2643-4022-a279-bb2a598f21a2": {
+   "matches": "no",
+   "car": "c15",
+   "live": true
+  },
+  "autoscout24:cefde547-8f93-4ab9-b67a-a85e26a0ac19": {
+   "matches": "yes",
+   "car": "c23",
+   "live": true
+  },
+  "autoscout24:5db34c8f-2b6e-48d4-b7c9-528d56b31c8b": {
+   "matches": "yes",
+   "car": "c17",
+   "live": true
+  },
+  "autoscout24:59071852-ad03-413c-ba37-b7b8a98061c7": {
+   "matches": "no",
+   "car": "c34",
+   "live": true
+  },
+  "autoscout24:c3ecb93e-7740-430e-86e3-9ebdd8ea91ed": {
+   "matches": "yes",
+   "car": "c35",
+   "live": true,
+   "doubt": "Title GTT/GTR 480hp, registered 1998-06. Labelled R34 because GTT is an R34 trim."
+  },
+  "autoscout24:91d1fd44-318c-48a8-824e-3ff0dc1a20b7": {
+   "matches": "no",
+   "car": "c36",
+   "live": true
+  },
+  "autoscout24:f6c9e0a1-c0fc-449b-a6bc-14a66ed5791d": {
+   "matches": "no",
+   "car": "c37",
+   "live": true
+  },
+  "autoscout24:0320dca7-57f1-4fde-aa3d-65d8c61782d7": {
+   "matches": "no",
+   "car": "c38",
+   "live": true
+  },
+  "autouncle:100211604": {
+   "matches": "yes",
+   "car": "c39",
+   "live": true
+  },
+  "autouncle:104011487": {
+   "matches": "no",
+   "car": "c40",
+   "live": true
+  },
+  "autouncle:103923700": {
+   "matches": "no",
+   "car": "c41",
+   "live": true
+  },
+  "autouncle:103784042": {
+   "matches": "no",
+   "car": "c42",
+   "live": true
+  },
+  "autouncle:103621206": {
+   "matches": "no",
+   "car": "c43",
+   "live": true
+  },
+  "autouncle:101699418": {
+   "matches": "no",
+   "car": "c44",
+   "live": true
+  },
+  "autouncle:102136132": {
+   "matches": "no",
+   "car": "c45",
+   "live": true
+  },
+  "autouncle:95589458": {
+   "matches": "yes",
+   "car": "c46",
+   "live": true
+  },
+  "autouncle:99288635": {
+   "matches": "no",
+   "car": "c47",
+   "live": true
+  },
+  "autouncle:27268703": {
+   "matches": "yes",
+   "car": "c48",
+   "live": true
+  },
+  "autouncle:35949357": {
+   "matches": "no",
+   "car": "c49",
+   "live": true
+  },
+  "autoscout24:d2c189b1-db3b-44b5-b27c-76b4934a8cab": {
+   "matches": "yes",
+   "car": "c50",
+   "live": true,
+   "doubt": "Same dealer, title and price as 1384b8a9, mileage 61314 vs 96047 km. Labelled as two cars."
+  },
+  "autoscout24:1384b8a9-f785-4f6a-a16e-9797ea870889": {
+   "matches": "yes",
+   "car": "c51",
+   "live": true,
+   "doubt": "Same dealer, title and price as d2c189b1, mileage 96047 vs 61314 km. Labelled as two cars."
+  },
+  "autoscout24:d463ad95-ec92-4ec1-92d5-99654609e3bc": {
+   "matches": "no",
+   "car": "c52",
+   "live": true
+  },
+  "autoscout24:2d0146c7-1b53-4545-abf6-22e52946bce1": {
+   "matches": "no",
+   "car": "c53",
+   "live": true
+  },
+  "autoscout24:c48b1a53-bb97-486c-bad9-0e72c6473f37": {
+   "matches": "yes",
+   "car": "c54",
+   "live": true
+  },
+  "autoscout24:64225199-d12d-4a5e-aff2-7587ae4b14e9": {
+   "matches": "no",
+   "car": "c55",
+   "live": true
+  },
+  "autoscout24:7081e82b-8bae-4b1b-bc1e-d25d3b062d3c": {
+   "matches": "no",
+   "car": "c56",
+   "live": true
+  },
+  "autoscout24:c7253f7c-310a-41cb-be52-4738180f0f76": {
+   "matches": "no",
+   "car": "c57",
+   "live": true
+  },
+  "autoscout24:2d2cf595-5bab-439c-8ddd-3dc800c81a8c": {
+   "matches": "no",
+   "car": "c58",
+   "live": true
+  },
+  "autoscout24:6e91e151-d7be-4fac-809a-a3dea77b9d28": {
+   "matches": "no",
+   "car": "c59",
+   "live": true
+  },
+  "autoscout24:469d2b73-8c01-46e6-9d44-7d0366f0e95c": {
+   "matches": "no",
+   "car": "c60",
+   "live": true
+  },
+  "autoscout24:b991c016-c7fc-4c2b-beb4-f13de134cc14": {
+   "matches": "no",
+   "car": "c61",
+   "live": true
+  },
+  "autoscout24:373a7906-6cbe-4521-a798-b9bab40050e0": {
+   "matches": "yes",
+   "car": "c62",
+   "live": true
+  },
+  "autouncle:8420587": {
+   "matches": "held",
+   "car": "c63",
+   "live": true
+  },
+  "autouncle:8228053": {
+   "matches": "held",
+   "car": "c64",
+   "live": true
+  },
+  "autouncle:8227853": {
+   "matches": "held",
+   "car": "c65",
+   "live": true
+  },
+  "autouncle:7526019": {
+   "matches": "held",
+   "car": "c66",
+   "live": true
+  },
+  "autoscout24:dadf092c-46e1-43e3-8116-ac75465a5602": {
+   "matches": "no",
+   "car": "c41",
+   "live": true
+  },
+  "autoscout24:fe3a271c-5472-4d13-a3df-93bb41e9ca38": {
+   "matches": "no",
+   "car": "c45",
+   "live": true
+  },
+  "autoscout24:661da991-c910-4ada-8228-8816b21bac68": {
+   "matches": "no",
+   "car": "c40",
+   "live": true
+  },
+  "autoscout24:c45389d0-3461-4166-baef-81d6c42286ba": {
+   "matches": "no",
+   "car": "c43",
+   "live": true
+  },
+  "autoscout24:7df28b0a-6e97-4b82-87b0-686cd85a39ea": {
+   "matches": "yes",
+   "car": "c39",
+   "live": true
+  },
+  "autoscout24:b5fa4f9b-50a9-46e3-baa5-76da340d5d52": {
+   "matches": "no",
+   "car": "c42",
+   "live": true
+  },
+  "autoscout24:fa861792-3b47-4c46-8190-996d7472d70f": {
+   "matches": "no",
+   "car": "c44",
+   "live": true
+  },
+  "autoscout24:46511d07-c33e-464c-a63f-1aa0b432b95b": {
+   "matches": "no",
+   "car": "c47",
+   "live": true
+  },
+  "autoscout24:2884fef8-7c8c-498b-a84a-d3a51c630c04": {
+   "matches": "yes",
+   "car": "c67",
+   "live": true
+  },
+  "autoscout24:1d04b632-9486-4d7c-a4bc-493379abc19b": {
+   "matches": "yes",
+   "car": "c68",
+   "live": true
+  },
+  "autoscout24:b25cb268-487b-49dd-b30a-746528c55131": {
+   "matches": "no",
+   "car": "c69",
+   "live": true
+  },
+  "autoscout24:d7ec7755-532b-462b-bcd8-a93a3baa4d30": {
+   "matches": "yes",
+   "car": "c70",
+   "live": true
+  },
+  "autoscout24:ae99afa2-8a99-49ed-ac18-fe8e04656c62": {
+   "matches": "no",
+   "car": "c71",
+   "live": true
+  },
+  "autoscout24:109ab3b8-2fca-4eec-97cc-233197ab3189": {
+   "matches": "no",
+   "car": "c49",
+   "live": true
+  },
+  "autoscout24:e2fbaa37-bdf1-4c41-8a48-e214329659d5": {
+   "matches": "yes",
+   "car": "c48",
+   "live": true
+  },
+  "autoscout24:9cee193b-a0ac-4eb8-9af0-2d2ec2f76ffb": {
+   "matches": "no",
+   "car": "c72",
+   "live": true
+  },
+  "autoscout24:c9383031-2868-46ae-9459-3e6b87647833": {
+   "matches": "yes",
+   "car": "c73",
+   "live": true
+  },
+  "autoscout24:bdba5905-6c98-4510-9d25-8d642c43ad19": {
+   "matches": "yes",
+   "car": "c74",
+   "live": true
+  },
+  "autoscout24:9b007bd3-bff4-4aa6-893f-1fc0a76697c2": {
+   "matches": "yes",
+   "car": "c75",
+   "live": true
+  },
+  "autoscout24:044da56b-4355-4be6-a12d-f6174dbc54eb": {
+   "matches": "no",
+   "car": "c76",
+   "live": true
+  },
+  "autoscout24:3bc16970-c532-4140-8ecc-c987c99c00a9": {
+   "matches": "no",
+   "car": "c77",
+   "live": true
+  },
+  "autoscout24:a867e631-4cc2-4d82-9f89-a7db4fbc0056": {
+   "matches": "no",
+   "car": "c78",
+   "live": true
+  }
+ }
+}
