@@ -33,8 +33,9 @@ export class SqliteCollectorStore implements CollectorStore {
     adapter: SourceAdapter,
     observedAt: string,
     searchId: string,
+    market?: Market,
   ): void {
-    this.#vehicles.upsertListing(vehicleId, raw, adapter, observedAt, searchId);
+    this.#vehicles.upsertListing(vehicleId, raw, adapter, observedAt, searchId, market);
   }
 
   recordPrice(snapshot: PriceSnapshot): void {

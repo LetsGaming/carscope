@@ -145,6 +145,8 @@ export interface PriceSnapshot {
   readonly baseAmount: number;
   readonly rate: number;
   readonly sourceId: string;
+  /** The advert that stated this price, where the caller knows it. */
+  readonly sourceListingId?: string;
 }
 
 export interface PricedListing extends Listing {

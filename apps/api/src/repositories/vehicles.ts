@@ -101,6 +101,26 @@ function nameWords(title: string): string[] {
     .filter((w) => w !== "");
 }
 
+/**
+ * How an advert's car is named. Settled once, on the way in, so one portal
+ * shouting does not put the same car in the list twice over in two spellings.
+ * The identity key case-folds anyway, so this changes what is read, not what is
+ * matched.
+ */
+function settledName(raw: RawListing): { make: string; model: string; variant: string | null } {
+  const a = raw.attributes;
+  const titled = splitMakeModel({ ...EMPTY_CRITERIA, text: raw.title });
+  // "Golf 6 GTI" under a portal's make filter: the make is known, and the model is the first word.
+  const guess = titled.make === null && a.make
+    ? splitMakeModel({ ...EMPTY_CRITERIA, text: `${a.make} ${raw.title}` })
+    : titled.make === null ? titled : { ...titled, model: wordsAfterMake(raw.title, titled.make)?.[0] ?? titled.model };
+  const named = nameWords(raw.title);
+  const make = displayName(a.make ?? guess.make ?? named[0] ?? "unknown");
+  const model = displayName(a.model ?? guess.model ?? named.slice(1, 2).join(" ") ?? "unknown");
+  const bare = variantWithoutName(a.variant, make, model);
+  return { make, model, variant: bare === null ? null : displayName(bare) };
+}
+
 /** A car for sale beats an ended one; between equals the later sighting wins. */
 function isFresher(a: VehicleRow, b: VehicleRow): boolean {
   const aLive = a.delisted_at === null;
@@ -370,19 +390,7 @@ export class VehicleRepository {
     }
 
     const a = raw.attributes;
-    // Settled once, on the way in, so one portal shouting does not put the same
-    // car in the list twice over in two spellings. The identity key case-folds
-    // anyway, so this changes what is read, not what is matched.
-    const titled = splitMakeModel({ ...EMPTY_CRITERIA, text: raw.title });
-    // "Golf 6 GTI" under a portal's make filter: the make is known, and the model is the first word.
-    const guess = titled.make === null && a.make
-      ? splitMakeModel({ ...EMPTY_CRITERIA, text: `${a.make} ${raw.title}` })
-      : titled.make === null ? titled : { ...titled, model: wordsAfterMake(raw.title, titled.make)?.[0] ?? titled.model };
-    const named = nameWords(raw.title);
-    const make = displayName(a.make ?? guess.make ?? named[0] ?? "unknown");
-    const model = displayName(a.model ?? guess.model ?? named.slice(1, 2).join(" ") ?? "unknown");
-    const bare = variantWithoutName(a.variant, make, model);
-    const variant = bare === null ? null : displayName(bare);
+    const { make, model, variant } = settledName(raw);
     const key = identityKey({
       make, model,
       firstRegistration: a.firstRegistration ?? null,
@@ -466,6 +474,7 @@ export class VehicleRepository {
     adapter: SourceAdapter,
     now: string,
     searchId?: string,
+    market?: Market,
   ): void {
     this.#db.prepare(`
       INSERT INTO listings (id, vehicle_id, source_id, source_listing_id, url, title, first_seen_at, last_seen_at)
@@ -479,6 +488,7 @@ export class VehicleRepository {
       randomUUID(), vehicleId, adapter.id,
       raw.sourceListingId, raw.url, raw.title, now, now,
     );
+    this.#recordFacts(vehicleId, raw, adapter, now, market);
     if (searchId !== undefined) {
       this.#db.prepare(`
         INSERT INTO listing_searches (listing_id, search_id)
@@ -490,11 +500,52 @@ export class VehicleRepository {
   }
 
   /**
+   * What this advert itself states, kept apart from what its car has gathered
+   * from all its adverts. A value the advert does not state stays as it was, so
+   * a list page read after a detail page does not forget what the detail page said.
+   */
+  #recordFacts(vehicleId: string, raw: RawListing, adapter: SourceAdapter, now: string, market?: Market): void {
+    const a = raw.attributes;
+    const { make, model, variant } = settledName(raw);
+    const stands = a.market ?? market ?? toMarket(this.#require(vehicleId).market);
+    this.#db.prepare(`
+      INSERT INTO listing_facts (
+        listing_id, make, model, variant, first_registration, mileage_km, power_w, gearbox,
+        seller_type, seller_name, market, postal_code, city, inherited, updated_at
+      )
+      SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ? FROM listings WHERE source_id = ? AND source_listing_id = ?
+      ON CONFLICT (listing_id) DO UPDATE SET
+        make = excluded.make, model = excluded.model,
+        variant = COALESCE(excluded.variant, CASE WHEN inherited = 1 THEN NULL ELSE variant END),
+        first_registration = COALESCE(excluded.first_registration, CASE WHEN inherited = 1 THEN NULL ELSE first_registration END),
+        mileage_km = COALESCE(excluded.mileage_km, CASE WHEN inherited = 1 THEN NULL ELSE mileage_km END),
+        power_w = COALESCE(excluded.power_w, CASE WHEN inherited = 1 THEN NULL ELSE power_w END),
+        gearbox = COALESCE(excluded.gearbox, CASE WHEN inherited = 1 THEN NULL ELSE gearbox END),
+        seller_type = COALESCE(excluded.seller_type, CASE WHEN inherited = 1 THEN NULL ELSE seller_type END),
+        seller_name = COALESCE(excluded.seller_name, CASE WHEN inherited = 1 THEN NULL ELSE seller_name END),
+        market = excluded.market,
+        postal_code = COALESCE(excluded.postal_code, CASE WHEN inherited = 1 THEN NULL ELSE postal_code END),
+        city = COALESCE(excluded.city, CASE WHEN inherited = 1 THEN NULL ELSE city END),
+        inherited = 0, updated_at = excluded.updated_at
+    `).run(
+      make, model, variant, a.firstRegistration ?? null, a.mileageKm ?? null, a.powerW ?? null, a.gearbox ?? null,
+      a.sellerType ?? null, a.sellerName ?? null, stands ?? adapter.markets[0] ?? "DE", a.postalCode ?? null, a.city ?? null,
+      now, adapter.id, raw.sourceListingId,
+    );
+  }
+
+  /**
    * A price is stored when it changes, plus one row that says when it was last
    * confirmed. A car seen every three hours for two months at one price is two
    * rows, not five hundred, and the history chart still reaches the last sighting.
    */
   recordPrice(s: PriceSnapshot): void {
+    if (s.sourceListingId !== undefined) {
+      this.#db.prepare(`
+        UPDATE listing_facts SET price_base = ?, price_at = ?
+        WHERE listing_id = (SELECT id FROM listings WHERE source_id = ? AND source_listing_id = ?)
+      `).run(s.baseAmount, s.observedAt, s.sourceId, s.sourceListingId);
+    }
     // A card that states no price arrives as 0. It must not become the latest price
     // of a car another advert already prices: the car would drop out of the lists.
     if (s.baseAmount < PLACEHOLDER_PRICE_BELOW_EUR && this.#hasRealPrice(s.vehicleId)) {

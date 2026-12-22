@@ -207,7 +207,7 @@ async function collectMarket(
 
       // Recorded before anything slow: between creating a vehicle and giving it
       // a listing, it looks abandoned to the delisting sweep.
-      deps.store.upsertListing(resolved.vehicle.id, raw, adapter, observedAt, search.id);
+      deps.store.upsertListing(resolved.vehicle.id, raw, adapter, observedAt, search.id, ctx.market);
       const money = convert(raw.price, adapter.currency, deps.options.rateToBase(raw.currency));
       deps.store.recordPrice({
         vehicleId: resolved.vehicle.id,
@@ -217,6 +217,7 @@ async function collectMarket(
         baseAmount: money.baseAmount,
         rate: money.rate,
         sourceId: adapter.id,
+        sourceListingId: raw.sourceListingId,
       });
       seenIds.push(raw.sourceListingId);
       deps.onStored?.(adapter.id);

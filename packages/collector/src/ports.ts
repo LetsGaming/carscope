@@ -23,6 +23,8 @@ export interface CollectorStore {
     adapter: SourceAdapter,
     observedAt: string,
     searchId: string,
+    /** The country the advert was found under, for an advert that does not state one. */
+    market?: Market,
   ): void;
   recordPrice(snapshot: PriceSnapshot): void;
   markDelisted(
