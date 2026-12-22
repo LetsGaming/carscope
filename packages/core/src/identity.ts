@@ -78,7 +78,7 @@ export function isCertainMatch(a: MatchInput, b: MatchInput): boolean {
   return (
     normaliseName(a.make) === normaliseName(b.make)
     && a.mileageKm !== null && a.mileageKm === b.mileageKm
-    && a.priceBase === b.priceBase
+    && a.priceBase === b.priceBase && !priceIsUnknown(a)
     && compatibleRegistration(a.firstRegistration, b.firstRegistration)
     // Two new cars of one make at one list price are common. Only the place tells them apart.
     && (a.mileageKm >= NEW_CAR_BELOW_KM || samePlace(a, b))
@@ -120,6 +120,8 @@ export function isAttributeMatch(a: MatchInput, b: MatchInput): boolean {
   if (Math.abs(a.powerW - b.powerW) > ATTRIBUTE_POWER_W) return false;
   if (a.mileageKm === null || b.mileageKm === null) return false;
   if (Math.abs(a.mileageKm - b.mileageKm) > ATTRIBUTE_MILEAGE_KM) return false;
+  // A price that is not stated is not a price both adverts agree on.
+  if (priceIsUnknown(a) || priceIsUnknown(b)) return false;
   // Rounding explains a few kilometres on one car. It does not move the car to another town,
   // and among new cars the tolerances fit every car of the model.
   if (placesConflict(a, b)) return false;
@@ -155,6 +157,9 @@ export const SPARSE_KNOWN_ATTRIBUTES = 1;
 
 export function isSamePlaceMatch(a: MatchInput, b: MatchInput): boolean {
   if (!sameSeller(a, b) || a.mileageKm === null || b.mileageKm === null) return false;
+  // Below a thousand kilometres the odometer tells nothing apart: new cars in one town are a
+  // dealer's stock. Only an advert that says the same thing word for word is the same car.
+  if (Math.min(a.mileageKm, b.mileageKm) < NEW_CAR_BELOW_KM && !saysTheSame(a, b)) return false;
   if (Math.abs(a.mileageKm - b.mileageKm) > Math.max(a.mileageKm, b.mileageKm) * PLACE_MILEAGE_SHARE) {
     return false;
   }
@@ -252,6 +257,13 @@ function sharedSpecificWords(a: MatchInput, b: MatchInput): number {
   const left = (a.titles ?? [a.title]).map((t) => specificWords(t, a));
   const right = (b.titles ?? [b.title]).map((t) => specificWords(t, b));
   return Math.max(0, ...left.flatMap((l) => right.map((r) => [...l].filter((w) => r.has(w)).length)));
+}
+
+/** Some title of each car names it with exactly the same specific words, and there are some. */
+function saysTheSame(a: MatchInput, b: MatchInput): boolean {
+  const left = (a.titles ?? [a.title]).map((t) => specificWords(t, a));
+  const right = (b.titles ?? [b.title]).map((t) => specificWords(t, b));
+  return left.some((l) => l.size > 0 && right.some((r) => r.size === l.size && [...l].every((w) => r.has(w))));
 }
 
 const textTokensOf = (text: string): string[] => normaliseName(text).split(" ").filter(Boolean);

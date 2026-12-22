@@ -36,7 +36,7 @@ export interface HoldInput {
 }
 
 /** "[Suche] Nissan Skyline", "Gesuch: ...", "Ankauf ..." as the start of a title. */
-const WANTED_TITLE = /^\W*(?:such(?:e|en)|gesuch|ankauf|wir\s+kaufen)\b/i;
+const WANTED_TITLE = /^\W*(?:auf\s+de[rm]\s+)?(?:such(?:e|en)|gesuch|ankauf|wir\s+kaufen)\b/i;
 /** The same words as the first part of a Kleinanzeigen URL slug. */
 const WANTED_SLUG = /\/s-anzeige\/-?(?:suche|suchen|gesuch|ankauf)-/i;
 const WANTED_DESCRIPTION_START = /^\W*(?:ankauf|wir\s+kaufen)\b/i;

@@ -119,6 +119,23 @@ export function textClause(word: string): { sql: string; params: Param[] } {
 }
 
 const NAME = "v.make || ' ' || v.model || ' ' || COALESCE(v.variant, '')";
+
+const CODE = /^([a-z]{1,3})(\d{1,3})$/;
+
+/**
+ * Whether a car's name or a title carries a code of the same shape as the word:
+ * the same letters and as many digits. Null when the word is no such code.
+ */
+function siblingCode(word: string): { sql: string; params: Param[] } | null {
+  const shape = CODE.exec(word.toLowerCase());
+  if (shape === null) return null;
+  const pattern = `*[^a-z0-9]${shape[1] ?? ""}${"[0-9]".repeat((shape[2] ?? "").length)}[^a-z0-9]*`;
+  const padded = (column: string): string => `' ' || lower(${column}) || ' '`;
+  return {
+    sql: `(${padded(NAME)} GLOB ? OR EXISTS (SELECT 1 FROM listings l WHERE l.vehicle_id = v.id AND ${padded("l.title")} GLOB ?))`,
+    params: [pattern, pattern],
+  };
+}
 /** Without the separators people put into a model name. */
 const squeeze = (column: string): string => `replace(replace(replace(${column}, ' ', ''), '-', ''), '.', '')`;
 
@@ -177,8 +194,11 @@ export function buildFilter(
       // The word names a period, so a car built in it counts even when the
       // advert never says the word. Cars that do say it still match, whatever
       // their registration year, so this only ever adds.
-      clauses.push(`(${said.sql} OR (${YEAR} BETWEEN ? AND ?))`);
-      params.push(...said.params, period.fromYear, period.toYear);
+      // A car that names another code of the same kind (an R33 in a search for the R34)
+      // says which period it is from, and it is not this one.
+      const sibling = siblingCode(word);
+      clauses.push(`(${said.sql} OR ((${YEAR} BETWEEN ? AND ?)${sibling === null ? "" : ` AND NOT ${sibling.sql}`}))`);
+      params.push(...said.params, period.fromYear, period.toYear, ...(sibling?.params ?? []));
     }
   }
 

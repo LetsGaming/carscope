@@ -43,7 +43,7 @@ const SELLER: Readonly<Record<string, string>> = { private: "privat", dealer: "g
 const range = (min: number | null, max: number | null): string => `${min ?? ""},${max ?? ""}`;
 
 /** Buyers' adverts that the portal files as offers despite `anzeige:angebote`. */
-const WANTED_TITLE = /^\s*\[?(suche|gesuch|ankauf)\b/i;
+const WANTED_TITLE = /^\s*\[?(?:auf\s+de[rm]\s+)?(suche|gesuch|ankauf)\b/i;
 
 export const kleinanzeigen: SourceAdapter = {
   id: "kleinanzeigen",
