@@ -1,5 +1,5 @@
 import {
-  CRITERION, CURRENCY, MARKET, HOUR_MS, ok, err, failure, FAILURE,
+  CRITERION, CURRENCY, MARKET, HOUR_MS, compactName, ok, err, failure, FAILURE,
   type Criteria, type ListPage, type RawListing, type RequestSpec,
   type Result, type SourceAdapter,
 } from "@carscope/core";
@@ -8,7 +8,7 @@ import {
   attribute, blocksBy, extractDescription, germanNumber, imageUrls,
   parsePlace, postedAt, powerLabelToWatt, registrationToIso, visibleText,
 } from "../text.ts";
-import { normaliseMake, splitMakeModel } from "./make-model.ts";
+import { anotherModelLeads, makeLabel, normaliseMake, offersName, splitMakeModel } from "./make-model.ts";
 
 const ORIGIN = "https://www.kleinanzeigen.de";
 /** Kleinanzeigen moved its images off the shared classifieds CDN onto its own. */
@@ -91,7 +91,13 @@ export const kleinanzeigen: SourceAdapter = {
     return { url: [BASE, ...segments, tail].join("/") };
   },
 
-  parseList(body: string): Result<ListPage> {
+  parseList(body: string, spec: RequestSpec): Result<ListPage> {
+    // The make is a filter of the portal itself, so every card has it although no card prints it.
+    const asked = /autos\.marke_s:([a-z0-9_-]+)/.exec(spec.url)?.[1];
+    const make = asked === undefined ? null : makeLabel(asked);
+    // The model filter is the seller's own choice and is wrong often enough (a Stagea filed as a
+    // Skyline), so it only counts when the title names that model as the car on offer.
+    const askedModel = /autos\.model_s:([a-z0-9_-]+)/.exec(spec.url)?.[1] ?? null;
     const articles = blocksBy(body, /<article[^>]*\bdata-adid="\d+"/g);
     if (articles.length === 0) {
       return err(failure(FAILURE.parse, "no data-adid articles in kleinanzeigen list page"));
@@ -99,6 +105,9 @@ export const kleinanzeigen: SourceAdapter = {
     const galleries = galleriesFrom(body);
     const listings = articles
       .flatMap(toRawListing)
+      .map((listing) => (make === null ? listing : { ...listing, attributes: { ...listing.attributes, make } }))
+      .map((listing) => (askedModel === null || !titleOffers(listing.title, make, askedModel)
+        ? listing : { ...listing, attributes: { ...listing.attributes, model: modelLabel(askedModel) } }))
       .filter((listing) => !WANTED_TITLE.test(listing.title))
       // A top advert is listed twice on one page.
       .filter((listing, i, all) => all.findIndex((l) => l.sourceListingId === listing.sourceListingId) === i)
@@ -278,3 +287,14 @@ function toRawListing(article: string): RawListing[] {
     },
   }];
 }
+
+const titleOffers = (title: string, make: string | null, model: string): boolean =>
+  offersName(title, [compactName(model)]) && !anotherModelLeads(title, make, [compactName(model)]);
+
+/** "golf" is Golf, "mx-5" is MX-5, "330i" stays as it is. */
+function modelLabel(slugged: string): string {
+  const letters = slugged.replace(/[^a-z]/g, "");
+  if (/\d/.test(slugged) && letters.length <= SHORT_CODE_LETTERS) return slugged.toUpperCase();
+  return slugged.charAt(0).toUpperCase() + slugged.slice(1);
+}
+const SHORT_CODE_LETTERS = 2;

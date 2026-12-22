@@ -198,7 +198,7 @@
   "kleinanzeigen:3605864532"
  ],
  "missed": 23,
- "wronglyListed": 0,
- "falseMerges": 5,
- "falseSplits": 1
+ "wronglyListedShare": 0,
+ "falseMergeShare": 0.02631578947368421,
+ "falseSplitShare": 0.010256410256410256
 }

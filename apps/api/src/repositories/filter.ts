@@ -1,5 +1,8 @@
-import { HOLD, PLACEHOLDER_PRICE_BELOW_EUR, TYPO_MIN_LENGTH, modelTerms, psToWatt, searchWords, type Criteria, type Period } from "@carscope/core";
-import { splitMakeModel } from "@carscope/collector";
+import {
+  HOLD, MODEL_FAMILY_MIN_CHARS, PLACEHOLDER_PRICE_BELOW_EUR, TYPO_MIN_LENGTH, compactName, modelTerms, psToWatt,
+  searchWords, type Criteria, type Period,
+} from "@carscope/core";
+import { makeSpellings, splitMakeModel } from "@carscope/collector";
 import type { SqlRow } from "../db/index.ts";
 
 export interface ResultRow extends SqlRow {
@@ -88,16 +91,36 @@ const YEAR ="CAST(substr(v.first_registration, 1, 4) AS INTEGER)";
  */
 export function textClause(word: string): { sql: string; params: Param[] } {
   const patterns = likePatterns(word);
-  const name = patterns.map(() => "v.make || ' ' || v.model || ' ' || COALESCE(v.variant, '') LIKE ? ESCAPE '\\'").join(" OR ");
-  const title = patterns.map(() => "l.title LIKE ? ESCAPE '\\'").join(" OR ");
+  const anyOf = (column: string, count: number): string =>
+    Array.from({ length: count }, () => `${column} LIKE ? ESCAPE '\\'`).join(" OR ");
+
+  // A word that carries a digit is one name however it is spaced: "MX 5" and
+  // "S 2000" are found by "mx5" and "s2000". A word of letters alone is not
+  // squeezed, or "gti" would be found in "GT Individual".
+  const squeezedWord = /\d/.test(word) ? compactName(word) : "";
+  const squeezed = squeezedWord === "" ? [] : likePatterns(squeezedWord);
+
+  // A make is the same make however it is written: "VW" finds a Volkswagen.
+  const makes = makeSpellings(word);
+  const make = makes.length === 0 ? "" : `OR replace(lower(v.make), ' ', '-') IN (${makes.map(() => "?").join(",")})`;
+
   return {
     sql: `(
-      ${name}
-      OR EXISTS (SELECT 1 FROM listings l WHERE l.vehicle_id = v.id AND (${title}))
+      ${anyOf(NAME, patterns.length)}
+      ${squeezed.length === 0 ? "" : `OR ${anyOf(squeeze(NAME), squeezed.length)}`}
+      ${make}
+      OR EXISTS (SELECT 1 FROM listings l WHERE l.vehicle_id = v.id AND (
+        ${anyOf("l.title", patterns.length)}
+        ${squeezed.length === 0 ? "" : `OR ${anyOf(squeeze("l.title"), squeezed.length)}`}
+      ))
     )`,
-    params: [...patterns, ...patterns],
+    params: [...patterns, ...squeezed, ...makes, ...patterns, ...squeezed],
   };
 }
+
+const NAME = "v.make || ' ' || v.model || ' ' || COALESCE(v.variant, '')";
+/** Without the separators people put into a model name. */
+const squeeze = (column: string): string => `replace(replace(replace(${column}, ' ', ''), '-', ''), '.', '')`;
 
 const TYPO_MAX_LENGTH = 20;
 
@@ -168,9 +191,18 @@ export function buildFilter(
   const searchedModel = splitMakeModel(c).model;
   const terms = searchedModel === null ? [] : modelTerms(searchedModel);
   if (terms.length > 0) {
+    // The model field agrees when it holds the searched name, when one name opens
+    // the other (a 330i filed under "330"), or when it holds no model at all but
+    // a generation code read from a title ("E46"), and the advert names the model.
     const patterns = terms.flatMap(likePatterns);
-    clauses.push(`(${patterns.map(() => "v.model LIKE ? ESCAPE '\\'").join(" OR ")})`);
-    params.push(...patterns);
+    const model = squeeze("v.model");
+    const named = terms.map(textClause);
+    clauses.push(`(
+      ${patterns.map(() => `${model} LIKE ? ESCAPE '\\'`).join(" OR ")}
+      OR (length(${model}) >= ${String(MODEL_FAMILY_MIN_CHARS)} AND (${terms.map(() => `? LIKE ${model} || '%'`).join(" OR ")}))
+      OR (v.model GLOB '*[0-9]*' AND (${named.map((n) => n.sql).join(" OR ")}))
+    )`);
+    params.push(...patterns, ...terms, ...named.flatMap((n) => n.params));
   }
 
   // A car that does not state a value cannot be placed in a range. Strictly it is

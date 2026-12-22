@@ -34,7 +34,7 @@
   "kleinanzeigen:3597317563"
  ],
  "missed": 6,
- "wronglyListed": 4,
- "falseMerges": 0,
- "falseSplits": 8
+ "wronglyListedShare": 0.1111111111111111,
+ "falseMergeShare": 0,
+ "falseSplitShare": 0.10256410256410256
 }

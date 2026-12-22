@@ -11,7 +11,7 @@
   "kleinanzeigen:3605866403"
  ],
  "missed": 101,
- "wronglyListed": 0,
- "falseMerges": 0,
- "falseSplits": 0
+ "wronglyListedShare": 0,
+ "falseMergeShare": 0,
+ "falseSplitShare": 0
 }

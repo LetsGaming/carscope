@@ -80,7 +80,18 @@ export function isCertainMatch(a: MatchInput, b: MatchInput): boolean {
     && a.mileageKm !== null && a.mileageKm === b.mileageKm
     && a.priceBase === b.priceBase
     && compatibleRegistration(a.firstRegistration, b.firstRegistration)
+    // Two new cars of one make at one list price are common. Only the place tells them apart.
+    && (a.mileageKm >= NEW_CAR_BELOW_KM || samePlace(a, b))
   );
+}
+
+/** Below this a car has only been moved around the yard: its odometer says nothing about which car it is. */
+export const NEW_CAR_BELOW_KM = 1_000;
+
+/** Both adverts say where the car stands, and it is not the same place. */
+function placesConflict(a: MatchInput, b: MatchInput): boolean {
+  const placed = (v: MatchInput): boolean => !!v.postalCode || !!v.city;
+  return placed(a) && placed(b) && !samePlace(a, b);
 }
 
 /**
@@ -109,6 +120,11 @@ export function isAttributeMatch(a: MatchInput, b: MatchInput): boolean {
   if (Math.abs(a.powerW - b.powerW) > ATTRIBUTE_POWER_W) return false;
   if (a.mileageKm === null || b.mileageKm === null) return false;
   if (Math.abs(a.mileageKm - b.mileageKm) > ATTRIBUTE_MILEAGE_KM) return false;
+  // Rounding explains a few kilometres on one car. It does not move the car to another town,
+  // and among new cars the tolerances fit every car of the model.
+  if (placesConflict(a, b)) return false;
+  const isNew = Math.min(a.mileageKm, b.mileageKm) < NEW_CAR_BELOW_KM;
+  if (isNew && (a.priceBase !== b.priceBase || a.mileageKm !== b.mileageKm)) return false;
   const spread = Math.abs(a.priceBase - b.priceBase) / Math.max(a.priceBase, b.priceBase, 1);
   if (spread > ATTRIBUTE_PRICE_SPREAD) return false;
   return registrationsClose(a.firstRegistration, b.firstRegistration);

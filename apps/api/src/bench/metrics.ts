@@ -137,10 +137,18 @@ export interface Baseline {
   /** Matching adverts the search listed. None of them may be lost. */
   readonly correct: readonly string[];
   readonly missed: number;
-  readonly wronglyListed: number;
-  readonly falseMerges: number;
-  readonly falseSplits: number;
+  /** Shares, because a search that lists more adverts has more to get wrong. */
+  readonly wronglyListedShare: number;
+  readonly falseMergeShare: number;
+  readonly falseSplitShare: number;
 }
+
+/** The shares a baseline holds, of one score. */
+export const shares = (s: Score): Pick<Baseline, "wronglyListedShare" | "falseMergeShare" | "falseSplitShare"> => ({
+  wronglyListedShare: share(s.wronglyListed.length, s.wanted - s.missed.length + s.wronglyListed.length),
+  falseMergeShare: share(s.falseMerges.length, s.vehicles),
+  falseSplitShare: share(s.falseSplits.length, s.cars),
+});
 
 export const correctlyListed = (truth: Truth, s: Score): string[] => {
   const missed = new Set(s.missed);
@@ -150,9 +158,7 @@ export const correctlyListed = (truth: Truth, s: Score): string[] => {
 export const baselineOf = (truth: Truth, s: Score): Baseline => ({
   correct: correctlyListed(truth, s),
   missed: s.missed.length,
-  wronglyListed: s.wronglyListed.length,
-  falseMerges: s.falseMerges.length,
-  falseSplits: s.falseSplits.length,
+  ...shares(s),
 });
 
 export function readBaseline(path: string): Baseline | null {
@@ -161,13 +167,13 @@ export function readBaseline(path: string): Baseline | null {
   if (!isRecord(parsed)) return null;
   const correct = parsed["correct"];
   const missed = asNumber(parsed["missed"]);
-  const wronglyListed = asNumber(parsed["wronglyListed"]);
-  const falseMerges = asNumber(parsed["falseMerges"]);
-  const falseSplits = asNumber(parsed["falseSplits"]);
-  if (!Array.isArray(correct) || missed === null || wronglyListed === null || falseMerges === null || falseSplits === null) return null;
+  const wronglyListedShare = asNumber(parsed["wronglyListedShare"]);
+  const falseMergeShare = asNumber(parsed["falseMergeShare"]);
+  const falseSplitShare = asNumber(parsed["falseSplitShare"]);
+  if (!Array.isArray(correct) || missed === null || wronglyListedShare === null || falseMergeShare === null || falseSplitShare === null) return null;
   return {
     correct: correct.flatMap((key: unknown) => (typeof key === "string" ? [key] : [])),
-    missed, wronglyListed, falseMerges, falseSplits,
+    missed, wronglyListedShare, falseMergeShare, falseSplitShare,
   };
 }
 

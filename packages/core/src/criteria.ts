@@ -155,9 +155,43 @@ export const MODEL_ALIASES: Readonly<Record<string, readonly string[]>> = {
   skyline: ["r32", "r33", "r34"],
 };
 
-/** The searched model's tokens plus every alias of them, in both directions. */
+/** Letters and digits only, so "S 2000", "S-2000" and "s2000" are one name. */
+export const compactName = (text: string): string => textTokens(text).join("");
+
+/** How many neighbouring words may spell one name: "C 200", "MX 5", "330 C i". */
+const NAME_WINDOW = 3;
+
+/**
+ * Whether a name stands in a text. A name that carries a digit is found however
+ * it is spaced, by reading neighbouring words as one. A name of letters alone
+ * must be a word of its own: joined words would find "GTI" in "GT Individual".
+ */
+export function containsName(haystack: string, name: string): boolean {
+  const wanted = compactName(name);
+  if (wanted === "") return true;
+  const tokens = textTokens(haystack);
+  const widest = /\d/.test(wanted) ? NAME_WINDOW : 1;
+  for (let start = 0; start < tokens.length; start += 1) {
+    for (let width = 1; width <= widest && start + width <= tokens.length; width += 1) {
+      if (sameWord(tokens.slice(start, start + width).join(""), wanted)) return true;
+    }
+    // "Golf8" and "Golf5" are a Golf with its generation written on.
+    const token = tokens[start] ?? "";
+    if (wanted.length >= MODEL_FAMILY_MIN_CHARS && !/\d/.test(wanted)
+      && token.startsWith(wanted) && GENERATION_DIGITS.test(token.slice(wanted.length))) return true;
+  }
+  return false;
+}
+
+const GENERATION_DIGITS = /^\d{1,2}$/;
+
+/**
+ * The searched model as one name, plus every alias of it, in both directions.
+ * The name is kept whole: "MX-5" read as two words would accept any 5.
+ */
 export function modelTerms(searchedModel: string): string[] {
-  const terms = new Set(textTokens(searchedModel));
+  const whole = compactName(searchedModel);
+  const terms = new Set(whole === "" ? [] : [whole]);
   for (const term of [...terms]) {
     for (const alias of MODEL_ALIASES[term] ?? []) terms.add(alias);
     for (const [name, aliases] of Object.entries(MODEL_ALIASES)) {
@@ -174,7 +208,17 @@ export function modelTerms(searchedModel: string): string[] {
  */
 export function modelAgrees(listedModel: string | null | undefined, terms: readonly string[]): boolean {
   if (terms.length === 0 || !listedModel?.trim()) return true;
-  return textTokens(listedModel).some((token) => terms.some((term) => sameWord(token, term)));
+  const listed = compactName(listedModel);
+  return terms.some((term) => containsName(listedModel, term) || sameFamily(listed, term));
+}
+
+/** Shortest name that can stand for a family of models. */
+export const MODEL_FAMILY_MIN_CHARS = 3;
+
+/** A portal files a 330i under "330" and a Golf Plus under "Golf Plus": one name opens the other. */
+function sameFamily(listed: string, term: string): boolean {
+  if (listed.length < MODEL_FAMILY_MIN_CHARS || term.length < MODEL_FAMILY_MIN_CHARS) return false;
+  return listed.startsWith(term) || term.startsWith(listed);
 }
 
 /**

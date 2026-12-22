@@ -6,7 +6,7 @@ import {
   type Photo, type PriceSnapshot, type RawListing, type SourceAdapter,
   type VehicleWithPrice, type Listing, type PricedListing, type Criteria, type Market, type Vehicle,
 } from "@carscope/core";
-import { isKnownMake, splitMakeModel, type GalleryState, type ResolvedVehicle } from "@carscope/collector";
+import { isKnownMake, splitMakeModel, wordsAfterMake, type GalleryState, type ResolvedVehicle } from "@carscope/collector";
 import { allRows, changed, getRow, transaction, type Db, type SqlRow } from "../db/index.ts";
 import { buildFilter, carPrice, HELD_EXCLUDED, HIDDEN_EXCLUDED, NOT_WANTED, textClause, type Param, type ResultRow } from "./filter.ts";
 import {
@@ -371,7 +371,11 @@ export class VehicleRepository {
     // Settled once, on the way in, so one portal shouting does not put the same
     // car in the list twice over in two spellings. The identity key case-folds
     // anyway, so this changes what is read, not what is matched.
-    const guess = splitMakeModel({ ...EMPTY_CRITERIA, text: raw.title });
+    const titled = splitMakeModel({ ...EMPTY_CRITERIA, text: raw.title });
+    // "Golf 6 GTI" under a portal's make filter: the make is known, and the model is the first word.
+    const guess = titled.make === null && a.make
+      ? splitMakeModel({ ...EMPTY_CRITERIA, text: `${a.make} ${raw.title}` })
+      : titled.make === null ? titled : { ...titled, model: wordsAfterMake(raw.title, titled.make)?.[0] ?? titled.model };
     const named = nameWords(raw.title);
     const make = displayName(a.make ?? guess.make ?? named[0] ?? "unknown");
     const model = displayName(a.model ?? guess.model ?? named.slice(1, 2).join(" ") ?? "unknown");

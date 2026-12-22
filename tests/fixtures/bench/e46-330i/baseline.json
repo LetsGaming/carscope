@@ -20,7 +20,7 @@
   "kleinanzeigen:3603256669"
  ],
  "missed": 120,
- "wronglyListed": 0,
- "falseMerges": 0,
- "falseSplits": 0
+ "wronglyListedShare": 0,
+ "falseMergeShare": 0,
+ "falseSplitShare": 0
 }

@@ -68,8 +68,8 @@
   "kleinanzeigen:3605848204",
   "kleinanzeigen:3605982403"
  ],
- "missed": 223,
- "wronglyListed": 2,
- "falseMerges": 0,
- "falseSplits": 0
+ "missed": 224,
+ "wronglyListedShare": 0.028985507246376812,
+ "falseMergeShare": 0,
+ "falseSplitShare": 0
 }

@@ -19,7 +19,8 @@ import { derive, universeOf } from "../bench/universe.ts";
  *   npm run bench -- --dump               also write what was stored, for labelling
  *   npm run bench -- --pages-only         write the parsed pages and stop before any replay
  *   npm run bench -- --scenarios          also replay the constructed later runs
- *   npm run bench -- --baseline           write the result as the baseline that tests/bench compares with
+ *   npm run bench -- --baseline           write the result as the starting point (done once, before any fix)
+ *   npm run bench -- --accept             write the result as the state no later change may fall behind
  *   npm run bench -- --final              include the held-out searches
  *
  * With the raw pages under DATA_DIR/bench the parsers run too. Without them the
@@ -89,6 +90,7 @@ for (const search of BENCH_SEARCHES) {
   const r = rates(s);
   scores[search.id] = s;
   if (args.includes("--baseline")) writeFileSync(join(fixtures, "baseline.json"), json(baselineOf(truth, s)));
+  if (args.includes("--accept")) writeFileSync(join(fixtures, "accepted.json"), json(baselineOf(truth, s)));
   process.stdout.write(
     `  missed ${String(s.missed.length)}/${String(s.wanted)} (${pct(r.missed)}), wrongly listed ${String(s.wronglyListed.length)}, `
     + `merged ${String(s.falseMerges.length)}/${String(s.vehicles)} (${pct(r.merged)}), split ${String(s.falseSplits.length)}/${String(s.cars)} (${pct(r.split)}), `
