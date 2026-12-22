@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  ATTRIBUTE_MILEAGE_KM, BASE_CURRENCY, DAY_MS, EMPTY_CRITERIA, displayName, identityKey, inferPeriod,
+  ATTRIBUTE_MILEAGE_KM, BASE_CURRENCY, DAY_MS, EMPTY_CRITERIA, coreYears, displayName, identityKey, inferPeriod,
   emptyRange, holdReason, isDuplicate, matchRank, variantWithoutName, monthlyObservations, lastPriceChange, PLACE_MILEAGE_SHARE, PLACEHOLDER_PRICE_BELOW_EUR, searchWords, toMarket,
   type CarObservation, type MatchInput, type Period, type PeriodEvidence,
   type Photo, type PriceSnapshot, type RawListing, type SourceAdapter,
@@ -72,6 +72,8 @@ interface HoldRow extends SqlRow {
   make: string; model: string; description: string | null;
   held_reason: string | null; held_released_at: string | null; price: number | null;
 }
+interface YearRow extends SqlRow { year: number; cars: number }
+
 interface EvidenceRow extends SqlRow {
   with_token: number | null; with_from: number | null; with_to: number | null;
   total: number; total_from: number | null; total_to: number | null;
@@ -1097,11 +1099,19 @@ export class VehicleRepository {
     `), ...said.params, ...said.params, ...said.params, ...params);
 
     if (row === undefined) return null;
+    // The years of the cars that carry the word, without the stray ones.
+    const years = allRows<YearRow>(this.#db.prepare(`
+      SELECT ${YEAR} AS year, COUNT(*) AS cars
+      FROM vehicles v
+      WHERE ${clauses.join(" AND ")} AND ${said.sql}
+      GROUP BY ${YEAR}
+    `), ...params, ...said.params);
+    const core = coreYears(years);
     return {
       token: word.toLowerCase(),
       withToken: row.with_token ?? 0,
-      withTokenFrom: row.with_from,
-      withTokenTo: row.with_to,
+      withTokenFrom: core?.from ?? row.with_from,
+      withTokenTo: core?.to ?? row.with_to,
       total: row.total,
       totalFrom: row.total_from,
       totalTo: row.total_to,

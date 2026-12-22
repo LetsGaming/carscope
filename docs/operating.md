@@ -119,7 +119,7 @@ changes that.
 | `COLLECT_ENABLED_SOURCES` | the three DE portals | Initial adapter selection |
 | `COLLECT_INTERVAL_MINUTES` | `360` | Scheduler tick basis |
 | `COLLECT_MIN_HOST_INTERVAL_MS` | `2500` | Minimum gap between requests to one host |
-| `COLLECT_MAX_PAGES` | `6` | Pages per source per run |
+| `COLLECT_MAX_PAGES` | `15` | Pages per source, country and run |
 | `COLLECT_TIMEOUT_MS` | `15000` | Deadline for one HTTP request |
 | `COLLECT_USER_AGENT` | a current Chrome string | Plain fetches only; the browser sends its own |
 | `COLLECT_STORE_PHOTOS` | `true` | `false` records photo URLs without downloading |
@@ -146,7 +146,7 @@ changes that.
 | `COLLECT_SOLVER_TIMEOUT_MS` | `60000` | How long a challenge may take |
 | `COLLECT_SOLVER_CLEARANCE_TTL_MS` | `1800000` | How long a solved host's cookies are replayed before re-solving |
 | `COLLECT_BROWSER_SETTLE_MS` | `1500` | Wait for client-side rendering |
-| `COLLECT_SOURCE_DEADLINE_MS` | `60000` | Hard stop for one source |
+| `COLLECT_SOURCE_DEADLINE_MS` | `120000` | Hard stop for one source in one country |
 | `COLLECT_PHOTO_BUDGET_MB` | `2000` | Photo store size before pruning |
 
 `COLLECT_ENABLED_SOURCES` only sets the **initial** state. After that, sources

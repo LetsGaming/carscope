@@ -95,7 +95,10 @@ export const autoUncle: SourceAdapter = {
     // this runs: a specific model in one market. Asking for a second page would
     // fetch an empty one, and an empty page reads as a parse failure that marks
     // the whole market degraded, so pagination is deliberately not followed.
-    return ok({ listings, hasMore: false });
+    // The heading states how many offers there are. A page that shows fewer has not shown them all,
+    // and a read that stops there must not be taken for the whole portal.
+    const stated = offersStated(body);
+    return ok({ listings, hasMore: stated !== null && stated > listings.length * pageOf(spec.url) });
   },
 
   /**
@@ -164,6 +167,7 @@ const TITLE = /<h3[^>]*>\s*(?:<a[^>]*>)?([^<]+)/;
 const VARIANT = /<\/h3>\s*<p[^>]*>([^<]*)<\/p>/;
 const IMAGE = /<img[^>]+src="(https:\/\/images\.autouncle\.com\/[^"]+)"/;
 const ALT = /<img[^>]+alt="([^"]*)"/;
+const PRICE_BLOCK = /<\/h3>\s*(?:<p[^>]*>[^<]*<\/p>)?\s*<\/div>\s*<p[^>]*>([^<]*)</;
 /** "60.000 €" in Germany, Italy and Spain, "€ 35.000" in Austria. */
 const PRICE_EUR = /(?:(\d[\d.]*)\s*€|€\s*(\d[\d.]*))/;
 /**
@@ -216,7 +220,10 @@ export function domListings(html: string, searchUrl: string): RawListing[] {
 
     // A price in another currency is stored as 0, which holds the car: no exchange rate is loaded,
     // and an amount in francs or zloty read as euros would be a wrong price rather than no price.
-    const euros = PRICE_EUR.exec(flat);
+    // The price stands in the paragraph right after the title block. Elsewhere on a card a euro
+    // amount can be a price change or a saving.
+    const priceText = decodeEntities(PRICE_BLOCK.exec(article)?.[1] ?? "");
+    const euros = PRICE_EUR.exec(priceText) ?? (priceText === "" ? PRICE_EUR.exec(flat) : null);
     const price = germanNumber(euros?.[1] ?? euros?.[2]) ?? 0;
 
     const image = IMAGE.exec(article)?.[1];
@@ -357,4 +364,20 @@ function monthYear(value: string | null): string | null {
   const month = MONTHS[(match?.[1] ?? "").toLowerCase()];
   if (match === null || month === undefined) return registrationToIso(value);
   return `${match[2] ?? ""}-${month}`;
+}
+
+/** "Nissan Skyline: 30 Angebote", "BMW 330: 4.398 Angebote", "Honda S 2000 Occasionen: 5 Autos": the last number of the heading. */
+function offersStated(html: string): number | null {
+  const heading = visibleText(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? "");
+  const numbers = heading.match(/\d[\d.']*/g);
+  const last = numbers?.[numbers.length - 1];
+  return last === undefined ? null : Number.parseInt(last.replace(/\D/g, ""), 10);
+}
+
+function pageOf(url: string): number {
+  try {
+    return Number.parseInt(new URL(url).searchParams.get("page") ?? "1", 10) || 1;
+  } catch {
+    return 1;
+  }
 }

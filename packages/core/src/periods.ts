@@ -49,8 +49,46 @@ export const MIN_PERIOD_EVIDENCE = 4;
  * meant to prevent.
  */
 export const MAX_PERIOD_SHARE = 0.5;
-/** Registration trails production, and an import is registered later still. */
+/**
+ * Registration trails production, and an import is registered later still, so
+ * the band is widened at its end. It is not widened at its start: no car is
+ * registered before it is built, and the year before a generation belongs to
+ * the generation before it.
+ */
 export const PERIOD_PADDING_YEARS = 1;
+
+/** The share of the adverts carrying a word that its years have to hold. */
+export const PERIOD_CORE_SHARE = 0.9;
+
+/**
+ * The narrowest run of years that holds most of the cars. One advert with a
+ * mistyped or a re-registration year ("EZ 2024" on a car of 2003) would
+ * otherwise stretch the band over twenty years, and the word would no longer
+ * read as a period.
+ */
+export function coreYears(
+  counts: readonly { readonly year: number; readonly cars: number }[],
+  share = PERIOD_CORE_SHARE,
+): { readonly from: number; readonly to: number } | null {
+  const sorted = [...counts].filter((c) => c.cars > 0).sort((a, b) => a.year - b.year);
+  const total = sorted.reduce((sum, c) => sum + c.cars, 0);
+  if (total === 0) return null;
+  const needed = Math.ceil(total * share);
+
+  let best: { from: number; to: number } | null = null;
+  for (let start = 0; start < sorted.length; start += 1) {
+    let held = 0;
+    for (let end = start; end < sorted.length; end += 1) {
+      held += sorted[end]?.cars ?? 0;
+      if (held < needed) continue;
+      const from = sorted[start]?.year ?? 0;
+      const to = sorted[end]?.year ?? 0;
+      if (best === null || to - from < best.to - best.from) best = { from, to };
+      break;
+    }
+  }
+  return best;
+}
 
 export function inferPeriod(evidence: PeriodEvidence): Period | null {
   const { withToken, withTokenFrom, withTokenTo, total, totalFrom, totalTo } = evidence;
@@ -68,7 +106,7 @@ export function inferPeriod(evidence: PeriodEvidence): Period | null {
 
   return {
     token: evidence.token,
-    fromYear: withTokenFrom - PERIOD_PADDING_YEARS,
+    fromYear: withTokenFrom,
     toYear: withTokenTo + PERIOD_PADDING_YEARS,
   };
 }

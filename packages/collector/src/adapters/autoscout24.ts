@@ -1,7 +1,7 @@
 import {
-  CRITERION, CURRENCY, HOUR_MS, psToKw, toMarket, ok, err, failure, FAILURE,
+  CRITERION, CURRENCY, HOUR_MS, MARKET, psToKw, toMarket, ok, err, failure, FAILURE,
   type Criteria, type ListPage, type RawListing,
-  type QueryContext, type RequestSpec, type Result, type SourceAdapter,
+  type HintContext, type QueryContext, type QueryHints, type RequestSpec, type Result, type SourceAdapter,
   type Market, type Fuel, type Gearbox,
 } from "@carscope/core";
 import { asNumber, asString, embeddedJson, isRecord, pick, slug } from "../html.ts";
@@ -38,7 +38,7 @@ export const autoScout24: SourceAdapter = {
   unsupported: [CRITERION.bodyStyle, CRITERION.text],
   needsBrowser: true,
 
-  buildQuery(c: Criteria, page: number, { market }: QueryContext): RequestSpec {
+  buildQuery(c: Criteria, page: number, { market, hints }: QueryContext): RequestSpec {
     const host = HOST[market] ?? HOST["DE"] as string;
     const p = new URLSearchParams({
     atype: "C", cy: COUNTRY[market] ?? "D", ustate: "N,U",
@@ -72,11 +72,37 @@ export const autoScout24: SourceAdapter = {
     if (make === null) {
       // `/lst` with no make returns every car on the site. Refusing is the
       // only honest answer to a query this source cannot express.
-      return { url: `${host}/lst?${p.toString()}`, skip: 'keine Marke erkannt — Marke voranstellen, z. B. "VW Golf"' };
+      return { url: `${host}/lst?${p.toString()}`, skip: 'keine Marke erkannt: Marke voranstellen, z. B. "VW Golf"' };
     }
-    const path = `/lst/${normaliseMake(make)}${model === null ? "" : `/${slug(model)}`}`;
+    const modelPath = hints["modelPath"] ?? (model === null ? null : slug(model));
+    const path = `/lst/${normaliseMake(make)}${modelPath === null ? "" : `/${modelPath}`}`;
     return { url: `${host}${path}?${p.toString()}` };
     },
+
+  /**
+   * The portal files models under its own names: a 330i under "330", a Golf GTI
+   * under a model of its own. Which address exists cannot be known without
+   * asking, so the candidates are tried once, narrowest first, and the answer is
+   * kept. A model with its own page is read from there, which is fewer pages
+   * than every Golf there is.
+   */
+  async resolveHints(c: Criteria, ctx: HintContext): Promise<QueryHints> {
+    const { make, model, rest } = splitMakeModel(c);
+    if (make === null || model === null) return {};
+    const candidates = modelPaths(model, rest);
+    const key = `autoscout24:model:${normaliseMake(make)}:${candidates.join(",")}`;
+    const found = await ctx.cached(key, async () => {
+      for (const candidate of candidates) {
+        const probe = this.buildQuery(c, 1, { market: MARKET.de, hints: { modelPath: candidate } });
+        const page = await ctx.fetchText(probe.url, true);
+        if (page.ok) return candidate;
+        // Anything but "no such page" says nothing about the address, so nothing is concluded.
+        if (page.error.kind !== FAILURE.notFound) return null;
+      }
+      return null;
+    });
+    return found === null ? {} : { modelPath: found };
+  },
 
     parseList(body: string, spec: RequestSpec): Result<ListPage> {
     const host = new URL(spec.url).origin;
@@ -105,7 +131,7 @@ export const autoScout24: SourceAdapter = {
 };
 
 /**
- * The list JSON's `images` are thumbnails — `.../250x188.webp` — while the
+ * The list JSON's `images` are thumbnails (`.../250x188.webp`), while the
  * detail page renders the same assets at `.../1920x1080.webp`. Both are the
  * same resizing CDN and the same asset id, just a different size segment in
  * the path, so the full-resolution photo is a string substitution on data the
@@ -189,4 +215,24 @@ function mapGearbox(raw: string | null): Gearbox | null {
   if (AUTOMATIC_HINTS.some((h) => v.includes(h))) return "automatic";
   if (v.includes("schalt") || v.includes("manual")) return "manual";
   return null;
+}
+
+/** "330i" and "525d": the portal names such a model by its number alone. */
+const NUMBER_WITH_SUFFIX = /^(\d{3})[a-z]{1,2}$/i;
+
+/**
+ * The addresses a model may have, narrowest first: the model with the word that
+ * follows it in the search ("golf-gti"), the model as typed, and the bare number
+ * of a model written with a letter behind it.
+ */
+export function modelPaths(model: string, rest: string): string[] {
+  const words = rest.split(/\s+/).filter(Boolean);
+  const at = words.findIndex((word) => slug(word) === slug(model));
+  const next = at === -1 ? undefined : words[at + 1];
+  const number = NUMBER_WITH_SUFFIX.exec(model)?.[1];
+  return [
+    ...(next === undefined ? [] : [slug(`${model} ${next}`)]),
+    slug(model),
+    ...(number === undefined ? [] : [number]),
+  ];
 }

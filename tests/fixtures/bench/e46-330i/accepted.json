@@ -1,5 +1,22 @@
 {
  "correct": [
+  "autoscout24:09b0b96e-59fc-4141-bc71-d055d55e6aee",
+  "autoscout24:1a2a3e26-fde2-45bb-b7a2-36aa6eb4eafa",
+  "autoscout24:23ca112f-b061-4a33-a873-9c0abed07ac5",
+  "autoscout24:3a7aada1-6964-4579-9c3a-08114eedf28b",
+  "autoscout24:3ffd156d-cc32-4c20-933c-44ebbcc120f7",
+  "autoscout24:405c1d11-f9e4-4f1e-9f19-f7f580bf6141",
+  "autoscout24:420c3404-5b63-4ad1-966b-4c27af22eaaf",
+  "autoscout24:46f5502f-79c7-4f8d-9b8e-b6581298322a",
+  "autoscout24:77bc018a-e4de-4b32-959e-62abe1fb1343",
+  "autoscout24:90d99148-22d9-43a0-8ea6-0bdb3b0b26df",
+  "autoscout24:b7847476-a7f8-4e00-aaf9-af4ebd1daa13",
+  "autoscout24:c9ddb1a8-6766-4774-a63e-2bf5971239a5",
+  "autoscout24:ca35bdff-7870-40f2-8f84-30eaa40140c0",
+  "autoscout24:cb99f7e8-5279-404d-a35f-b792fdf04ef5",
+  "autoscout24:d025a246-ad6c-419a-8a2e-72de2c383d22",
+  "autoscout24:da48b223-080e-4b86-883c-20d9e14c941c",
+  "autouncle:231907917",
   "kleinanzeigen:3475859319",
   "kleinanzeigen:3520647250",
   "kleinanzeigen:3522765899",
@@ -92,14 +109,13 @@
   "kleinanzeigen:3603254364",
   "kleinanzeigen:3603256669",
   "kleinanzeigen:3604482092",
-  "kleinanzeigen:3605259755",
   "kleinanzeigen:3605394021",
   "kleinanzeigen:3605411906",
   "kleinanzeigen:3605770466",
   "kleinanzeigen:3605878443"
  ],
- "missed": 42,
- "wronglyListedShare": 0.01020408163265306,
- "falseMergeShare": 0,
- "falseSplitShare": 0
+ "missed": 118,
+ "wronglyListedShare": 0.017391304347826087,
+ "falseMergeShare": 0.005449591280653951,
+ "falseSplitShare": 0.005449591280653951
 }
