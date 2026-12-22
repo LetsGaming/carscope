@@ -31,6 +31,8 @@ export interface CollectorStore {
     seenIds: readonly string[],
     observedAt: string,
     runStartedAt: string,
+    /** The country that was read to the end. Adverts of other countries are left alone. */
+    market?: Market,
   ): number;
   galleryState(vehicleId: string, sourceId: string, sourceListingId: string): GalleryState;
   /** A photo without a file never displaces one that has a file. */

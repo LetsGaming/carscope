@@ -217,8 +217,8 @@ export class VehicleRepository {
   /**
    * The change feed a public cursor and a webhook both read: vehicles created
    * after `cursor`, oldest first. `rowid` is assigned at insert, so unlike
-   * `first_seen_at` — several resolves can share a millisecond under
-   * concurrency — it orders exactly as vehicles were created and every value is
+   * `first_seen_at` (several resolves can share a millisecond under
+   * concurrency), it orders exactly as vehicles were created and every value is
    * distinct. `search()` cannot be reused here: it orders by `last_seen_at DESC`
    * for the browsing view, which would truncate the wrong end of a `LIMIT`.
    */
@@ -293,7 +293,7 @@ export class VehicleRepository {
   /**
    * True while the detail page has not been read, and again while a vehicle has
    * at most a cover photo. Marking a fetch as done permanently means a parser
-   * that improves later can never reach the cars collected before it — which is
+   * that improves later can never reach the cars collected before it, which is
    * how a gallery fix left every existing car with one picture.
    */
   needsDetail(vehicleId: string): boolean {
@@ -537,18 +537,21 @@ export class VehicleRepository {
     seenIds: readonly string[],
     now: string,
     runStartedAt: string,
+    market: Market | null = null,
   ): number {
     const placeholders = seenIds.map(() => "?").join(",") || "''";
+    // Only the adverts of the country that was read: the others were not looked for.
+    const inMarket = "(? IS NULL OR EXISTS (SELECT 1 FROM vehicles m WHERE m.id = vehicle_id AND m.market = ?))";
     this.#db.prepare(`
       UPDATE listing_searches SET missed_at = ?
       WHERE search_id = ? AND listing_id IN (
-        SELECT id FROM listings WHERE source_id = ? AND source_listing_id NOT IN (${placeholders})
+        SELECT id FROM listings WHERE source_id = ? AND ${inMarket} AND source_listing_id NOT IN (${placeholders})
       )
-    `).run(now, searchId, sourceId, ...seenIds);
+    `).run(now, searchId, sourceId, market, market, ...seenIds);
 
     const listings = changed(this.#db.prepare(`
       UPDATE listings SET delisted_at = ?
-      WHERE source_id = ? AND delisted_at IS NULL
+      WHERE source_id = ? AND delisted_at IS NULL AND ${inMarket}
         AND EXISTS (
           SELECT 1 FROM listing_searches p
           WHERE p.listing_id = listings.id AND p.search_id = ? AND p.missed_at IS NOT NULL
@@ -557,17 +560,17 @@ export class VehicleRepository {
           SELECT 1 FROM listing_searches p JOIN searches s ON s.id = p.search_id
           WHERE p.listing_id = listings.id AND p.missed_at IS NULL
         )
-    `).run(now, sourceId, searchId));
+    `).run(now, sourceId, market, market, searchId));
 
     const untracked = changed(this.#db.prepare(`
       UPDATE listings SET delisted_at = ?
-      WHERE source_id = ? AND delisted_at IS NULL AND last_seen_at < ?
+      WHERE source_id = ? AND delisted_at IS NULL AND ${inMarket} AND last_seen_at < ?
         AND source_listing_id NOT IN (${placeholders})
         AND NOT EXISTS (
           SELECT 1 FROM listing_searches p JOIN searches s ON s.id = p.search_id
           WHERE p.listing_id = listings.id
         )
-    `).run(now, sourceId, new Date(Date.parse(now) - UNTRACKED_ADVERT_ENDS_AFTER_MS).toISOString(), ...seenIds));
+    `).run(now, sourceId, market, market, new Date(Date.parse(now) - UNTRACKED_ADVERT_ENDS_AFTER_MS).toISOString(), ...seenIds));
 
     // Scoped to vehicles this run did not touch. Sources collect concurrently,
     // so an unscoped sweep retires a car another source is still writing.

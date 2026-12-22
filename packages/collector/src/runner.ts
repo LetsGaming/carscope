@@ -70,6 +70,7 @@ export async function collect(
   const details: DetailBudget = { taken: 0, skipped: 0, outOfTime: false };
   const seenIds: string[] = [];
   const notes: string[] = [];
+  let delisted = 0;
   // Set the moment anything is left unread, so the next search asks again
   // rather than answering from a database that holds part of the portal.
   let complete = true;
@@ -89,22 +90,28 @@ export async function collect(
     // Each country gets its own budget: charging one deadline across all of them
     // means the last country asked never gets a turn.
     const marketDeadline = Math.min(deadline, deps.now().getTime() + deps.options.sourceDeadlineMs);
+    const marketSeen: string[] = [];
     const pass = await collectMarket(
-      deps, adapter, asked, { market, hints }, marketDeadline, seenIds, totals, details, notes,
+      deps, adapter, asked, { market, hints }, marketDeadline, marketSeen, totals, details, notes,
     );
+    seenIds.push(...marketSeen);
     if (pass.note !== null) notes.push(`${market}: ${pass.note}`);
     if (!pass.complete) complete = false;
+    // Each country is ended on its own. A country that failed, or that the portal does not serve,
+    // says nothing about the adverts of a country that was read to the end. A read that stopped
+    // early did not see every car, and an empty answer is more often a broken query than an
+    // emptied market, so neither ends anything.
+    if (pass.complete && pass.status === RUN_STATUS.ok && marketSeen.length > 0) {
+      delisted += deps.store.markDelisted(
+        adapter.id, search.id, marketSeen, deps.now().toISOString(), startedAt, market,
+      );
+    }
     // A country that refuses does not invalidate the ones that answered.
     if (pass.status !== RUN_STATUS.ok && status === RUN_STATUS.ok && totals.fetched === 0) {
       status = pass.status;
     }
   }
 
-  // A read that stopped early did not see every car, and a car it did not see is not a car that left.
-  // An empty answer is more often a broken parser or query than a market that emptied.
-  const delisted = complete && status === RUN_STATUS.ok && seenIds.length > 0
-    ? deps.store.markDelisted(adapter.id, search.id, seenIds, deps.now().toISOString(), startedAt)
-    : 0;
   if (totals.dropped > 0) {
     notes.push(`${String(totals.dropped)} Treffer nachträglich aussortiert`);
   }
@@ -165,6 +172,10 @@ async function collectMarket(
       browser: adapter.needsBrowser === true,
       solver: deps.options.solverSources.includes(adapter.id),
     });
+    // The portal has no such page for this country: there is nothing to read, which is not a failure.
+    if (!body.ok && body.error.kind === FAILURE.notFound && page === 1) {
+      return { status: RUN_STATUS.skipped, complete: true, note: body.error.message };
+    }
     if (!body.ok) {
       return {
         status: body.error.kind === FAILURE.blocked ? RUN_STATUS.blocked : RUN_STATUS.error,

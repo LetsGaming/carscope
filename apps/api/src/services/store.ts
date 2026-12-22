@@ -47,8 +47,9 @@ export class SqliteCollectorStore implements CollectorStore {
     seenIds: readonly string[],
     observedAt: string,
     runStartedAt: string,
+    market?: Market,
   ): number {
-    return this.#vehicles.markDelisted(sourceId, searchId, seenIds, observedAt, runStartedAt);
+    return this.#vehicles.markDelisted(sourceId, searchId, seenIds, observedAt, runStartedAt, market ?? null);
   }
 
   needsDetail(vehicleId: string): boolean {
