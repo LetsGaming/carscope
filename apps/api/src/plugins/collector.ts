@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import {
   ALL_ADAPTERS, browserTransport, ClearanceStore, collect, customAdapter, HostThrottle, HttpClient,
   isDue, PhotoStore, PlaywrightBrowser, RUN_STATUS, Solver, solverTransport, withLoopback,
-  type BrowserFetch, type CollectionRun, type CustomSource,
+  type BrowserFetch, type CollectionRun, type CustomSource, type Transport,
 } from "@carscope/collector";
 import type { SourceAdapter } from "@carscope/core";
 import { SqliteCollectorStore } from "../services/store.ts";
@@ -156,20 +156,26 @@ const CRITERION_KEYS = new Set<string>(Object.values(CRITERION));
 const isCriterionKey = (key: string | null): key is CriterionKey =>
   key !== null && CRITERION_KEYS.has(key);
 
-export default fp(async function collector(app: FastifyInstance, opts: { config: Config }) {
+export interface CollectorOptions {
+  readonly config: Config;
+  readonly wrapTransport?: (transport: Transport) => Transport;
+}
+
+export default fp(async function collector(app: FastifyInstance, opts: CollectorOptions) {
+  const wrap = opts.wrapTransport ?? ((transport: Transport): Transport => transport);
   const offline = existsSync(join(dirname(opts.config.databaseFile), OFFLINE_MARKER));
   // Every way out is closed here, whatever the settings or the environment say.
   const cfg = offline
     ? { ...opts.config.collect, browser: BROWSER_MODE.never, solverUrl: null }
     : opts.config.collect;
   if (offline) app.log.warn(`${OFFLINE_MARKER} is present; no portal will be contacted`);
-  const plain = withLoopback(offline
+  const plain = wrap(withLoopback(offline
     ? async () => { throw new Error("offline database"); }
-    : (url, init) => fetch(url, init));
+    : (url, init) => fetch(url, init)));
   const browser: BrowserFetch | null = cfg.browser === BROWSER_MODE.never
     ? null
     : new PlaywrightBrowser();
-  const viaBrowser = browser === null ? undefined : withLoopback(browserTransport(browser, {
+  const viaBrowser = browser === null ? undefined : wrap(withLoopback(browserTransport(browser, {
     headless: cfg.browserHeadless,
     ...(cfg.browserUserAgent === null ? {} : { userAgent: cfg.browserUserAgent }),
     locale: cfg.locale,
@@ -186,7 +192,7 @@ export default fp(async function collector(app: FastifyInstance, opts: { config:
     blockAssets: cfg.browserBlockAssets,
     ...(cfg.browserCdp === null ? {} : { cdpEndpoint: cfg.browserCdp }),
     ...(cfg.browserProfileDir === null ? {} : { profileDir: cfg.browserProfileDir }),
-  }));
+  })));
 
   const solver = cfg.solverUrl === null ? null : new Solver({
     endpoint: cfg.solverUrl,
@@ -209,7 +215,7 @@ export default fp(async function collector(app: FastifyInstance, opts: { config:
     ...(viaBrowser === undefined ? {} : { browserTransport: viaBrowser }),
     ...(solver === null || clearance === null ? {} : {
       clearance,
-      solverTransport: withLoopback(solverTransport(solver, {
+      solverTransport: wrap(withLoopback(solverTransport(solver, {
         clearance,
         ...(cfg.browserDebug
           ? { debugDir: join(opts.config.dataDir, "debug"), keepArtifacts: cfg.keepArtifacts }
@@ -232,7 +238,7 @@ export default fp(async function collector(app: FastifyInstance, opts: { config:
             }, "solver page kept its blocking status");
           }
         },
-      })),
+      }))),
     }),
   }, new HostThrottle(cfg.assetIntervalMs));
   const photos = cfg.storePhotos ? new PhotoStore(http, opts.config.dataDir) : undefined;
