@@ -98,6 +98,12 @@ fall behind the best state reached (`accepted.json`, rewritten with
 `tests/bench/order.test.ts` replays the pages in shuffled order and expects the
 same cars. Two searches are held out and are not replayed by any test.
 
+A replay answers by address. The first two rounds were recorded while the
+Kleinanzeigen address still carried the model filter, so their pages answer the
+address without it. A replay of those rounds therefore shows at least what the
+filter let through. An address that a round does not hold counts as "not
+recorded" and fails, so after a change to an address, record the search again.
+
 `tests/core/properties.test.ts` checks rules over 10,000 generated cases from a
 seeded generator (`tests/helpers/random.ts`): every duplicate rule gives the same
 answer whichever advert is named first, percentiles rise with the share asked

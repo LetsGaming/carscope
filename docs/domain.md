@@ -155,6 +155,12 @@ The band is widened by a year at its end, since registration trails production,
 and not at its start. A car that names another code of the same shape (an R33 in
 a search for the R34) is left out, whatever its year.
 
+Generations overlap: the last 993 and the first 996 were both registered in
+1998. A year at either end of the band, and the year added after it, is left out
+when it mostly holds another generation: at least four of its cars do not carry
+the word, and the word is less than half as common there as in the band as a
+whole. A car that carries the word is listed whatever its year.
+
 This only ever widens: a car the literal match returns is always returned, so a
 wrong guess costs a few rows to skim rather than a car the search will never
 reveal. The report says which words were read this way and over which years, and
