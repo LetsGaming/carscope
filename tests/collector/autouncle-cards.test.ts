@@ -59,8 +59,14 @@ test("two new cars of different trim in one town are a dealer's stock, not one c
   assert.equal(isSamePlaceMatch(stock({}), other), false);
 });
 
+test("new cars that are worded alike but priced differently are a dealer's stock", () => {
+  const homura = stock({ title: "Mazda MX5 Homura-Line 132 PS | Fairer Preis", mileageKm: 5, priceBase: 35_600, firstRegistration: "2026-10", seenYear: 2026 });
+  assert.equal(isSamePlaceMatch(homura, { ...homura, priceBase: 35_700 }), false);
+  assert.equal(isSamePlaceMatch(homura, { ...homura }), true);
+});
+
 test("an advert posted again word for word is one car even when its odometer says next to nothing", () => {
-  const first = stock({ make: "BMW", model: "330i", title: "330i e46 Tausch", mileageKm: 350, priceBase: 5_500, firstRegistration: "2002-07", powerW: null });
+  const first = stock({ make: "BMW", model: "330i", title: "330i e46 Tausch", mileageKm: 350, priceBase: 5_500, firstRegistration: "2002-07", powerW: null, seenYear: 2026 });
   assert.equal(isSamePlaceMatch(first, { ...first, priceBase: 4_500 }), true);
 });
 

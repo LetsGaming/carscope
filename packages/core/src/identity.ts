@@ -51,6 +51,8 @@ export interface MatchInput extends IdentityInput {
   readonly sellerType?: string | null;
   /** Every advert title the car has; `title` alone is only the first. */
   readonly titles?: readonly string[];
+  /** The year the advert was first seen, which tells a new car from an old one with a mistyped odometer. */
+  readonly seenYear?: number;
 }
 
 export const MATCH_THRESHOLD = 0.72;
@@ -87,6 +89,19 @@ export function isCertainMatch(a: MatchInput, b: MatchInput): boolean {
 
 /** Below this a car has only been moved around the yard: its odometer says nothing about which car it is. */
 export const NEW_CAR_BELOW_KM = 1_000;
+
+/** How long after its first registration a car that has hardly been driven still counts as new. */
+const NEW_CAR_YEARS = 1;
+
+/**
+ * Hardly driven and registered lately, or not at all. An old car whose advert
+ * states 350 km has a mistyped odometer and is not a new car.
+ */
+function isNewCar(v: MatchInput): boolean {
+  if (v.mileageKm === null || v.mileageKm >= NEW_CAR_BELOW_KM) return false;
+  if (v.firstRegistration === null || v.seenYear === undefined) return true;
+  return v.seenYear - Number(v.firstRegistration.slice(0, 4)) <= NEW_CAR_YEARS;
+}
 
 /** Both adverts say where the car stands, and it is not the same place. */
 function placesConflict(a: MatchInput, b: MatchInput): boolean {
@@ -157,9 +172,13 @@ export const SPARSE_KNOWN_ATTRIBUTES = 1;
 
 export function isSamePlaceMatch(a: MatchInput, b: MatchInput): boolean {
   if (!sameSeller(a, b) || a.mileageKm === null || b.mileageKm === null) return false;
-  // Below a thousand kilometres the odometer tells nothing apart: new cars in one town are a
-  // dealer's stock. Only an advert that says the same thing word for word is the same car.
-  if (Math.min(a.mileageKm, b.mileageKm) < NEW_CAR_BELOW_KM && !saysTheSame(a, b)) return false;
+  // Below a thousand kilometres the odometer tells nothing apart. Only an advert that says the
+  // same thing word for word is the same car, and among new cars, which are a dealer's stock
+  // in one town, it also has to ask the same price.
+  if (Math.min(a.mileageKm, b.mileageKm) < NEW_CAR_BELOW_KM) {
+    if (!saysTheSame(a, b)) return false;
+    if ((isNewCar(a) || isNewCar(b)) && a.priceBase !== b.priceBase) return false;
+  }
   if (Math.abs(a.mileageKm - b.mileageKm) > Math.max(a.mileageKm, b.mileageKm) * PLACE_MILEAGE_SHARE) {
     return false;
   }
