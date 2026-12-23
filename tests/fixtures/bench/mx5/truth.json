@@ -467,7 +467,7 @@
   },
   "autoscout24:19e356cd-22f7-4f1d-9115-846f8a84c677": {
    "matches": "yes",
-   "car": "c89",
+   "car": "c5",
    "live": true
   },
   "autoscout24:c8260101-d165-45a9-8b72-c4d9e46ecff0": {
@@ -477,83 +477,89 @@
   },
   "autoscout24:31af8907-81cc-4937-8719-3b8c266ca0f6": {
    "matches": "yes",
-   "car": "c90",
+   "car": "c89",
    "live": true
   },
   "kleinanzeigen:3605296211": {
    "matches": "yes",
-   "car": "c91",
+   "car": "c90",
    "live": true
   },
   "kleinanzeigen:3605274860": {
    "matches": "no",
-   "car": "c92",
+   "car": "c91",
    "live": true
   },
   "kleinanzeigen:3605218968": {
    "matches": "yes",
-   "car": "c93",
+   "car": "c92",
    "live": true
   },
   "kleinanzeigen:3605209221": {
    "matches": "yes",
-   "car": "c94",
+   "car": "c93",
    "live": true
   },
   "kleinanzeigen:3605202897": {
    "matches": "no",
-   "car": "c95",
+   "car": "c94",
    "live": true
   },
   "kleinanzeigen:3595261231": {
    "matches": "yes",
-   "car": "c96",
+   "car": "c95",
    "live": true
   },
   "kleinanzeigen:3547775035": {
    "matches": "no",
-   "car": "c97",
+   "car": "c96",
    "live": true
   },
   "kleinanzeigen:3605056288": {
    "matches": "no",
-   "car": "c98",
+   "car": "c97",
    "live": true
   },
   "kleinanzeigen:3605040873": {
    "matches": "yes",
-   "car": "c99",
+   "car": "c98",
    "live": true
   },
   "kleinanzeigen:3604894977": {
    "matches": "yes",
-   "car": "c100",
+   "car": "c99",
    "live": true
   },
   "kleinanzeigen:3604854483": {
    "matches": "yes",
-   "car": "c101",
+   "car": "c100",
    "live": true
   },
   "kleinanzeigen:3604780244": {
    "matches": "no",
-   "car": "c102",
+   "car": "c101",
    "live": true
   },
   "kleinanzeigen:3604752474": {
    "matches": "yes",
-   "car": "c103",
+   "car": "c102",
    "live": true
   },
   "kleinanzeigen:3604745940": {
    "matches": "no",
-   "car": "c104",
+   "car": "c103",
    "live": true
   },
   "kleinanzeigen:3604736979": {
    "matches": "no",
-   "car": "c104",
+   "car": "c103",
    "live": true
+  },
+  "kleinanzeigen:3604727761": {
+   "matches": "yes",
+   "car": "c104",
+   "live": true,
+   "doubt": "An MX-5 by its photos; the advert text does not say so. Owner, 23 Dec 2026."
   },
   "kleinanzeigen:3604690739": {
    "matches": "yes",

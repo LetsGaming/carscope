@@ -170,7 +170,7 @@
   "kleinanzeigen:3605878443"
  ],
  "missed": 49,
- "wronglyListedShare": 0.011764705882352941,
- "falseMergeShare": 0.004761904761904762,
- "falseSplitShare": 0.0023752969121140144
+ "wronglyListedShare": 0.023255813953488372,
+ "falseMergeShare": 0.004705882352941176,
+ "falseSplitShare": 0.002347417840375587
 }
