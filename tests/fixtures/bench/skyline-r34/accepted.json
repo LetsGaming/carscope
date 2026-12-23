@@ -39,8 +39,8 @@
   "kleinanzeigen:3593579109",
   "kleinanzeigen:3597317563"
  ],
- "missed": 4,
- "wronglyListedShare": 0,
+ "missed": 5,
+ "wronglyListedShare": 0.02564102564102564,
  "falseMergeShare": 0,
  "falseSplitShare": 0
 }

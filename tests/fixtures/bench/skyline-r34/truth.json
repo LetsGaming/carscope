@@ -333,8 +333,7 @@
   "autoscout24:c3ecb93e-7740-430e-86e3-9ebdd8ea91ed": {
    "matches": "yes",
    "car": "c36",
-   "live": true,
-   "doubt": "Title GTT/GTR 480hp, registered 1998-06. Labelled R34 because GTT is an R34 trim."
+   "live": true
   },
   "autoscout24:91d1fd44-318c-48a8-824e-3ff0dc1a20b7": {
    "matches": "no",
@@ -404,8 +403,7 @@
   "autoscout24:d2c189b1-db3b-44b5-b27c-76b4934a8cab": {
    "matches": "yes",
    "car": "c59",
-   "live": true,
-   "doubt": "Same dealer, title and price as 1384b8a9, mileage 61314 vs 96047 km. Labelled as two cars."
+   "live": true
   },
   "autoscout24:373a7906-6cbe-4521-a798-b9bab40050e0": {
    "matches": "yes",
@@ -415,8 +413,7 @@
   "autoscout24:1384b8a9-f785-4f6a-a16e-9797ea870889": {
    "matches": "yes",
    "car": "c61",
-   "live": true,
-   "doubt": "Same dealer, title and price as d2c189b1, mileage 96047 vs 61314 km. Labelled as two cars."
+   "live": true
   },
   "autoscout24:d463ad95-ec92-4ec1-92d5-99654609e3bc": {
    "matches": "no",
@@ -523,9 +520,15 @@
    "car": "c74",
    "live": true
   },
+  "autoscout24:76f177b9-8617-4423-bf3c-5db9c4044f60": {
+   "matches": "yes",
+   "car": "c75",
+   "live": true,
+   "doubt": "R34 GTT with a high price because of tuning. Confirmed by the owner on 23 Dec 2026."
+  },
   "autoscout24:ae99afa2-8a99-49ed-ac18-fe8e04656c62": {
    "matches": "no",
-   "car": "c75",
+   "car": "c76",
    "live": true
   },
   "autoscout24:109ab3b8-2fca-4eec-97cc-233197ab3189": {
@@ -540,37 +543,43 @@
   },
   "autoscout24:9cee193b-a0ac-4eb8-9af0-2d2ec2f76ffb": {
    "matches": "no",
-   "car": "c76",
+   "car": "c77",
    "live": true
   },
   "autoscout24:bdba5905-6c98-4510-9d25-8d642c43ad19": {
    "matches": "yes",
-   "car": "c77",
+   "car": "c78",
    "live": true
   },
   "autoscout24:9b007bd3-bff4-4aa6-893f-1fc0a76697c2": {
    "matches": "yes",
-   "car": "c78",
+   "car": "c79",
    "live": true
   },
   "autoscout24:044da56b-4355-4be6-a12d-f6174dbc54eb": {
    "matches": "no",
-   "car": "c79",
+   "car": "c80",
    "live": true
   },
   "autoscout24:3bc16970-c532-4140-8ecc-c987c99c00a9": {
    "matches": "no",
-   "car": "c80",
+   "car": "c81",
    "live": true
+  },
+  "autoscout24:c195ec6e-8be7-4946-b3f3-4ae93a5cff08": {
+   "matches": "no",
+   "car": "c82",
+   "live": true,
+   "doubt": "An R33, not an R34. Confirmed by the owner on 23 Dec 2026."
   },
   "autoscout24:a867e631-4cc2-4d82-9f89-a7db4fbc0056": {
    "matches": "no",
-   "car": "c81",
+   "car": "c83",
    "live": true
   },
   "autoscout24:c9383031-2868-46ae-9459-3e6b87647833": {
    "matches": "yes",
-   "car": "c82",
+   "car": "c84",
    "live": true
   }
  }
