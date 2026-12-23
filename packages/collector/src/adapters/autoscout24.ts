@@ -1,5 +1,5 @@
 import {
-  CRITERION, CURRENCY, HOUR_MS, MARKET, psToKw, toMarket, ok, err, failure, FAILURE,
+  CRITERION, CURRENCY, HOUR_MS, MARKET, compactName, psToKw, toMarket, ok, err, failure, FAILURE,
   type Criteria, type ListPage, type RawListing,
   type HintContext, type QueryContext, type QueryHints, type RequestSpec, type Result, type SourceAdapter,
   type Market, type Fuel, type Gearbox,
@@ -76,7 +76,7 @@ export const autoScout24: SourceAdapter = {
     }
     const modelPath = hints["modelPath"] ?? (model === null ? null : slug(model));
     const path = `/lst/${normaliseMake(make)}${modelPath === null ? "" : `/${modelPath}`}`;
-    return { url: `${host}${path}?${p.toString()}` };
+    return { url: `${host}${path}?${p.toString()}`, ...(model === null ? {} : { model }) };
     },
 
   /**
@@ -114,7 +114,7 @@ export const autoScout24: SourceAdapter = {
     }
     const total = asNumber(pick(state.value, ["props", "pageProps", "numberOfResults"]));
     return ok({
-      listings: listings.flatMap((l) => toRaw(l, host)),
+      listings: listings.flatMap((l) => toRaw(l, host, spec.model ?? null)),
       hasMore: listings.length > 0,
       ...(total === null ? {} : { total }),
     });
@@ -147,7 +147,7 @@ function fullSizeImage(url: string): string {
 }
 
 /** Field names verified against a captured __NEXT_DATA__ payload. */
-function toRaw(node: unknown, host: string): RawListing[] {
+function toRaw(node: unknown, host: string, asked: string | null): RawListing[] {
   if (!isRecord(node)) return [];
   const id = asString(node["id"]);
   // No price is stored as 0, which holds the car until one appears.
@@ -163,8 +163,17 @@ function toRaw(node: unknown, host: string): RawListing[] {
 
   const images = node["images"];
   const make = asString(pick(vehicle, ["make"]));
-  const model = asString(pick(vehicle, ["model"]));
-  const title = [make, model, asString(pick(vehicle, ["modelVersionInput"]))].filter(Boolean).join(" ");
+  const filed = asString(pick(vehicle, ["model"]));
+  const group = asString(pick(vehicle, ["modelGroup"]));
+  const version = asString(pick(vehicle, ["modelVersionInput"]));
+  // The portal files a generation as a model of its own inside a group: a 993 inside the 911.
+  // A search that names the group gets the group as the model, and the portal's model leads
+  // the variant, so the advert says both, as the adverts of the other portals do.
+  const underGroup = asked !== null && group !== null && filed !== null
+    && compactName(group) === compactName(asked) && !compactName(filed).includes(compactName(group));
+  const model = underGroup ? group : filed;
+  const variant = underGroup ? [filed, version].filter(Boolean).join(" ") : version;
+  const title = [make, model, variant].filter(Boolean).join(" ");
 
   return [{
     sourceListingId: id,
@@ -178,7 +187,7 @@ function toRaw(node: unknown, host: string): RawListing[] {
     attributes: {
       ...(make === null ? {} : { make }),
       ...(model === null ? {} : { model }),
-      variant: asString(pick(vehicle, ["modelVersionInput"])),
+      variant,
       mileageKm: germanNumber(asString(pick(node, ["tracking", "mileage"]))
         ?? asString(pick(vehicle, ["mileageInKm"]))),
       powerW: powerLabelToWatt(isRecord(power) ? asString(power["data"]) : null),
@@ -222,10 +231,14 @@ function mapGearbox(raw: string | null): Gearbox | null {
 /** "330i" and "525d": the portal names such a model by its number alone. */
 const NUMBER_WITH_SUFFIX = /^(\d{3})[a-z]{1,2}$/i;
 
+/** "993", "E46", "R34": a word that may be a generation the portal files as a model of its own. */
+const HAS_DIGIT = /\d/;
+
 /**
  * The addresses a model may have, narrowest first: the model with the word that
- * follows it in the search ("golf-gti"), the model as typed, and the bare number
- * of a model written with a letter behind it.
+ * follows it in the search ("golf-gti"), that word alone when it is a code
+ * ("993" for a 911), the model as typed, and the bare number of a model written
+ * with a letter behind it.
  */
 export function modelPaths(model: string, rest: string): string[] {
   const words = rest.split(/\s+/).filter(Boolean);
@@ -234,6 +247,7 @@ export function modelPaths(model: string, rest: string): string[] {
   const number = NUMBER_WITH_SUFFIX.exec(model)?.[1];
   return [
     ...(next === undefined ? [] : [slug(`${model} ${next}`)]),
+    ...(next === undefined || !HAS_DIGIT.test(next) ? [] : [slug(next)]),
     slug(model),
     ...(number === undefined ? [] : [number]),
   ];

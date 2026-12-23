@@ -6,7 +6,9 @@ import { modelPaths } from "../../packages/collector/src/adapters/autoscout24.ts
 
 test("the addresses a model may have are tried narrowest first", () => {
   assert.deepEqual(modelPaths("Golf", "Golf GTI"), ["golf-gti", "golf"]);
-  assert.deepEqual(modelPaths("330i", "330i E46"), ["330i-e46", "330i", "330"]);
+  assert.deepEqual(modelPaths("330i", "330i E46"), ["330i-e46", "e46", "330i", "330"]);
+  // The portal has a page for the 993, and none for a 911 that is a 993.
+  assert.deepEqual(modelPaths("911", "911 993"), ["911-993", "993", "911"]);
   assert.deepEqual(modelPaths("S2000", "S2000"), ["s2000"]);
 });
 
@@ -46,14 +48,14 @@ test("a model that has a page of its own is read from there, in every country", 
 test("a model the portal names by its number alone is found under that number", async () => {
   const { url, asked } = await urlFor("BMW 330i E46", ["/bmw/330"]);
   assert.ok(url.startsWith("https://www.autoscout24.at/lst/bmw/330?"), url);
-  assert.deepEqual(asked, ["/lst/bmw/330i-e46", "/lst/bmw/330i", "/lst/bmw/330"]);
+  assert.deepEqual(asked, ["/lst/bmw/330i-e46", "/lst/bmw/e46", "/lst/bmw/330i", "/lst/bmw/330"]);
 });
 
 test("the address is asked for once and then remembered", async () => {
   const { ctx, asked } = portal(["/nissan/skyline"]);
   await autoScout24.resolveHints?.(search("Nissan Skyline R34"), ctx);
   await autoScout24.resolveHints?.(search("Nissan Skyline R34"), ctx);
-  assert.deepEqual(asked, ["/lst/nissan/skyline-r34", "/lst/nissan/skyline"]);
+  assert.deepEqual(asked, ["/lst/nissan/skyline-r34", "/lst/nissan/r34", "/lst/nissan/skyline"]);
 });
 
 test("a portal that does not answer decides nothing, and the model is asked for as it was typed", async () => {
@@ -78,4 +80,32 @@ test("an AutoUncle page that states more offers than it shows is not the whole p
   const lastPage = autoUncle.parseList(later("Seite 177 von 177: BMW 330"), { url: `${url}?page=177` });
   assert.equal(eighth.ok && eighth.value.hasMore, true);
   assert.equal(lastPage.ok && lastPage.value.hasMore, false);
+});
+
+/** One advert as the portal's page state holds it. */
+const state = (vehicle: Record<string, string>): string =>
+  `<script id="__NEXT_DATA__" type="application/json">${JSON.stringify({
+    props: { pageProps: { numberOfResults: 1, listings: [{ id: "a1", price: 79_900, url: "/angebote/a1", vehicle }] } },
+  })}</script>`;
+
+test("a generation the portal files as a model of its own is stored under the model the search names", () => {
+  const url = "https://www.autoscout24.de/lst/porsche/993?atype=C";
+  const advert = { make: "Porsche", model: "993", modelGroup: "911", modelVersionInput: "C2 Coupe Schalter" };
+  const read = (vehicle: Record<string, string>, model: string) => {
+    const parsed = autoScout24.parseList(state(vehicle), { url, model });
+    return parsed.ok ? parsed.value.listings[0] : undefined;
+  };
+
+  const filed = read(advert, "911");
+  assert.equal(filed?.attributes.model, "911");
+  assert.equal(filed?.attributes.variant, "993 C2 Coupe Schalter");
+  assert.equal(filed?.title, "Porsche 911 993 C2 Coupe Schalter");
+
+  // A 330 stays a 330 in a search for the 330i: its group is the 3 series, which nobody searched.
+  const bmw = read({ make: "BMW", model: "330", modelGroup: "3er", modelVersionInput: "330i Touring" }, "330i");
+  assert.equal(bmw?.attributes.model, "330");
+  // A model that already carries the name of its group keeps it.
+  const gti = read({ make: "Volkswagen", model: "Golf GTI", modelGroup: "Golf", modelVersionInput: "Performance" }, "Golf");
+  assert.equal(gti?.attributes.model, "Golf GTI");
+  assert.equal(gti?.title, "Volkswagen Golf GTI Performance");
 });

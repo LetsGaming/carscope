@@ -1,5 +1,6 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { splitMakeModel } from "@carscope/collector";
 import { loadConfig } from "../config.ts";
 import { readManifest } from "../bench/corpus.ts";
 import { DERIVED_FILE, readDerived, writeDerived, type DerivedCorpus, type DerivedPage } from "../bench/derived.ts";
@@ -44,10 +45,10 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const derivedFile = (name: string): string => (name === "r1" ? DERIVED_FILE : `pages-${name}.json.gz`);
 
 /** The pages of one round of one search: as served when they are on this machine, parsed otherwise. */
-function loadRound(name: string, searchId: string): { round: ReplayRound; pages: DerivedPage[]; raw: boolean } | null {
+function loadRound(name: string, searchId: string, model: string | null): { round: ReplayRound; pages: DerivedPage[]; raw: boolean } | null {
   const dir = join(dataDir, "bench", name, searchId);
   const manifest = readManifest(dir);
-  if (manifest !== null) return { round: rawRound(dir, manifest), pages: derive(dir, manifest), raw: true };
+  if (manifest !== null) return { round: rawRound(dir, manifest), pages: derive(dir, manifest, model), raw: true };
   const stored = readDerived(join(FIXTURES, searchId, derivedFile(name)));
   return stored === null ? null : { round: derivedRound(new Date(stored.at), stored.pages), pages: [...stored.pages], raw: false };
 }
@@ -61,7 +62,8 @@ for (const search of BENCH_SEARCHES) {
   const stored: DerivedCorpus | null = manifest === null ? readDerived(join(fixtures, derivedFile(round))) : null;
   if (manifest === null && stored === null) { process.stdout.write(`${search.id}: not recorded\n`); continue; }
 
-  const pages = manifest === null ? stored?.pages ?? [] : derive(dir, manifest);
+  const model = splitMakeModel(search.criteria).model;
+  const pages = manifest === null ? stored?.pages ?? [] : derive(dir, manifest, model);
   const replayed = manifest === null
     ? derivedRound(new Date(stored?.at ?? 0), pages)
     : rawRound(dir, manifest);
@@ -137,7 +139,7 @@ if (sequence.length > 1) {
   for (const search of BENCH_SEARCHES) {
     if (only !== null && search.id !== only) continue;
     if (search.heldOut && !final) continue;
-    const loaded = sequence.map((name) => loadRound(name, search.id));
+    const loaded = sequence.map((name) => loadRound(name, search.id, splitMakeModel(search.criteria).model));
     const truth = readTruth(join(FIXTURES, search.id, "truth.json"));
     if (truth === null || loaded.some((l) => l === null)) { process.stdout.write(`${search.id}: a round or the answer key is missing\n`); continue; }
     const rounds = loaded.flatMap((l) => (l === null ? [] : [l]));

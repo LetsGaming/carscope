@@ -8,6 +8,8 @@ export interface RequestSpec {
   readonly headers?: Readonly<Record<string, string>>;
   /** Set when the source cannot express the query; the runner skips it and says why. */
   readonly skip?: string;
+  /** The model the search names, for a parser whose page files its adverts under other names. */
+  readonly model?: string;
 }
 
 /** What an adapter produces before identity resolution. Flat and source-shaped. */

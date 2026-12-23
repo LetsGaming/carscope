@@ -142,8 +142,8 @@ export function sellerStandIns(): (sellerName: string) => string {
   };
 }
 
-/** Runs every captured page through its parser. */
-export function derive(dir: string, manifest: Manifest): DerivedPage[] {
+/** Runs every captured page through its parser, which is told the model the search names. */
+export function derive(dir: string, manifest: Manifest, model: string | null): DerivedPage[] {
   const standIn = sellerStandIns();
   return manifest.captures.map((capture): DerivedPage => {
     const unread = (reason: string): DerivedPage =>
@@ -152,7 +152,7 @@ export function derive(dir: string, manifest: Manifest): DerivedPage[] {
     const body = readCapture(dir, capture);
     if (adapter === null) return unread("no adapter for this host");
     if (capture.status === NO_ANSWER || body === null) return unread("no answer");
-    const parsed = adapter.parseList(body, { url: capture.url });
+    const parsed = adapter.parseList(body, { url: capture.url, ...(model === null ? {} : { model }) });
     if (!parsed.ok) return unread(parsed.error.message);
     return {
       shape: capture.shape, url: capture.url, status: capture.status, reason: null,
