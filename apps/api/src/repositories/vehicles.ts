@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import {
-  ATTRIBUTE_MILEAGE_KM, BASE_CURRENCY, DAY_MS, EMPTY_CRITERIA, displayName, identityKey, inferPeriod,
-  emptyRange, holdReason, isDuplicate, matchRank, variantWithoutName, monthlyObservations, lastPriceChange, PLACE_MILEAGE_SHARE, PLACEHOLDER_PRICE_BELOW_EUR, searchWords, toMarket,
+  ATTRIBUTE_MILEAGE_KM, BASE_CURRENCY, DAY_MS, EMPTY_CRITERIA, coreYears, displayName, identityKey, inferPeriod, settledYears,
+  emptyRange, holdReason, isSameVehicle, matchRank, normaliseName, variantWithoutName, monthlyObservations, lastPriceChange, PLACE_MILEAGE_SHARE, PLACEHOLDER_PRICE_BELOW_EUR, searchWords, toMarket,
   type CarObservation, type MatchInput, type Period, type PeriodEvidence,
   type Photo, type PriceSnapshot, type RawListing, type SourceAdapter,
   type VehicleWithPrice, type Listing, type PricedListing, type Criteria, type Market, type Vehicle,
 } from "@carscope/core";
-import { isKnownMake, splitMakeModel, type GalleryState, type ResolvedVehicle } from "@carscope/collector";
+import { isKnownMake, splitMakeModel, wordsAfterMake, type GalleryState, type ResolvedVehicle } from "@carscope/collector";
 import { allRows, changed, getRow, transaction, type Db, type SqlRow } from "../db/index.ts";
 import { buildFilter, carPrice, HELD_EXCLUDED, HIDDEN_EXCLUDED, NOT_WANTED, textClause, type Param, type ResultRow } from "./filter.ts";
 import {
@@ -72,6 +72,39 @@ interface HoldRow extends SqlRow {
   make: string; model: string; description: string | null;
   held_reason: string | null; held_released_at: string | null; price: number | null;
 }
+interface YearRow extends SqlRow { year: number; cars: number }
+interface SeenRow extends SqlRow { source_listing_id: string }
+interface OwnPriceRow extends SqlRow { price_base: number; price_at: string | null }
+interface SeriesRow extends SqlRow { amounts: number; same: number | null }
+interface SpanStateRow extends SqlRow {
+  first_at: string | null; last_at: string | null; live: number | null; ended_at: string | null; adverts: number;
+}
+/** What one advert states, as stored in listing_facts. */
+interface FactRow extends SqlRow {
+  listing_id: string; make: string; model: string; variant: string | null; first_registration: string | null;
+  mileage_km: number | null; power_w: number | null; gearbox: string | null; seller_type: string | null;
+  seller_name: string | null; market: string; postal_code: string | null; city: string | null;
+  price_base: number; inherited: number;
+}
+/** An advert with its own facts and the car it currently sits on. */
+interface AdvertRow extends SqlRow {
+  advert_id: string; vehicle_id: string; seq: number; title: string; first_seen_at: string; source_id: string;
+  image_hash: string | null; make: string; model: string; variant: string | null; first_registration: string | null;
+  mileage_km: number | null; power_w: number | null; gearbox: string | null; seller_type: string | null;
+  seller_name: string | null; market: string; postal_code: string | null; city: string | null;
+  price_base: number; inherited: number;
+}
+
+function advertInput(row: AdvertRow, market: Market): MatchInput {
+  return {
+    make: row.make, model: row.model, firstRegistration: row.first_registration, mileageKm: row.mileage_km,
+    market, sellerName: row.seller_name, priceBase: row.price_base, imageHash: row.image_hash, powerW: row.power_w,
+    gearbox: row.gearbox, title: row.title, city: row.city, postalCode: row.postal_code, sellerType: row.seller_type,
+    titles: row.variant === null ? [row.title] : [row.title, row.variant],
+    seenYear: Number(row.first_seen_at.slice(0, 4)),
+  };
+}
+
 interface EvidenceRow extends SqlRow {
   with_token: number | null; with_from: number | null; with_to: number | null;
   total: number; total_from: number | null; total_to: number | null;
@@ -97,6 +130,26 @@ function nameWords(title: string): string[] {
     .replace(/^(?:\s*(?:\[[^\]]*\]|\([^)]*\))|[^\p{L}\p{N}]+)+/u, "")
     .split(" ")
     .filter((w) => w !== "");
+}
+
+/**
+ * How an advert's car is named. Settled once, on the way in, so one portal
+ * shouting does not put the same car in the list twice over in two spellings.
+ * The identity key case-folds anyway, so this changes what is read, not what is
+ * matched.
+ */
+function settledName(raw: RawListing): { make: string; model: string; variant: string | null } {
+  const a = raw.attributes;
+  const titled = splitMakeModel({ ...EMPTY_CRITERIA, text: raw.title });
+  // "Golf 6 GTI" under a portal's make filter: the make is known, and the model is the first word.
+  const guess = titled.make === null && a.make
+    ? splitMakeModel({ ...EMPTY_CRITERIA, text: `${a.make} ${raw.title}` })
+    : titled.make === null ? titled : { ...titled, model: wordsAfterMake(raw.title, titled.make)?.[0] ?? titled.model };
+  const named = nameWords(raw.title);
+  const make = displayName(a.make ?? guess.make ?? named[0] ?? "unknown");
+  const model = displayName(a.model ?? guess.model ?? named.slice(1, 2).join(" ") ?? "unknown");
+  const bare = variantWithoutName(a.variant, make, model);
+  return { make, model, variant: bare === null ? null : displayName(bare) };
 }
 
 /** A car for sale beats an ended one; between equals the later sighting wins. */
@@ -217,8 +270,8 @@ export class VehicleRepository {
   /**
    * The change feed a public cursor and a webhook both read: vehicles created
    * after `cursor`, oldest first. `rowid` is assigned at insert, so unlike
-   * `first_seen_at` — several resolves can share a millisecond under
-   * concurrency — it orders exactly as vehicles were created and every value is
+   * `first_seen_at` (several resolves can share a millisecond under
+   * concurrency), it orders exactly as vehicles were created and every value is
    * distinct. `search()` cannot be reused here: it orders by `last_seen_at DESC`
    * for the browsing view, which would truncate the wrong end of a `LIMIT`.
    */
@@ -293,7 +346,7 @@ export class VehicleRepository {
   /**
    * True while the detail page has not been read, and again while a vehicle has
    * at most a cover photo. Marking a fetch as done permanently means a parser
-   * that improves later can never reach the cars collected before it — which is
+   * that improves later can never reach the cars collected before it, which is
    * how a gallery fix left every existing car with one picture.
    */
   needsDetail(vehicleId: string): boolean {
@@ -336,6 +389,17 @@ export class VehicleRepository {
       attributes.mileageKm ?? null, attributes.firstRegistration ?? null,
       attributes.bodyStyle ?? null, vehicleId,
     );
+    // The page belongs to the advert that was just read: the one of this car seen last.
+    this.#db.prepare(`
+      UPDATE listing_facts SET
+        power_w = COALESCE(?, power_w), gearbox = COALESCE(?, gearbox), seller_type = COALESCE(?, seller_type),
+        seller_name = COALESCE(?, seller_name), mileage_km = COALESCE(?, mileage_km),
+        first_registration = COALESCE(?, first_registration)
+      WHERE listing_id = (SELECT id FROM listings WHERE vehicle_id = ? ORDER BY last_seen_at DESC, id LIMIT 1)
+    `).run(
+      attributes.powerW ?? null, attributes.gearbox ?? null, attributes.sellerType ?? null,
+      attributes.sellerName ?? null, attributes.mileageKm ?? null, attributes.firstRegistration ?? null, vehicleId,
+    );
     this.#reassess(vehicleId);
   }
 
@@ -368,15 +432,7 @@ export class VehicleRepository {
     }
 
     const a = raw.attributes;
-    // Settled once, on the way in, so one portal shouting does not put the same
-    // car in the list twice over in two spellings. The identity key case-folds
-    // anyway, so this changes what is read, not what is matched.
-    const guess = splitMakeModel({ ...EMPTY_CRITERIA, text: raw.title });
-    const named = nameWords(raw.title);
-    const make = displayName(a.make ?? guess.make ?? named[0] ?? "unknown");
-    const model = displayName(a.model ?? guess.model ?? named.slice(1, 2).join(" ") ?? "unknown");
-    const bare = variantWithoutName(a.variant, make, model);
-    const variant = bare === null ? null : displayName(bare);
+    const { make, model, variant } = settledName(raw);
     const key = identityKey({
       make, model,
       firstRegistration: a.firstRegistration ?? null,
@@ -460,6 +516,7 @@ export class VehicleRepository {
     adapter: SourceAdapter,
     now: string,
     searchId?: string,
+    market?: Market,
   ): void {
     this.#db.prepare(`
       INSERT INTO listings (id, vehicle_id, source_id, source_listing_id, url, title, first_seen_at, last_seen_at)
@@ -473,6 +530,7 @@ export class VehicleRepository {
       randomUUID(), vehicleId, adapter.id,
       raw.sourceListingId, raw.url, raw.title, now, now,
     );
+    this.#recordFacts(vehicleId, raw, adapter, now, market);
     if (searchId !== undefined) {
       this.#db.prepare(`
         INSERT INTO listing_searches (listing_id, search_id)
@@ -484,11 +542,63 @@ export class VehicleRepository {
   }
 
   /**
+   * What this advert itself states, kept apart from what its car has gathered
+   * from all its adverts. A value the advert does not state stays as it was, so
+   * a list page read after a detail page does not forget what the detail page said.
+   */
+  #recordFacts(vehicleId: string, raw: RawListing, adapter: SourceAdapter, now: string, market?: Market): void {
+    const a = raw.attributes;
+    const { make, model, variant } = settledName(raw);
+    const stands = a.market ?? market ?? toMarket(this.#require(vehicleId).market);
+    this.#db.prepare(`
+      INSERT INTO listing_facts (
+        listing_id, make, model, variant, first_registration, mileage_km, power_w, gearbox,
+        seller_type, seller_name, market, postal_code, city, inherited, updated_at
+      )
+      SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ? FROM listings WHERE source_id = ? AND source_listing_id = ?
+      ON CONFLICT (listing_id) DO UPDATE SET
+        make = excluded.make, model = excluded.model,
+        variant = COALESCE(excluded.variant, CASE WHEN inherited = 1 THEN NULL ELSE variant END),
+        first_registration = COALESCE(excluded.first_registration, CASE WHEN inherited = 1 THEN NULL ELSE first_registration END),
+        mileage_km = COALESCE(excluded.mileage_km, CASE WHEN inherited = 1 THEN NULL ELSE mileage_km END),
+        power_w = COALESCE(excluded.power_w, CASE WHEN inherited = 1 THEN NULL ELSE power_w END),
+        gearbox = COALESCE(excluded.gearbox, CASE WHEN inherited = 1 THEN NULL ELSE gearbox END),
+        seller_type = COALESCE(excluded.seller_type, CASE WHEN inherited = 1 THEN NULL ELSE seller_type END),
+        seller_name = COALESCE(excluded.seller_name, CASE WHEN inherited = 1 THEN NULL ELSE seller_name END),
+        market = excluded.market,
+        postal_code = COALESCE(excluded.postal_code, CASE WHEN inherited = 1 THEN NULL ELSE postal_code END),
+        city = COALESCE(excluded.city, CASE WHEN inherited = 1 THEN NULL ELSE city END),
+        inherited = 0, updated_at = excluded.updated_at
+    `).run(
+      make, model, variant, a.firstRegistration ?? null, a.mileageKm ?? null, a.powerW ?? null, a.gearbox ?? null,
+      a.sellerType ?? null, a.sellerName ?? null, stands ?? adapter.markets[0] ?? "DE", a.postalCode ?? null, a.city ?? null,
+      now, adapter.id, raw.sourceListingId,
+    );
+  }
+
+  /**
    * A price is stored when it changes, plus one row that says when it was last
    * confirmed. A car seen every three hours for two months at one price is two
    * rows, not five hundred, and the history chart still reaches the last sighting.
    */
   recordPrice(s: PriceSnapshot): void {
+    if (s.sourceListingId !== undefined) {
+      const own = getRow<OwnPriceRow>(this.#db.prepare(`
+        SELECT f.price_base, f.price_at FROM listing_facts f JOIN listings l ON l.id = f.listing_id
+        WHERE l.source_id = ? AND l.source_listing_id = ?
+      `), s.sourceId, s.sourceListingId);
+      this.#db.prepare(`
+        UPDATE listing_facts SET price_base = ?, price_at = ?
+        WHERE listing_id = (SELECT id FROM listings WHERE source_id = ? AND source_listing_id = ?)
+      `).run(s.baseAmount, s.observedAt, s.sourceId, s.sourceListingId);
+      // Two adverts of one car on one portal share one series. Each repeating its own price is
+      // no change, although the series' last row is the other advert's: nothing new is written.
+      const repeated = own !== undefined && own.price_at !== null && own.price_base === s.baseAmount;
+      if (repeated && this.#seriesHolds(s)) {
+        this.#reassess(s.vehicleId);
+        return;
+      }
+    }
     // A card that states no price arrives as 0. It must not become the latest price
     // of a car another advert already prices: the car would drop out of the lists.
     if (s.baseAmount < PLACEHOLDER_PRICE_BELOW_EUR && this.#hasRealPrice(s.vehicleId)) {
@@ -533,18 +643,21 @@ export class VehicleRepository {
     seenIds: readonly string[],
     now: string,
     runStartedAt: string,
+    market: Market | null = null,
   ): number {
     const placeholders = seenIds.map(() => "?").join(",") || "''";
+    // Only the adverts of the country that was read: the others were not looked for.
+    const inMarket = "(? IS NULL OR EXISTS (SELECT 1 FROM vehicles m WHERE m.id = vehicle_id AND m.market = ?))";
     this.#db.prepare(`
       UPDATE listing_searches SET missed_at = ?
       WHERE search_id = ? AND listing_id IN (
-        SELECT id FROM listings WHERE source_id = ? AND source_listing_id NOT IN (${placeholders})
+        SELECT id FROM listings WHERE source_id = ? AND ${inMarket} AND source_listing_id NOT IN (${placeholders})
       )
-    `).run(now, searchId, sourceId, ...seenIds);
+    `).run(now, searchId, sourceId, market, market, ...seenIds);
 
     const listings = changed(this.#db.prepare(`
       UPDATE listings SET delisted_at = ?
-      WHERE source_id = ? AND delisted_at IS NULL
+      WHERE source_id = ? AND delisted_at IS NULL AND ${inMarket}
         AND EXISTS (
           SELECT 1 FROM listing_searches p
           WHERE p.listing_id = listings.id AND p.search_id = ? AND p.missed_at IS NOT NULL
@@ -553,17 +666,17 @@ export class VehicleRepository {
           SELECT 1 FROM listing_searches p JOIN searches s ON s.id = p.search_id
           WHERE p.listing_id = listings.id AND p.missed_at IS NULL
         )
-    `).run(now, sourceId, searchId));
+    `).run(now, sourceId, market, market, searchId));
 
     const untracked = changed(this.#db.prepare(`
       UPDATE listings SET delisted_at = ?
-      WHERE source_id = ? AND delisted_at IS NULL AND last_seen_at < ?
+      WHERE source_id = ? AND delisted_at IS NULL AND ${inMarket} AND last_seen_at < ?
         AND source_listing_id NOT IN (${placeholders})
         AND NOT EXISTS (
           SELECT 1 FROM listing_searches p JOIN searches s ON s.id = p.search_id
           WHERE p.listing_id = listings.id
         )
-    `).run(now, sourceId, new Date(Date.parse(now) - UNTRACKED_ADVERT_ENDS_AFTER_MS).toISOString(), ...seenIds));
+    `).run(now, sourceId, market, market, new Date(Date.parse(now) - UNTRACKED_ADVERT_ENDS_AFTER_MS).toISOString(), ...seenIds));
 
     // Scoped to vehicles this run did not touch. Sources collect concurrently,
     // so an unscoped sweep retires a car another source is still writing.
@@ -577,29 +690,53 @@ export class VehicleRepository {
     return listings + untracked;
   }
 
+  /** The adverts a search recorded on a source, in one country, that were seen at or after a time. */
+  seenSince(sourceId: string, searchId: string, since: string, market: Market): string[] {
+    return allRows<SeenRow>(this.#db.prepare(`
+      SELECT l.source_listing_id FROM listings l
+      JOIN listing_searches p ON p.listing_id = l.id AND p.search_id = ?
+      JOIN vehicles v ON v.id = l.vehicle_id
+      WHERE l.source_id = ? AND l.last_seen_at >= ? AND v.market = ?
+    `), searchId, sourceId, since, market).map((row) => row.source_listing_id);
+  }
+
   /**
-   * Two vehicles that are one car (see `isDuplicate`) become one, keeping the
-   * lower rowid. The webhook watermark and the public cursor ride on rowid, so
-   * folding an old car into a newer row would announce it a second time.
-   * Merging is the only way a duplicate that was stored before a rule existed
-   * ever disappears: a known advert skips fuzzy matching in `resolve`.
+   * The end-of-job pass. Kept under its old name for its callers: it returns how
+   * many cars were folded into another.
    */
   consolidate(): number {
-    const rows = allRows<CandidateRow & { seq: number }>(this.#db.prepare(`
-      SELECT ${CANDIDATE_COLUMNS}
-      FROM vehicles v
-      WHERE ${HIDDEN_EXCLUDED} AND ${NOT_WANTED}
-    `));
+    return this.regroup().merged;
+  }
 
-    const byMake = new Map<string, { row: CandidateRow & { seq: number }; input: MatchInput }[]>();
-    for (const row of rows) {
-      const market = toMarket(row.market);
-      if (market === null || row.latest_price === null) continue;
-      const key = row.make.toLowerCase();
-      const group = byMake.get(key) ?? [];
-      group.push({ row, input: toMatchInput(row, market, row.latest_price) });
-      byMake.set(key, group);
-    }
+  /**
+   * Works out which adverts are one car from what each advert itself states,
+   * and makes the stored cars agree with that. Nothing here reads what a car has
+   * gathered from its adverts, so the outcome does not depend on the order in
+   * which adverts arrived, and a merge a rule no longer supports comes apart.
+   *
+   * A group keeps the car that holds its oldest advert, lowest rowid first: the
+   * webhook watermark and the public cursor ride on rowid, so folding an old car
+   * into a newer row would announce it a second time. Hidden cars and buyers'
+   * adverts take no part. An advert whose facts were inherited from its car when
+   * the facts table was introduced stays with that car until it is seen again.
+   */
+  regroup(): { merged: number; split: number } {
+    const adverts = allRows<AdvertRow>(this.#db.prepare(`
+      SELECT l.id AS advert_id, l.vehicle_id, v.rowid AS seq, l.title, l.first_seen_at, l.source_id,
+             COALESCE(l.image_hash, v.image_hash) AS image_hash,
+             f.make, f.model, f.variant, f.first_registration, f.mileage_km, f.power_w, f.gearbox,
+             f.seller_type, f.seller_name, f.market, f.postal_code, f.city, f.inherited,
+             -- An advert whose own price was never recorded is priced as its car's portal series is.
+             COALESCE(CASE WHEN f.price_at IS NOT NULL THEN f.price_base END, (
+               SELECT ps.base_amount FROM price_snapshots ps
+               WHERE ps.vehicle_id = l.vehicle_id AND ps.source_id = l.source_id
+               ORDER BY ps.observed_at DESC LIMIT 1), 0) AS price_base
+      FROM listing_facts f JOIN listings l ON l.id = f.listing_id JOIN vehicles v ON v.id = l.vehicle_id
+      WHERE ${HIDDEN_EXCLUDED} AND ${NOT_WANTED}
+      -- Adverts first seen at the same instant are ordered by what they are, never by a random id,
+      -- so the same adverts always leave the same one on the original car.
+      ORDER BY l.first_seen_at, l.source_id, l.source_listing_id
+    `));
 
     const parent = new Map<string, string>();
     const find = (id: string): string => {
@@ -609,65 +746,190 @@ export class VehicleRepository {
       parent.set(id, root);
       return root;
     };
+    const join = (a: string, b: string): void => { parent.set(find(b), find(a)); };
 
-    const meet = (a: { row: CandidateRow; input: MatchInput }, b: { row: CandidateRow; input: MatchInput }): void => {
-      if (isDuplicate(a.input, b.input)) parent.set(find(b.row.id), find(a.row.id));
+    const items = adverts.flatMap((row) => {
+      const market = toMarket(row.market);
+      return market === null ? [] : [{ row, input: advertInput(row, market) }];
+    });
+    type Item = (typeof items)[number];
+    const meet = (a: Item, b: Item): void => {
+      if (find(a.row.advert_id) !== find(b.row.advert_id) && isSameVehicle(a.input, b.input)) {
+        join(a.row.advert_id, b.row.advert_id);
+      }
+    };
+    const everyPair = (group: readonly Item[]): void => {
+      for (const [i, a] of group.entries()) for (const b of group.slice(i + 1)) meet(a, b);
+    };
+    const groupBy = (list: readonly Item[], key: (item: Item) => string | null): Item[][] => {
+      const groups = new Map<string, Item[]>();
+      for (const item of list) {
+        const k = key(item);
+        if (k !== null) groups.set(k, [...(groups.get(k) ?? []), item]);
+      }
+      return [...groups.values()];
     };
 
-    for (const group of byMake.values()) {
-      // By odometer: only cars whose mileage is close enough for any rule to apply.
-      const driven = group
+    // What the facts cannot judge stays where it is: an inherited row holds its car's figures.
+    const byVehicle = groupBy(items, (x) => x.row.vehicle_id);
+    for (const mates of byVehicle) {
+      const anchor = mates[0];
+      if (anchor === undefined) continue;
+      for (const mate of mates) if (mate.row.inherited === 1) join(anchor.row.advert_id, mate.row.advert_id);
+    }
+
+    // Only adverts close enough for some rule to apply are compared: by odometer,
+    // by town, by price and by picture, each within one make.
+    for (const sameMake of groupBy(items, (x) => normaliseName(x.row.make))) {
+      const driven = sameMake
         .filter((x) => x.row.mileage_km !== null)
         .sort((x, y) => (x.row.mileage_km ?? 0) - (y.row.mileage_km ?? 0));
       for (const [i, a] of driven.entries()) {
         for (const b of driven.slice(i + 1)) {
           const high = b.row.mileage_km ?? 0;
-          if (high - (a.row.mileage_km ?? 0) > high * PLACE_MILEAGE_SHARE) break;
+          if (high - (a.row.mileage_km ?? 0) > Math.max(high * PLACE_MILEAGE_SHARE, ATTRIBUTE_MILEAGE_KM)) break;
           meet(a, b);
         }
       }
-
-      // By town: the rules for re-posted and sparse adverts need no odometer.
-      const towns = new Map<string, typeof group>();
-      for (const x of group) {
-        const keys = [
-          x.row.postal_code ? `zip:${x.row.postal_code}` : null,
-          x.row.city ? `city:${x.row.city.toLowerCase()}` : null,
-        ];
-        for (const key of keys) {
-          if (key !== null) towns.set(key, [...(towns.get(key) ?? []), x]);
-        }
-      }
-      for (const inTown of towns.values()) {
-        for (const [i, a] of inTown.entries()) for (const b of inTown.slice(i + 1)) meet(a, b);
-      }
-
-      // By price: cards that state no place meet only by price and words.
-      const priced = new Map<number, typeof group>();
-      for (const x of group) priced.set(x.input.priceBase, [...(priced.get(x.input.priceBase) ?? []), x]);
-      for (const same of priced.values()) {
-        for (const [i, a] of same.entries()) for (const b of same.slice(i + 1)) meet(a, b);
-      }
+      for (const group of groupBy(sameMake, (x) => x.row.postal_code)) everyPair(group);
+      for (const group of groupBy(sameMake, (x) => (x.row.city === null ? null : x.row.city.toLowerCase()))) everyPair(group);
+      for (const group of groupBy(sameMake, (x) => (x.row.price_base < PLACEHOLDER_PRICE_BELOW_EUR ? null : String(x.row.price_base)))) everyPair(group);
+      for (const group of groupBy(sameMake, (x) => x.row.image_hash)) everyPair(group);
     }
 
-    const groups = new Map<string, (CandidateRow & { seq: number })[]>();
-    for (const { row } of [...byMake.values()].flat()) {
-      const root = find(row.id);
-      groups.set(root, [...(groups.get(root) ?? []), row]);
+    const groups = groupBy(items, (x) => find(x.row.advert_id));
+    // A car belongs to the group of its oldest advert.
+    const ownerOf = new Map<string, string>();
+    for (const mates of byVehicle) {
+      const first = mates[0];
+      if (first !== undefined) ownerOf.set(first.row.vehicle_id, find(first.row.advert_id));
     }
 
     let merged = 0;
-    for (const members of groups.values()) {
-      if (members.length < 2) continue;
-      members.sort((x, y) => x.seq - y.seq);
-      const [keep, ...rest] = members;
+    const targets = new Map<string, string | null>();
+    for (const group of groups) {
+      const root = find(group[0]?.row.advert_id ?? "");
+      const owned = [...new Map(group
+        .filter((x) => ownerOf.get(x.row.vehicle_id) === root)
+        .map((x) => [x.row.vehicle_id, x.row.seq] as const))]
+        .sort((x, y) => x[1] - y[1]);
+      const [keep, ...rest] = owned;
+      targets.set(root, keep?.[0] ?? null);
       if (keep === undefined) continue;
-      for (const drop of rest) {
-        this.mergeInto(keep.id, drop.id);
+      for (const [drop] of rest) {
+        this.mergeInto(keep[0], drop);
         merged += 1;
       }
     }
-    return merged;
+
+    // Adverts that sit on a car of another group leave it, into their own group's car or a new one.
+    let split = 0;
+    const touched = new Set<string>();
+    for (const group of groups) {
+      const root = find(group[0]?.row.advert_id ?? "");
+      let target = targets.get(root) ?? null;
+      let moved = false;
+      for (const { row } of group) {
+        const current = getRow<ListingOwnerRow>(
+          this.#db.prepare("SELECT vehicle_id FROM listings WHERE id = ?"), row.advert_id,
+        )?.vehicle_id;
+        if (current === undefined || current === target) continue;
+        target ??= this.#carFor(row, current);
+        this.#moveAdvert(row, current, target);
+        touched.add(current).add(target);
+        moved = true;
+      }
+      if (moved) split += 1;
+    }
+    for (const id of touched) this.#refresh(id);
+    return { merged, split };
+  }
+
+  /** A new car for an advert that leaves the car it was wrongly on, taking what only the car knew. */
+  #carFor(advert: AdvertRow, fromVehicleId: string): string {
+    const from = this.#require(fromVehicleId);
+    const id = randomUUID();
+    this.#db.prepare(`
+      INSERT INTO vehicles (
+        id, make, model, variant, body_style, first_registration, mileage_km, power_w,
+        fuel, gearbox, seller_type, seller_name, market, postal_code, city, damaged,
+        identity_key, image_hash, description, first_listed_at, first_seen_at, last_seen_at, delisted_at
+      ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,NULL,?,?,NULL)
+    `).run(
+      id, advert.make, advert.model, advert.variant, from.body_style, advert.first_registration,
+      advert.mileage_km, advert.power_w, from.fuel, advert.gearbox, advert.seller_type, advert.seller_name,
+      advert.market, advert.postal_code, advert.city, from.damaged, from.identity_key, advert.image_hash,
+      advert.first_seen_at, advert.first_seen_at,
+    );
+    return id;
+  }
+
+  /**
+   * Moves one advert to another car with the prices it reported. Prices are kept
+   * per car and portal, so when the old car keeps another advert of that portal
+   * only the advert's own latest price goes with it.
+   */
+  #moveAdvert(advert: AdvertRow, fromId: string, toId: string): void {
+    transaction(this.#db, () => {
+      this.#db.prepare("UPDATE listings SET vehicle_id = ? WHERE id = ?").run(toId, advert.advert_id);
+      const stays = getRow<CountRow>(this.#db.prepare(
+        "SELECT COUNT(*) AS n FROM listings WHERE vehicle_id = ? AND source_id = ?",
+      ), fromId, advert.source_id)?.n ?? 0;
+      const series = allRows<SnapshotRow>(this.#db.prepare(
+        "SELECT * FROM price_snapshots WHERE vehicle_id = ? AND source_id = ? ORDER BY observed_at",
+      ), fromId, advert.source_id);
+      const own = stays === 0 ? series : series.filter((r) => r.base_amount === advert.price_base).slice(-1);
+      this.#placeSnapshots(toId, own, 1);
+      if (stays === 0) {
+        this.#db.prepare("DELETE FROM price_snapshots WHERE vehicle_id = ? AND source_id = ?").run(fromId, advert.source_id);
+      }
+    });
+  }
+
+  /** After adverts came or went: what the car says is what its adverts say, the fresher one first. */
+  #refresh(vehicleId: string): void {
+    const span = getRow<SpanStateRow>(this.#db.prepare(`
+      SELECT MIN(first_seen_at) AS first_at, MAX(last_seen_at) AS last_at,
+             SUM(CASE WHEN delisted_at IS NULL THEN 1 ELSE 0 END) AS live, MAX(delisted_at) AS ended_at,
+             COUNT(*) AS adverts
+      FROM listings WHERE vehicle_id = ?
+    `), vehicleId);
+    if (span === undefined || span.adverts === 0 || span.first_at === null || span.last_at === null) {
+      this.#db.prepare("DELETE FROM vehicles WHERE id = ? AND NOT EXISTS (SELECT 1 FROM listings WHERE vehicle_id = ?)").run(vehicleId, vehicleId);
+      return;
+    }
+    this.#db.prepare("UPDATE vehicles SET first_seen_at = ?, last_seen_at = ?, delisted_at = ? WHERE id = ?")
+      .run(span.first_at, span.last_at, (span.live ?? 0) > 0 ? null : span.ended_at, vehicleId);
+
+    const facts = allRows<FactRow>(this.#db.prepare(`
+      SELECT f.* FROM listing_facts f JOIN listings l ON l.id = f.listing_id
+      WHERE l.vehicle_id = ? ORDER BY (l.delisted_at IS NULL) DESC, l.last_seen_at DESC, l.id
+    `), vehicleId);
+    const fresh = facts[0];
+    // Inherited rows are the car's own columns handed back: nothing to learn from them.
+    if (fresh !== undefined && facts.every((f) => f.inherited === 0)) {
+      const first = <K extends keyof FactRow>(key: K): FactRow[K] | null =>
+        facts.find((f) => f[key] !== null)?.[key] ?? null;
+      const registration = facts
+        .map((f) => f.first_registration)
+        .filter((r): r is string => r !== null && r.startsWith((first("first_registration") ?? "").slice(0, 4)))
+        .sort((x, y) => y.length - x.length)[0] ?? null;
+      const market = toMarket(fresh.market);
+      this.#db.prepare(`
+        UPDATE vehicles SET make = ?, model = ?, variant = ?, first_registration = ?, mileage_km = ?, power_w = ?,
+          gearbox = ?, seller_type = ?, seller_name = ?, postal_code = ?, city = ?, identity_key = ?
+        WHERE id = ?
+      `).run(
+        fresh.make, fresh.model, first("variant"), registration, first("mileage_km"), first("power_w"),
+        first("gearbox"), first("seller_type"), first("seller_name"), first("postal_code"), first("city"),
+        identityKey({
+          make: fresh.make, model: fresh.model, firstRegistration: registration, mileageKm: first("mileage_km"),
+          market: market ?? "DE", sellerName: first("seller_name"),
+        }),
+        vehicleId,
+      );
+    }
+    this.#reassess(vehicleId);
   }
 
   /**
@@ -746,6 +1008,15 @@ export class VehicleRepository {
     const real = this.#hasRealPrice(keepId) || moved.some((r) => r.base_amount >= PLACEHOLDER_PRICE_BELOW_EUR);
     const rows = real ? moved.filter((r) => r.base_amount >= PLACEHOLDER_PRICE_BELOW_EUR) : moved;
     this.#placeSnapshots(keepId, rows, dropFresher ? 1 : -1);
+  }
+
+  /** Whether the car's series of this portal already has this amount, and more than one amount in it. */
+  #seriesHolds(s: PriceSnapshot): boolean {
+    const row = getRow<SeriesRow>(this.#db.prepare(`
+      SELECT COUNT(DISTINCT amount) AS amounts, SUM(CASE WHEN amount = ? AND currency = ? THEN 1 ELSE 0 END) AS same
+      FROM price_snapshots WHERE vehicle_id = ? AND source_id = ?
+    `), s.amount, s.currency, s.vehicleId, s.sourceId);
+    return row !== undefined && row.amounts > 1 && (row.same ?? 0) > 0;
   }
 
   #hasRealPrice(vehicleId: string): boolean {
@@ -871,6 +1142,10 @@ export class VehicleRepository {
       });
       this.#db.prepare("UPDATE vehicles SET make = ?, model = ?, identity_key = ? WHERE id = ?")
         .run(make, model, key, r.id);
+      // The adverts were named the same wrong way, and they are what the grouping reads.
+      this.#db.prepare(
+        "UPDATE listing_facts SET make = ?, model = ? WHERE listing_id IN (SELECT id FROM listings WHERE vehicle_id = ?)",
+      ).run(make, model, r.id);
       renamed += 1;
     }
     return renamed;
@@ -882,6 +1157,11 @@ export class VehicleRepository {
    * Returns how many cars lost theirs.
    */
   clearSharedImageHashes(minCars: number): number {
+    this.#db.prepare(`
+      UPDATE listings SET image_hash = NULL
+      WHERE image_hash IN (SELECT image_hash FROM listings WHERE image_hash IS NOT NULL
+                           GROUP BY image_hash HAVING COUNT(DISTINCT vehicle_id) >= ?)
+    `).run(minCars);
     return changed(this.#db.prepare(`
       UPDATE vehicles SET image_hash = NULL
       WHERE image_hash IN (SELECT image_hash FROM vehicles WHERE image_hash IS NOT NULL
@@ -1090,14 +1370,30 @@ export class VehicleRepository {
     `), ...said.params, ...said.params, ...said.params, ...params);
 
     if (row === undefined) return null;
+    // The years of the cars that carry the word, without the stray ones.
+    const years = allRows<YearRow>(this.#db.prepare(`
+      SELECT ${YEAR} AS year, COUNT(*) AS cars
+      FROM vehicles v
+      WHERE ${clauses.join(" AND ")} AND ${said.sql}
+      GROUP BY ${YEAR}
+    `), ...params, ...said.params);
+    const everyYear = allRows<YearRow>(this.#db.prepare(`
+      SELECT ${YEAR} AS year, COUNT(*) AS cars
+      FROM vehicles v
+      WHERE ${clauses.join(" AND ")}
+      GROUP BY ${YEAR}
+    `), ...params);
+    const core = coreYears(years);
+    const settled = core === null ? null : settledYears(core, years, everyYear);
     return {
       token: word.toLowerCase(),
       withToken: row.with_token ?? 0,
-      withTokenFrom: row.with_from,
-      withTokenTo: row.with_to,
+      withTokenFrom: settled?.from ?? row.with_from,
+      withTokenTo: settled?.to ?? row.with_to,
       total: row.total,
       totalFrom: row.total_from,
       totalTo: row.total_to,
+      ...(settled !== null && !settled.open ? { endContested: true } : {}),
     };
   }
 

@@ -1,0 +1,17 @@
+{
+ "correct": [
+  "kleinanzeigen:3420274249",
+  "kleinanzeigen:3506905880",
+  "kleinanzeigen:3528904704",
+  "kleinanzeigen:3540490944",
+  "kleinanzeigen:3579540950",
+  "kleinanzeigen:3597139435",
+  "kleinanzeigen:3598086076",
+  "kleinanzeigen:3600622909",
+  "kleinanzeigen:3605866403"
+ ],
+ "missed": 101,
+ "wronglyListedShare": 0,
+ "falseMergeShare": 0,
+ "falseSplitShare": 0
+}

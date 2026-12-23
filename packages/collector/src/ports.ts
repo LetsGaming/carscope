@@ -23,6 +23,8 @@ export interface CollectorStore {
     adapter: SourceAdapter,
     observedAt: string,
     searchId: string,
+    /** The country the advert was found under, for an advert that does not state one. */
+    market?: Market,
   ): void;
   recordPrice(snapshot: PriceSnapshot): void;
   markDelisted(
@@ -31,7 +33,11 @@ export interface CollectorStore {
     seenIds: readonly string[],
     observedAt: string,
     runStartedAt: string,
+    /** The country that was read to the end. Adverts of other countries are left alone. */
+    market?: Market,
   ): number;
+  /** The adverts of one source and search, in one country, that were seen at or after a time. */
+  seenSince?(sourceId: string, searchId: string, since: string, market: Market): string[];
   galleryState(vehicleId: string, sourceId: string, sourceListingId: string): GalleryState;
   /** A photo without a file never displaces one that has a file. */
   savePhotos(vehicleId: string, photos: readonly StoredPhoto[]): void;

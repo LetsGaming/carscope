@@ -225,13 +225,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       userAgent: optional(env["COLLECT_USER_AGENT"]) ?? DEFAULT_USER_AGENT,
       browserUserAgent: optional(env["COLLECT_BROWSER_USER_AGENT"]),
       enabledSources: sources.length > 0 ? sources : DEFAULT_SOURCES,
-      maxPages: int(env["COLLECT_MAX_PAGES"], 6),
+      maxPages: int(env["COLLECT_MAX_PAGES"], 15),
       timeoutMs: int(env["COLLECT_TIMEOUT_MS"], 15_000),
       minHostIntervalMs: int(env["COLLECT_MIN_HOST_INTERVAL_MS"], 2_500),
       storePhotos: env["COLLECT_STORE_PHOTOS"] !== "false",
       deadlineMs: int(env["COLLECT_DEADLINE_MS"], 300_000),
       // Per country, not per source: eight countries need eight budgets.
-      sourceDeadlineMs: int(env["COLLECT_SOURCE_DEADLINE_MS"], 60_000),
+      // Fifteen pages behind the politeness throttle take longer than a minute.
+      sourceDeadlineMs: int(env["COLLECT_SOURCE_DEADLINE_MS"], 120_000),
       browser: toBrowserMode(optional(env["COLLECT_BROWSER"]) ?? undefined),
       browserHeadless: env["COLLECT_BROWSER_HEADLESS"] !== "false",
       browserSettleMs: int(env["COLLECT_BROWSER_SETTLE_MS"], 1_500),

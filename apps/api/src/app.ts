@@ -22,6 +22,7 @@ import submissions from "./routes/submissions.ts";
 import publicApi from "./routes/public/index.ts";
 import { HttpProblem } from "./errors.ts";
 import { MEDIA_PREFIX, PHOTOS_DIR } from "./routes/media.ts";
+import type { Transport } from "@carscope/collector";
 import type { Config } from "./config.ts";
 
 export interface BuildOptions {
@@ -29,6 +30,8 @@ export interface BuildOptions {
   readonly withScheduler?: boolean;
   /** Sees every route as it is registered, so a test can hold the full list. */
   readonly onRoute?: (route: RouteOptions) => void;
+  /** Wraps every transport a portal page travels through, so a tool can save what came back. */
+  readonly wrapTransport?: (transport: Transport) => Transport;
 }
 
 /**
@@ -131,7 +134,10 @@ export async function build(opts: BuildOptions): Promise<FastifyInstance> {
     databaseFile: opts.config.databaseFile,
     defaultSources: opts.config.collect.enabledSources,
   });
-  await app.register(collector, { config: opts.config });
+  await app.register(collector, {
+    config: opts.config,
+    ...(opts.wrapTransport === undefined ? {} : { wrapTransport: opts.wrapTransport }),
+  });
   if (opts.withScheduler !== false) await app.register(scheduler, { config: opts.config });
   await app.register(auth, { config: opts.config });
   await app.register(rateLimitPlugin, { config: opts.config });

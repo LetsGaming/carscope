@@ -78,6 +78,7 @@ function format(r: CleanupReport, applied: boolean): string {
     ...r.repairs.map((x) => `repair: ${x.moved ? "moved" : "nothing to move"}: ${x.why}`),
     `empty:  ${String(r.emptied)} cars deleted because their adverts moved away`,
     `merge:  ${String(r.merged)} cars merged into another`,
+    `split:  ${String(r.split)} groups of adverts moved off a car they did not belong to`,
     `photos: ${r.photosRelinked === null ? "skipped (no photo directory)" : `${String(r.photosRelinked)} rows linked to their file`}`,
     `prices: ${String(r.snapshotsDeleted)} price rows deleted (first and last of each run stay)`,
     `after:  ${row(r.after)}`,

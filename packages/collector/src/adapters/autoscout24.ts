@@ -1,7 +1,7 @@
 import {
-  CRITERION, CURRENCY, HOUR_MS, psToKw, toMarket, ok, err, failure, FAILURE,
+  CRITERION, CURRENCY, HOUR_MS, MARKET, compactName, psToKw, toMarket, ok, err, failure, FAILURE,
   type Criteria, type ListPage, type RawListing,
-  type QueryContext, type RequestSpec, type Result, type SourceAdapter,
+  type HintContext, type QueryContext, type QueryHints, type RequestSpec, type Result, type SourceAdapter,
   type Market, type Fuel, type Gearbox,
 } from "@carscope/core";
 import { asNumber, asString, embeddedJson, isRecord, pick, slug } from "../html.ts";
@@ -38,7 +38,7 @@ export const autoScout24: SourceAdapter = {
   unsupported: [CRITERION.bodyStyle, CRITERION.text],
   needsBrowser: true,
 
-  buildQuery(c: Criteria, page: number, { market }: QueryContext): RequestSpec {
+  buildQuery(c: Criteria, page: number, { market, hints }: QueryContext): RequestSpec {
     const host = HOST[market] ?? HOST["DE"] as string;
     const p = new URLSearchParams({
     atype: "C", cy: COUNTRY[market] ?? "D", ustate: "N,U",
@@ -72,11 +72,37 @@ export const autoScout24: SourceAdapter = {
     if (make === null) {
       // `/lst` with no make returns every car on the site. Refusing is the
       // only honest answer to a query this source cannot express.
-      return { url: `${host}/lst?${p.toString()}`, skip: 'keine Marke erkannt — Marke voranstellen, z. B. "VW Golf"' };
+      return { url: `${host}/lst?${p.toString()}`, skip: 'keine Marke erkannt: Marke voranstellen, z. B. "VW Golf"' };
     }
-    const path = `/lst/${normaliseMake(make)}${model === null ? "" : `/${slug(model)}`}`;
-    return { url: `${host}${path}?${p.toString()}` };
+    const modelPath = hints["modelPath"] ?? (model === null ? null : slug(model));
+    const path = `/lst/${normaliseMake(make)}${modelPath === null ? "" : `/${modelPath}`}`;
+    return { url: `${host}${path}?${p.toString()}`, ...(model === null ? {} : { model }) };
     },
+
+  /**
+   * The portal files models under its own names: a 330i under "330", a Golf GTI
+   * under a model of its own. Which address exists cannot be known without
+   * asking, so the candidates are tried once, narrowest first, and the answer is
+   * kept. A model with its own page is read from there, which is fewer pages
+   * than every Golf there is.
+   */
+  async resolveHints(c: Criteria, ctx: HintContext): Promise<QueryHints> {
+    const { make, model, rest } = splitMakeModel(c);
+    if (make === null || model === null) return {};
+    const candidates = modelPaths(model, rest);
+    const key = `autoscout24:model:${normaliseMake(make)}:${candidates.join(",")}`;
+    const found = await ctx.cached(key, async () => {
+      for (const candidate of candidates) {
+        const probe = this.buildQuery(c, 1, { market: MARKET.de, hints: { modelPath: candidate } });
+        const page = await ctx.fetchText(probe.url, true);
+        if (page.ok) return candidate;
+        // Anything but "no such page" says nothing about the address, so nothing is concluded.
+        if (page.error.kind !== FAILURE.notFound) return null;
+      }
+      return null;
+    });
+    return found === null ? {} : { modelPath: found };
+  },
 
     parseList(body: string, spec: RequestSpec): Result<ListPage> {
     const host = new URL(spec.url).origin;
@@ -86,9 +112,11 @@ export const autoScout24: SourceAdapter = {
     if (!Array.isArray(listings)) {
       return err(failure(FAILURE.parse, "AutoScout24 page state has no listings array"));
     }
+    const total = asNumber(pick(state.value, ["props", "pageProps", "numberOfResults"]));
     return ok({
-      listings: listings.flatMap((l) => toRaw(l, host)),
+      listings: listings.flatMap((l) => toRaw(l, host, spec.model ?? null)),
       hasMore: listings.length > 0,
+      ...(total === null ? {} : { total }),
     });
     },
 
@@ -105,7 +133,7 @@ export const autoScout24: SourceAdapter = {
 };
 
 /**
- * The list JSON's `images` are thumbnails — `.../250x188.webp` — while the
+ * The list JSON's `images` are thumbnails (`.../250x188.webp`), while the
  * detail page renders the same assets at `.../1920x1080.webp`. Both are the
  * same resizing CDN and the same asset id, just a different size segment in
  * the path, so the full-resolution photo is a string substitution on data the
@@ -119,7 +147,7 @@ function fullSizeImage(url: string): string {
 }
 
 /** Field names verified against a captured __NEXT_DATA__ payload. */
-function toRaw(node: unknown, host: string): RawListing[] {
+function toRaw(node: unknown, host: string, asked: string | null): RawListing[] {
   if (!isRecord(node)) return [];
   const id = asString(node["id"]);
   // No price is stored as 0, which holds the car until one appears.
@@ -135,8 +163,17 @@ function toRaw(node: unknown, host: string): RawListing[] {
 
   const images = node["images"];
   const make = asString(pick(vehicle, ["make"]));
-  const model = asString(pick(vehicle, ["model"]));
-  const title = [make, model, asString(pick(vehicle, ["modelVersionInput"]))].filter(Boolean).join(" ");
+  const filed = asString(pick(vehicle, ["model"]));
+  const group = asString(pick(vehicle, ["modelGroup"]));
+  const version = asString(pick(vehicle, ["modelVersionInput"]));
+  // The portal files a generation as a model of its own inside a group: a 993 inside the 911.
+  // A search that names the group gets the group as the model, and the portal's model leads
+  // the variant, so the advert says both, as the adverts of the other portals do.
+  const underGroup = asked !== null && group !== null && filed !== null
+    && compactName(group) === compactName(asked) && !compactName(filed).includes(compactName(group));
+  const model = underGroup ? group : filed;
+  const variant = underGroup ? [filed, version].filter(Boolean).join(" ") : version;
+  const title = [make, model, variant].filter(Boolean).join(" ");
 
   return [{
     sourceListingId: id,
@@ -150,7 +187,7 @@ function toRaw(node: unknown, host: string): RawListing[] {
     attributes: {
       ...(make === null ? {} : { make }),
       ...(model === null ? {} : { model }),
-      variant: asString(pick(vehicle, ["modelVersionInput"])),
+      variant,
       mileageKm: germanNumber(asString(pick(node, ["tracking", "mileage"]))
         ?? asString(pick(vehicle, ["mileageInKm"]))),
       powerW: powerLabelToWatt(isRecord(power) ? asString(power["data"]) : null),
@@ -189,4 +226,29 @@ function mapGearbox(raw: string | null): Gearbox | null {
   if (AUTOMATIC_HINTS.some((h) => v.includes(h))) return "automatic";
   if (v.includes("schalt") || v.includes("manual")) return "manual";
   return null;
+}
+
+/** "330i" and "525d": the portal names such a model by its number alone. */
+const NUMBER_WITH_SUFFIX = /^(\d{3})[a-z]{1,2}$/i;
+
+/** "993", "E46", "R34": a word that may be a generation the portal files as a model of its own. */
+const HAS_DIGIT = /\d/;
+
+/**
+ * The addresses a model may have, narrowest first: the model with the word that
+ * follows it in the search ("golf-gti"), that word alone when it is a code
+ * ("993" for a 911), the model as typed, and the bare number of a model written
+ * with a letter behind it.
+ */
+export function modelPaths(model: string, rest: string): string[] {
+  const words = rest.split(/\s+/).filter(Boolean);
+  const at = words.findIndex((word) => slug(word) === slug(model));
+  const next = at === -1 ? undefined : words[at + 1];
+  const number = NUMBER_WITH_SUFFIX.exec(model)?.[1];
+  return [
+    ...(next === undefined ? [] : [slug(`${model} ${next}`)]),
+    ...(next === undefined || !HAS_DIGIT.test(next) ? [] : [slug(next)]),
+    slug(model),
+    ...(number === undefined ? [] : [number]),
+  ];
 }

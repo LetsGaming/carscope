@@ -1,0 +1,26 @@
+{
+ "correct": [
+  "kleinanzeigen:3552466435",
+  "kleinanzeigen:3557560676",
+  "kleinanzeigen:3573102662",
+  "kleinanzeigen:3573106681",
+  "kleinanzeigen:3575340904",
+  "kleinanzeigen:3582477331",
+  "kleinanzeigen:3582562993",
+  "kleinanzeigen:3584157212",
+  "kleinanzeigen:3588631958",
+  "kleinanzeigen:3588752349",
+  "kleinanzeigen:3589427661",
+  "kleinanzeigen:3592195296",
+  "kleinanzeigen:3592980497",
+  "kleinanzeigen:3601696237",
+  "kleinanzeigen:3601839250",
+  "kleinanzeigen:3602616949",
+  "kleinanzeigen:3603254364",
+  "kleinanzeigen:3603256669"
+ ],
+ "missed": 120,
+ "wronglyListedShare": 0,
+ "falseMergeShare": 0,
+ "falseSplitShare": 0
+}

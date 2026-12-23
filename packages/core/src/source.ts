@@ -8,6 +8,8 @@ export interface RequestSpec {
   readonly headers?: Readonly<Record<string, string>>;
   /** Set when the source cannot express the query; the runner skips it and says why. */
   readonly skip?: string;
+  /** The model the search names, for a parser whose page files its adverts under other names. */
+  readonly model?: string;
 }
 
 /** What an adapter produces before identity resolution. Flat and source-shaped. */
@@ -27,6 +29,8 @@ export interface ListPage {
   readonly hasMore: boolean;
   /** Set when the page implies more results than were understood. */
   readonly note?: string;
+  /** How many results the portal says the query has, where a page says so. */
+  readonly total?: number;
 }
 
 /**

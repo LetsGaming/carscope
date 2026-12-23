@@ -1,8 +1,8 @@
 import {
-  CRITERION, matchesText, modelAgrees, modelTerms, textTokens, withinRange, wattToPs,
+  CRITERION, containsName, modelAgrees, modelTerms, withinRange, wattToPs,
   type Criteria, type CriterionKey, type RawListing, type SourceAdapter,
 } from "@carscope/core";
-import { splitMakeModel } from "./adapters/make-model.ts";
+import { anotherModelLeads, normaliseMake, offersName, splitMakeModel, wordsAfterMake } from "./adapters/make-model.ts";
 
 export interface Dropped {
   readonly title: string;
@@ -19,7 +19,7 @@ export interface Filtered {
 
 /**
  * Applies exactly those criteria the source could not express, so an adapter
- * declaring `unsupported` never silently widens a search — and records what it
+ * declaring `unsupported` never silently widens a search, and records what it
  * rejected, because "the portal had it and we do not" is otherwise invisible.
  */
 export function applyUnsupported(
@@ -33,8 +33,8 @@ export function applyUnsupported(
   // Only the make and model are verified. Requiring every word the user typed
   // would discard a listing headlined "Nissan Skyline Nismo" for a search that
   // said "Nissan Skyline R34", which is a real car the portal did return.
-  const tokens = gaps.has(CRITERION.text) ? textTokens(searchedName(criteria)) : [];
   const searched = splitMakeModel(criteria);
+  const make = gaps.has(CRITERION.text) ? searched.make : null;
   const terms = gaps.has(CRITERION.text) && searched.model !== null ? modelTerms(searched.model) : [];
 
   const kept: RawListing[] = [];
@@ -46,13 +46,17 @@ export function applyUnsupported(
       dropped.push({ title: l.title, url: l.url, criterion, found });
     };
     const verdict = ((): boolean => {
-      if (tokens.length > 0) {
-        const haystack = [l.title, a.make, a.model, a.variant].filter(Boolean).join(" ");
-        if (!matchesText(haystack, tokens)) { reject(CRITERION.text, haystack); return false; }
-      }
+      const haystack = [l.title, a.make, a.model, a.variant].filter(Boolean).join(" ");
+      if (make !== null && !namesMake(l, make)) { reject(CRITERION.text, haystack); return false; }
       if (terms.length > 0) {
-        const listed = a.model ?? modelInTitle(l.title, searched.make);
-        if (!modelAgrees(listed, terms)) { reject(CRITERION.text, `model ${listed ?? ""}`); return false; }
+        if (!terms.some((term) => containsName(haystack, term)) || !offersName(haystack, terms)) {
+          reject(CRITERION.text, haystack);
+          return false;
+        }
+        if (a.model ? !modelAgrees(a.model, terms) : anotherModelLeads(l.title, make, terms)) {
+          reject(CRITERION.text, `model ${a.model ?? l.title}`);
+          return false;
+        }
       }
       if (gaps.has(CRITERION.priceEur) && !withinRange(l.price, criteria.priceEur)) {
         reject(CRITERION.priceEur, `${String(l.price)} EUR`); return false;
@@ -93,16 +97,9 @@ export function applyUnsupported(
   return { kept, dropped };
 }
 
-/** Portals without a model field put it right after the make: "Nissan Stagea RS4 ...". */
-function modelInTitle(title: string, make: string | null): string | null {
-  const words = title.split(/\s+/).filter(Boolean);
-  const first = textTokens(make ?? "")[0];
-  if (first === undefined) return null;
-  const at = words.findIndex((w) => textTokens(w)[0] === first);
-  return at === -1 ? null : (words[at + 1] ?? null);
-}
-
-function searchedName(c: Criteria): string {
-  const { make, model } = splitMakeModel(c);
-  return [make, model].filter(Boolean).join(" ");
+/** The portal's own make field decides where there is one; a title has to name the make otherwise. */
+function namesMake(listing: RawListing, make: string): boolean {
+  const stated = listing.attributes.make;
+  if (stated) return normaliseMake(stated) === normaliseMake(make);
+  return wordsAfterMake(listing.title, make) !== null;
 }

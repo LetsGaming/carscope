@@ -207,5 +207,23 @@ export function normaliseMake(value: string): string {
   return ALIASES[key] ?? key;
 }
 
+/**
+ * Every way a make is written, as normalised keys: "vw" and "volkswagen" are one
+ * make. Empty when the word is no make at all.
+ */
+export function makeSpellings(value: string): string[] {
+  const make = normaliseMake(value);
+  if (!(make in MOBILE_DE_MAKES)) return [];
+  return [make, ...Object.entries(ALIASES).filter(([, name]) => name === make).map(([alias]) => alias)];
+}
+
+/** How a make is written when only its normalised key is known: "land-rover" is Land Rover, "bmw" is BMW. */
+export function makeLabel(value: string): string {
+  return normaliseMake(value).split("-")
+    .map((part) => (part.length <= SHORT_MAKE_CHARS ? part.toUpperCase() : part.charAt(0).toUpperCase() + part.slice(1)))
+    .join(" ");
+}
+const SHORT_MAKE_CHARS = 3;
+
 export const mobileDeMakeId = (make: string): number | null =>
   MOBILE_DE_MAKES[normaliseMake(make)] ?? null;

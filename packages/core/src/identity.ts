@@ -51,6 +51,8 @@ export interface MatchInput extends IdentityInput {
   readonly sellerType?: string | null;
   /** Every advert title the car has; `title` alone is only the first. */
   readonly titles?: readonly string[];
+  /** The year the advert was first seen, which tells a new car from an old one with a mistyped odometer. */
+  readonly seenYear?: number;
 }
 
 export const MATCH_THRESHOLD = 0.72;
@@ -78,9 +80,33 @@ export function isCertainMatch(a: MatchInput, b: MatchInput): boolean {
   return (
     normaliseName(a.make) === normaliseName(b.make)
     && a.mileageKm !== null && a.mileageKm === b.mileageKm
-    && a.priceBase === b.priceBase
+    && a.priceBase === b.priceBase && !priceIsUnknown(a)
     && compatibleRegistration(a.firstRegistration, b.firstRegistration)
+    // Two new cars of one make at one list price are common. Only the place tells them apart.
+    && (a.mileageKm >= NEW_CAR_BELOW_KM || samePlace(a, b))
   );
+}
+
+/** Below this a car has only been moved around the yard: its odometer says nothing about which car it is. */
+export const NEW_CAR_BELOW_KM = 1_000;
+
+/** How long after its first registration a car that has hardly been driven still counts as new. */
+const NEW_CAR_YEARS = 1;
+
+/**
+ * Hardly driven and registered lately, or not at all. An old car whose advert
+ * states 350 km has a mistyped odometer and is not a new car.
+ */
+function isNewCar(v: MatchInput): boolean {
+  if (v.mileageKm === null || v.mileageKm >= NEW_CAR_BELOW_KM) return false;
+  if (v.firstRegistration === null || v.seenYear === undefined) return true;
+  return v.seenYear - Number(v.firstRegistration.slice(0, 4)) <= NEW_CAR_YEARS;
+}
+
+/** Both adverts say where the car stands, and it is not the same place. */
+function placesConflict(a: MatchInput, b: MatchInput): boolean {
+  const placed = (v: MatchInput): boolean => !!v.postalCode || !!v.city;
+  return placed(a) && placed(b) && !samePlace(a, b);
 }
 
 /**
@@ -109,6 +135,13 @@ export function isAttributeMatch(a: MatchInput, b: MatchInput): boolean {
   if (Math.abs(a.powerW - b.powerW) > ATTRIBUTE_POWER_W) return false;
   if (a.mileageKm === null || b.mileageKm === null) return false;
   if (Math.abs(a.mileageKm - b.mileageKm) > ATTRIBUTE_MILEAGE_KM) return false;
+  // A price that is not stated is not a price both adverts agree on.
+  if (priceIsUnknown(a) || priceIsUnknown(b)) return false;
+  // Rounding explains a few kilometres on one car. It does not move the car to another town,
+  // and among new cars the tolerances fit every car of the model.
+  if (placesConflict(a, b)) return false;
+  const isNew = Math.min(a.mileageKm, b.mileageKm) < NEW_CAR_BELOW_KM;
+  if (isNew && (a.priceBase !== b.priceBase || a.mileageKm !== b.mileageKm)) return false;
   const spread = Math.abs(a.priceBase - b.priceBase) / Math.max(a.priceBase, b.priceBase, 1);
   if (spread > ATTRIBUTE_PRICE_SPREAD) return false;
   return registrationsClose(a.firstRegistration, b.firstRegistration);
@@ -139,6 +172,13 @@ export const SPARSE_KNOWN_ATTRIBUTES = 1;
 
 export function isSamePlaceMatch(a: MatchInput, b: MatchInput): boolean {
   if (!sameSeller(a, b) || a.mileageKm === null || b.mileageKm === null) return false;
+  // Below a thousand kilometres the odometer tells nothing apart. Only an advert that says the
+  // same thing word for word is the same car, and among new cars, which are a dealer's stock
+  // in one town, it also has to ask the same price.
+  if (Math.min(a.mileageKm, b.mileageKm) < NEW_CAR_BELOW_KM) {
+    if (!saysTheSame(a, b)) return false;
+    if ((isNewCar(a) || isNewCar(b)) && a.priceBase !== b.priceBase) return false;
+  }
   if (Math.abs(a.mileageKm - b.mileageKm) > Math.max(a.mileageKm, b.mileageKm) * PLACE_MILEAGE_SHARE) {
     return false;
   }
@@ -236,6 +276,13 @@ function sharedSpecificWords(a: MatchInput, b: MatchInput): number {
   const left = (a.titles ?? [a.title]).map((t) => specificWords(t, a));
   const right = (b.titles ?? [b.title]).map((t) => specificWords(t, b));
   return Math.max(0, ...left.flatMap((l) => right.map((r) => [...l].filter((w) => r.has(w)).length)));
+}
+
+/** Some title of each car names it with exactly the same specific words, and there are some. */
+function saysTheSame(a: MatchInput, b: MatchInput): boolean {
+  const left = (a.titles ?? [a.title]).map((t) => specificWords(t, a));
+  const right = (b.titles ?? [b.title]).map((t) => specificWords(t, b));
+  return left.some((l) => l.size > 0 && right.some((r) => r.size === l.size && [...l].every((w) => r.has(w))));
 }
 
 const textTokensOf = (text: string): string[] => normaliseName(text).split(" ").filter(Boolean);

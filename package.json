@@ -25,6 +25,8 @@
     "fingerprint": "node --experimental-strip-types apps/api/src/tools/fingerprint.ts",
     "keys": "node --experimental-strip-types apps/api/src/tools/keys.ts",
     "cleanup": "node --experimental-strip-types apps/api/src/tools/cleanup.ts",
+    "bench": "node --experimental-strip-types apps/api/src/tools/bench.ts",
+    "bench:record": "node --experimental-strip-types apps/api/src/tools/bench-record.ts",
     "a11y": "node scripts/a11y.mjs"
   },
   "devDependencies": {

@@ -1,5 +1,5 @@
 import {
-  CRITERION, CURRENCY, MARKET, HOUR_MS, ok, err, failure, FAILURE,
+  CRITERION, CURRENCY, MARKET, HOUR_MS, compactName, ok, err, failure, FAILURE,
   type Criteria, type ListPage, type RawListing, type RequestSpec,
   type Result, type SourceAdapter,
 } from "@carscope/core";
@@ -8,7 +8,7 @@ import {
   attribute, blocksBy, extractDescription, germanNumber, imageUrls,
   parsePlace, postedAt, powerLabelToWatt, registrationToIso, visibleText,
 } from "../text.ts";
-import { normaliseMake, splitMakeModel } from "./make-model.ts";
+import { anotherModelLeads, makeLabel, normaliseMake, offersName, splitMakeModel } from "./make-model.ts";
 
 const ORIGIN = "https://www.kleinanzeigen.de";
 /** Kleinanzeigen moved its images off the shared classifieds CDN onto its own. */
@@ -24,7 +24,7 @@ const CATEGORY = "c216";
  *   /s-autos/anbieter:privat/nissan-skyline-r34/k0c216l4279+autos.power_i:280,
  */
 const ATTRIBUTE = {
-  make: "autos.marke_s", model: "autos.model_s", mileage: "autos.km_i",
+  make: "autos.marke_s", mileage: "autos.km_i",
   power: "autos.power_i", registration: "autos.ez_i", fuel: "autos.fuel_s",
   gearbox: "autos.shift_s", body: "autos.typ_s",
 } as const;
@@ -43,7 +43,7 @@ const SELLER: Readonly<Record<string, string>> = { private: "privat", dealer: "g
 const range = (min: number | null, max: number | null): string => `${min ?? ""},${max ?? ""}`;
 
 /** Buyers' adverts that the portal files as offers despite `anzeige:angebote`. */
-const WANTED_TITLE = /^\s*\[?(suche|gesuch|ankauf)\b/i;
+const WANTED_TITLE = /^\s*\[?(?:auf\s+de[rm]\s+)?(suche|gesuch|ankauf)\b/i;
 
 export const kleinanzeigen: SourceAdapter = {
   id: "kleinanzeigen",
@@ -73,7 +73,6 @@ export const kleinanzeigen: SourceAdapter = {
 
     const attributes: string[] = [];
     if (make !== null) attributes.push(`${ATTRIBUTE.make}:${normaliseMake(make)}`);
-    if (model !== null) attributes.push(`${ATTRIBUTE.model}:${slug(model)}`);
     if (c.mileageKm.min !== null || c.mileageKm.max !== null) {
       attributes.push(`${ATTRIBUTE.mileage}:${range(c.mileageKm.min, c.mileageKm.max)}`);
     }
@@ -88,10 +87,18 @@ export const kleinanzeigen: SourceAdapter = {
     if (c.bodyStyle) attributes.push(`${ATTRIBUTE.body}:${BODY[c.bodyStyle] ?? ""}`);
 
     const tail = `k0${CATEGORY}${attributes.length > 0 ? `+${attributes.join("+")}` : ""}`;
-    return { url: [BASE, ...segments, tail].join("/") };
+    // The portal's model filter is left out: it is the seller's own choice, and most sellers of a
+    // car do not make it. The search words already name the model.
+    return { url: [BASE, ...segments, tail].join("/"), ...(model === null ? {} : { model }) };
   },
 
-  parseList(body: string): Result<ListPage> {
+  parseList(body: string, spec: RequestSpec): Result<ListPage> {
+    // The make is a filter of the portal itself, so every card has it although no card prints it.
+    const asked = /autos\.marke_s:([a-z0-9_-]+)/.exec(spec.url)?.[1];
+    const make = asked === undefined ? null : makeLabel(asked);
+    // No card prints a model. The one the search names counts only when the title names it as
+    // the car on offer (a Stagea advertised with Skyline parts is no Skyline).
+    const askedModel = spec.model === undefined ? null : slug(spec.model);
     const articles = blocksBy(body, /<article[^>]*\bdata-adid="\d+"/g);
     if (articles.length === 0) {
       return err(failure(FAILURE.parse, "no data-adid articles in kleinanzeigen list page"));
@@ -99,6 +106,9 @@ export const kleinanzeigen: SourceAdapter = {
     const galleries = galleriesFrom(body);
     const listings = articles
       .flatMap(toRawListing)
+      .map((listing) => (make === null ? listing : { ...listing, attributes: { ...listing.attributes, make } }))
+      .map((listing) => (askedModel === null || !titleOffers(listing.title, make, askedModel)
+        ? listing : { ...listing, attributes: { ...listing.attributes, model: modelLabel(askedModel) } }))
       .filter((listing) => !WANTED_TITLE.test(listing.title))
       // A top advert is listed twice on one page.
       .filter((listing, i, all) => all.findIndex((l) => l.sourceListingId === listing.sourceListingId) === i)
@@ -108,7 +118,8 @@ export const kleinanzeigen: SourceAdapter = {
           ? listing
           : { ...listing, photoUrls: gallery };
       });
-    return ok({ listings, hasMore: hasMorePages(body, listings.length) });
+    const total = resultsStated(body);
+    return ok({ listings, hasMore: hasMorePages(body, listings.length), ...(total === null ? {} : { total }) });
   },
 
   /** The list article carries one thumbnail and a teaser; the ad page has both in full. */
@@ -135,8 +146,13 @@ export const kleinanzeigen: SourceAdapter = {
  * ("26 - 40 von 40") and links "Nächste" only while one follows. With neither,
  * the runner stops at the first page that adds nothing new.
  */
+const RANGE = /id="srp-breadcrumb-summary"[^>]*>\s*(\d[\d.]*)\s*-\s*(\d[\d.]*)\s*von\s*(\d[\d.]*)/;
+
+/** The last number of "26 - 40 von 631". */
+const resultsStated = (body: string): number | null => germanNumber(RANGE.exec(body)?.[3]);
+
 function hasMorePages(body: string, shown: number): boolean {
-  const range = /id="srp-breadcrumb-summary"[^>]*>\s*(\d[\d.]*)\s*-\s*(\d[\d.]*)\s*von\s*(\d[\d.]*)/.exec(body);
+  const range = RANGE.exec(body);
   if (range !== null) return (germanNumber(range[2]) ?? 0) < (germanNumber(range[3]) ?? 0);
   if (body.includes('aria-label="Nächste"')) return true;
   return shown > 0;
@@ -278,3 +294,14 @@ function toRawListing(article: string): RawListing[] {
     },
   }];
 }
+
+const titleOffers = (title: string, make: string | null, model: string): boolean =>
+  offersName(title, [compactName(model)]) && !anotherModelLeads(title, make, [compactName(model)]);
+
+/** "golf" is Golf, "mx-5" is MX-5, "330i" stays as it is. */
+function modelLabel(slugged: string): string {
+  const letters = slugged.replace(/[^a-z]/g, "");
+  if (/\d/.test(slugged) && letters.length <= SHORT_CODE_LETTERS) return slugged.toUpperCase();
+  return slugged.charAt(0).toUpperCase() + slugged.slice(1);
+}
+const SHORT_CODE_LETTERS = 2;

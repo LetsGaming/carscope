@@ -70,6 +70,7 @@ export async function collect(
   const details: DetailBudget = { taken: 0, skipped: 0, outOfTime: false };
   const seenIds: string[] = [];
   const notes: string[] = [];
+  let delisted = 0;
   // Set the moment anything is left unread, so the next search asks again
   // rather than answering from a database that holds part of the portal.
   let complete = true;
@@ -89,22 +90,33 @@ export async function collect(
     // Each country gets its own budget: charging one deadline across all of them
     // means the last country asked never gets a turn.
     const marketDeadline = Math.min(deadline, deps.now().getTime() + deps.options.sourceDeadlineMs);
+    const marketSeen: string[] = [];
     const pass = await collectMarket(
-      deps, adapter, asked, { market, hints }, marketDeadline, seenIds, totals, details, notes,
+      deps, adapter, asked, { market, hints }, marketDeadline, marketSeen, totals, details, notes, startedAt,
     );
+    seenIds.push(...marketSeen);
     if (pass.note !== null) notes.push(`${market}: ${pass.note}`);
     if (!pass.complete) complete = false;
+    // Each country is ended on its own. A country that failed, or that the portal does not serve,
+    // says nothing about the adverts of a country that was read to the end. A read that stopped
+    // early did not see every car, and an empty answer is more often a broken query than an
+    // emptied market, so neither ends anything.
+    if (pass.status === RUN_STATUS.ok && pass.seenSince !== null) {
+      // The portal's end was reached. What was seen is this run's adverts and, for a sweep
+      // that took several runs, those of the runs before it.
+      const earlier = pass.seenSince === startedAt
+        ? [] : deps.store.seenSince?.(adapter.id, search.id, pass.seenSince, market) ?? [];
+      const seen = [...new Set([...marketSeen, ...earlier])];
+      if (seen.length > 0) {
+        delisted += deps.store.markDelisted(adapter.id, search.id, seen, deps.now().toISOString(), startedAt, market);
+      }
+    }
     // A country that refuses does not invalidate the ones that answered.
     if (pass.status !== RUN_STATUS.ok && status === RUN_STATUS.ok && totals.fetched === 0) {
       status = pass.status;
     }
   }
 
-  // A read that stopped early did not see every car, and a car it did not see is not a car that left.
-  // An empty answer is more often a broken parser or query than a market that emptied.
-  const delisted = complete && status === RUN_STATUS.ok && seenIds.length > 0
-    ? deps.store.markDelisted(adapter.id, search.id, seenIds, deps.now().toISOString(), startedAt)
-    : 0;
   if (totals.dropped > 0) {
     notes.push(`${String(totals.dropped)} Treffer nachträglich aussortiert`);
   }
@@ -135,9 +147,43 @@ interface DetailBudget {
 
 interface MarketPass {
   readonly status: RunStatus;
-  /** False when this country still had pages the run did not reach. */
+  /** False when the read failed or stopped with nothing to continue from. */
   readonly complete: boolean;
   readonly note: string | null;
+  /**
+   * Set when the portal's last page was reached: the time since which an advert
+   * must have been seen to count as still there. Null while a sweep is under way.
+   */
+  readonly seenSince: string | null;
+}
+
+/** Where a read of one portal, search and country stands when it takes more than one run. */
+interface Sweep {
+  /** The page the next run starts on: the last one read, again, so nothing slips past between runs. */
+  readonly page: number;
+  /** When the sweep under way began. Null between sweeps. */
+  readonly since: string | null;
+  /** When the sweep before it began. */
+  readonly previous: string | null;
+}
+
+const sweepKey = (adapter: SourceAdapter, search: SavedSearch, ctx: QueryContext): string =>
+  `sweep:${adapter.id}:${search.id}:${ctx.market}`;
+
+function readSweep(stored: string | null | undefined): Sweep | null {
+  if (stored === null || stored === undefined) return null;
+  try {
+    const parsed: unknown = JSON.parse(stored);
+    if (typeof parsed !== "object" || parsed === null) return null;
+    const record: Record<string, unknown> = { ...parsed };
+    const page = record["page"];
+    const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+    return typeof page === "number" && page >= 1
+      ? { page, since: text(record["since"]), previous: text(record["previous"]) }
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 async function collectMarket(
@@ -150,37 +196,49 @@ async function collectMarket(
   totals: { fetched: number; kept: number; created: number; merged: number; photos: number; dropped: number },
   details: DetailBudget,
   notes: string[],
+  startedAt: string,
 ): Promise<MarketPass> {
   const pageSeen = new Set<string>();
-  for (let page = 1; page <= deps.options.maxPages; page += 1) {
-    if (deps.now().getTime() > deadline) {
-      return { status: RUN_STATUS.error, complete: false, note: "Zeitlimit erreicht" };
-    }
+  // A search with more pages than one run may read is read over several runs. Each run takes up
+  // where the last one stopped, so the request rate stays what it was and the whole portal is
+  // still seen. Without somewhere to keep the place, every run starts at the first page.
+  const key = sweepKey(adapter, search, ctx);
+  const saved = readSweep(deps.cache?.get(key));
+  const under = saved !== null && saved.since !== null ? saved : null;
+  const first = under?.page ?? 1;
+  const since = under?.since ?? startedAt;
+  const last = first + deps.options.maxPages - 1;
+  const failed = (status: RunStatus, note: string): MarketPass => ({ status, complete: false, note, seenSince: null });
+  let stated: number | null = null;
+
+  for (let page = first; page <= last; page += 1) {
+    if (deps.now().getTime() > deadline) return failed(RUN_STATUS.error, "Zeitlimit erreicht");
 
     const spec = adapter.buildQuery(search.criteria, page, ctx);
-    if (spec.skip !== undefined) return { status: RUN_STATUS.skipped, complete: true, note: spec.skip };
+    if (spec.skip !== undefined) return { status: RUN_STATUS.skipped, complete: true, note: spec.skip, seenSince: null };
 
     const body = await deps.http.getText(spec.url, {
       ...(spec.headers === undefined ? {} : { headers: spec.headers }),
       browser: adapter.needsBrowser === true,
       solver: deps.options.solverSources.includes(adapter.id),
     });
+    // The portal has no such page for this country: there is nothing to read, which is not a failure.
+    if (!body.ok && body.error.kind === FAILURE.notFound && page === 1) {
+      return { status: RUN_STATUS.skipped, complete: true, note: body.error.message, seenSince: null };
+    }
     if (!body.ok) {
-      return {
-        status: body.error.kind === FAILURE.blocked ? RUN_STATUS.blocked : RUN_STATUS.error,
-        complete: false,
-        note: body.error.message,
-      };
+      return failed(body.error.kind === FAILURE.blocked ? RUN_STATUS.blocked : RUN_STATUS.error, body.error.message);
     }
 
     const parsed = adapter.parseList(body.value, spec);
-    if (!parsed.ok) return { status: RUN_STATUS.error, complete: false, note: parsed.error.message };
+    if (!parsed.ok) return failed(RUN_STATUS.error, parsed.error.message);
 
     const pageIds = parsed.value.listings.map((l) => l.sourceListingId);
     const newOnThisPage = pageIds.filter((id) => !pageSeen.has(id)).length;
     for (const id of pageIds) pageSeen.add(id);
 
     if (parsed.value.note !== undefined) notes.push(parsed.value.note);
+    stated ??= parsed.value.total ?? null;
     totals.fetched += parsed.value.listings.length;
     const { kept: usable, dropped } = applyUnsupported(adapter, search.criteria, parsed.value.listings);
     totals.kept += usable.length;
@@ -196,7 +254,7 @@ async function collectMarket(
 
       // Recorded before anything slow: between creating a vehicle and giving it
       // a listing, it looks abandoned to the delisting sweep.
-      deps.store.upsertListing(resolved.vehicle.id, raw, adapter, observedAt, search.id);
+      deps.store.upsertListing(resolved.vehicle.id, raw, adapter, observedAt, search.id, ctx.market);
       const money = convert(raw.price, adapter.currency, deps.options.rateToBase(raw.currency));
       deps.store.recordPrice({
         vehicleId: resolved.vehicle.id,
@@ -206,6 +264,7 @@ async function collectMarket(
         baseAmount: money.baseAmount,
         rate: money.rate,
         sourceId: adapter.id,
+        sourceListingId: raw.sourceListingId,
       });
       seenIds.push(raw.sourceListingId);
       deps.onStored?.(adapter.id);
@@ -238,21 +297,29 @@ async function collectMarket(
     }
 
     // A page with nothing new is the portal showing its last page again.
-    if (!parsed.value.hasMore || (page > 1 && newOnThisPage === 0)) {
-      return { status: RUN_STATUS.ok, complete: true, note: null };
+    if (!parsed.value.hasMore || (page > first && newOnThisPage === 0)) {
+      deps.cache?.set(key, JSON.stringify({ page: 1, since: null, previous: since } satisfies Sweep));
+      // A sweep over several runs can miss an advert that moved between pages while it was under
+      // way. Such an advert is only gone when the sweep before did not see it either.
+      const seenSince = under === null ? since : saved?.previous ?? since;
+      return { status: RUN_STATUS.ok, complete: true, note: null, seenSince };
     }
 
-    // Stopping at the page limit while the portal still has results is a partial
-    // answer, and a partial answer that says nothing looks like a complete one.
-    if (page === deps.options.maxPages) {
+    if (page === last) {
+      if (deps.cache === undefined) {
+        // Stopping at the page limit while the portal still has results is a partial
+        // answer, and a partial answer that says nothing looks like a complete one.
+        return failed(RUN_STATUS.ok, `nach ${String(page)} Seiten abgebrochen, das Portal hat weitere Treffer`);
+      }
+      deps.cache.set(key, JSON.stringify({ page, since, previous: saved?.previous ?? null } satisfies Sweep));
       return {
-        status: RUN_STATUS.ok,
-        complete: false,
-        note: `nach ${String(page)} Seiten abgebrochen, das Portal hat weitere Treffer`,
+        status: RUN_STATUS.ok, complete: true, seenSince: null,
+        // Says how far the read got, so a result built on part of a portal does not pass for all of it.
+        note: `Seiten ${String(first)} bis ${String(page)} gelesen${stated === null ? "" : `, das Portal nennt ${String(stated)} Treffer`}, der nächste Lauf liest weiter`,
       };
     }
   }
-  return { status: RUN_STATUS.ok, complete: true, note: null };
+  return { status: RUN_STATUS.ok, complete: true, note: null, seenSince: null };
 }
 
 /** Returns how many files the run stored. */

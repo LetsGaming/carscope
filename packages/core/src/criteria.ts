@@ -155,9 +155,57 @@ export const MODEL_ALIASES: Readonly<Record<string, readonly string[]>> = {
   skyline: ["r32", "r33", "r34"],
 };
 
-/** The searched model's tokens plus every alias of them, in both directions. */
+/** Letters and digits only, so "S 2000", "S-2000" and "s2000" are one name. */
+export const compactName = (text: string): string => textTokens(text).join("");
+
+const CODE_WITH_ENGINE_LETTER = /^(\d{3})([id])$/;
+
+/**
+ * The ways one model code is written. BMW puts a C into the code of a coupé or a
+ * convertible, so a 330Ci is a 330i and a 330Cd a 330d. An X for all-wheel
+ * drive makes another model and is not a spelling.
+ */
+export function nameSpellings(name: string): string[] {
+  const whole = compactName(name);
+  const code = CODE_WITH_ENGINE_LETTER.exec(whole);
+  return code === null ? [whole] : [whole, `${code[1] ?? ""}c${code[2] ?? ""}`];
+}
+
+/** How many neighbouring words may spell one name: "C 200", "MX 5", "330 C i". */
+const NAME_WINDOW = 3;
+
+/**
+ * Whether a name stands in a text. A name that carries a digit is found however
+ * it is spaced, by reading neighbouring words as one. A name of letters alone
+ * must be a word of its own: joined words would find "GTI" in "GT Individual".
+ */
+export function containsName(haystack: string, name: string): boolean {
+  const [wanted = "", ...others] = nameSpellings(name);
+  if (wanted === "") return true;
+  if (others.some((other) => containsName(haystack, other))) return true;
+  const tokens = textTokens(haystack);
+  const widest = /\d/.test(wanted) ? NAME_WINDOW : 1;
+  for (let start = 0; start < tokens.length; start += 1) {
+    for (let width = 1; width <= widest && start + width <= tokens.length; width += 1) {
+      if (sameWord(tokens.slice(start, start + width).join(""), wanted)) return true;
+    }
+    // "Golf8" and "Golf5" are a Golf with its generation written on.
+    const token = tokens[start] ?? "";
+    if (wanted.length >= MODEL_FAMILY_MIN_CHARS && !/\d/.test(wanted)
+      && token.startsWith(wanted) && GENERATION_DIGITS.test(token.slice(wanted.length))) return true;
+  }
+  return false;
+}
+
+const GENERATION_DIGITS = /^\d{1,2}$/;
+
+/**
+ * The searched model as one name, plus every alias of it, in both directions.
+ * The name is kept whole: "MX-5" read as two words would accept any 5.
+ */
 export function modelTerms(searchedModel: string): string[] {
-  const terms = new Set(textTokens(searchedModel));
+  const whole = compactName(searchedModel);
+  const terms = new Set(whole === "" ? [] : [whole]);
   for (const term of [...terms]) {
     for (const alias of MODEL_ALIASES[term] ?? []) terms.add(alias);
     for (const [name, aliases] of Object.entries(MODEL_ALIASES)) {
@@ -174,7 +222,17 @@ export function modelTerms(searchedModel: string): string[] {
  */
 export function modelAgrees(listedModel: string | null | undefined, terms: readonly string[]): boolean {
   if (terms.length === 0 || !listedModel?.trim()) return true;
-  return textTokens(listedModel).some((token) => terms.some((term) => sameWord(token, term)));
+  const listed = compactName(listedModel);
+  return terms.some((term) => containsName(listedModel, term) || sameFamily(listed, term));
+}
+
+/** Shortest name that can stand for a family of models. */
+export const MODEL_FAMILY_MIN_CHARS = 3;
+
+/** A portal files a 330i under "330" and a Golf Plus under "Golf Plus": one name opens the other. */
+function sameFamily(listed: string, term: string): boolean {
+  if (listed.length < MODEL_FAMILY_MIN_CHARS || term.length < MODEL_FAMILY_MIN_CHARS) return false;
+  return listed.startsWith(term) || term.startsWith(listed);
 }
 
 /**
@@ -191,6 +249,11 @@ export function matchesText(haystack: string, tokens: readonly string[]): boolea
   return tokens.every((token) => hay.includes(token) || words.some((w) => sameWord(w, token)));
 }
 
+const HAS_DIGIT = /\d/;
+
+/** Whether a word may be found one typo away: long enough, and a word rather than a code. */
+export const toleratesTypo = (word: string): boolean => word.length >= TYPO_MIN_LENGTH && !HAS_DIGIT.test(word);
+
 /** Shortest word that may differ by one typo; shorter ones are other words (r32 and r33). */
 export const TYPO_MIN_LENGTH = 5;
 
@@ -198,6 +261,8 @@ export const TYPO_MIN_LENGTH = 5;
 function sameWord(a: string, b: string): boolean {
   if (a === b) return true;
   if (a.length < TYPO_MIN_LENGTH || b.length < TYPO_MIN_LENGTH) return false;
+  // A code is exact: 330xi and 330ci, S2000 and S3000 are one letter apart and different cars.
+  if (HAS_DIGIT.test(a) || HAS_DIGIT.test(b)) return false;
   if (Math.abs(a.length - b.length) > 1) return false;
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;

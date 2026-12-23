@@ -91,8 +91,8 @@ COLLECT_SOLVER_SOURCES=autouncle
 
 The solver drives its own browser through the challenge, which is the slow part,
 so its result is reused rather than re-earned page by page. What it returns is
-not only the page: it hands back the cookies the challenge issued — a Cloudflare
-`cf_clearance` among them — and the user agent they were issued to. Those are
+not only the page: it hands back the cookies the challenge issued (a Cloudflare
+`cf_clearance` among them) and the user agent they were issued to. Those are
 banked per host, and the next page from that host is fetched plainly, carrying
 the same cookies and agent. Cloudflare already cleared that combination, so the
 plain fetch is let through and the browser is not paid for again. One solve then
@@ -100,7 +100,7 @@ serves many pages, which is the point of running a solver at all; discarding the
 cookies, as this once did, left it doing a full browser solve for every page.
 
 The clearance is bound to the agent that earned it and to the IP that solved, so
-both have to match on the replay — Byparr and carscope sharing a public IP, the
+both have to match on the replay: Byparr and carscope sharing a public IP, the
 usual homelab case, is what makes it work. A clearance is replayed for
 `COLLECT_SOLVER_CLEARANCE_TTL_MS` (default 30 min) and then re-solved, and a
 replay the portal no longer honours is dropped on the spot and the host solved
@@ -147,14 +147,14 @@ alongside; one running elsewhere is used by address instead.
 
 **The status is read before the body.** A page the solver returns is judged by
 its status first: a 403 is reported as blocked and a 404 as *has no page for
-this search* — the portal saying it does not list that model in that market —
+this search* (the portal saying it does not list that model in that market)
 whatever the bytes of the error page behind them. Only a 200, the one status
 whose body would be parsed as listings, has its body checked at all. There the
 one thing worth catching is a compressed body: Byparr asks the portal for an
 uncompressed response and strips the encoding header, but a portal that answers
 compressed regardless leaves a 200 whose body is bytes, not markup. That is
-treated as the solver having failed to return the page — the same *source
-unavailable* as a solver that is down — rather than fed to the parser as a page
+treated as the solver having failed to return the page (the same *source
+unavailable* as a solver that is down) rather than fed to the parser as a page
 with no cars on it. A blocked or not-found status is never relabelled as
 corruption.
 
@@ -297,16 +297,16 @@ list page truly cannot answer:
   and only the ones the card's own URL cannot reach by
   the same trick. The card names one photo at `medium_{asset}.webp`; dropping
   that prefix (also a plain substitution, no request) reaches the same
-  full-resolution asset the detail page renders — but the *other* photos in
+  full-resolution asset the detail page renders, but the *other* photos in
   the gallery are never named on the card at all, so those still need the
-  detail page. It never hosts an advert's own free text either — a card links
+  detail page. It never hosts an advert's own free text either: a card links
   out to the portal the listing came from. The "similar cars" strip further
   down that same detail page is other people's listings on the same image
   host, so the gallery reader stops at that section rather than trusting a
   host match alone.
 
 Sources described in `sources.json` (see [operating.md](operating.md)) cannot
-enable detail-page fetching — there is no detail-URL field for them, only
+enable detail-page fetching: there is no detail-URL field for them, only
 `unsupported`, `intervalHours` and the query fields `customAdapter` builds
 from.
 
@@ -386,12 +386,32 @@ one:
   Parsing anchors on `base-result-listing-N` ids and `data-testid` attributes;
   the CSS class names are hashed per deploy and nothing keys on them.
 - **Kleinanzeigen** renders to DOM. Each `<article data-adid>` embeds its own
-  JSON-LD `ImageObject` carrying the advert title and cover photo.
+  JSON-LD `ImageObject` carrying the advert title and cover photo. The address
+  carries the make filter and no model filter: the model is the seller's choice
+  and most sellers leave it open (3 of 17 adverts for a Porsche 993 had it). No
+  card prints a model, so a card gets the model the search names, and only when
+  its title offers that model.
 - **AutoScout24** ships a Next.js payload; listings come from
-  `props.pageProps.listings`.
+  `props.pageProps.listings`. The portal files models under its own names: a
+  330i under `bmw/330`, a Golf GTI under `volkswagen/golf-gti`, a 993 under
+  `porsche/993`. The candidates are tried once on the German site, narrowest
+  first, and the answer is cached for a month (`resolveHints`): the model with
+  the word after it, that word alone when it holds a digit, the model as typed,
+  and the bare number of a model such as "330i". An advert states a model and the
+  group it belongs to ("993" in "911"). When the search names the group, the
+  advert is stored under the group and its own model leads the variant, so it
+  reads "Porsche 911 993 ..." as on the other portals. A model page holds only
+  what sellers filed under that model: a 993 filed as a plain 911 is on the 911
+  page and is not read. The Belgian site answers 404 for every search.
 - **AutoUncle** is a Next.js App Router document. Listings come from the rendered
-  `<article>` cards only. Make and model come from the search URL, and one page
-  per market is read.
+  `<article>` cards only: title, variant, year, mileage, fuel, gearbox, power
+  and place. The make comes from the search URL and is stored under its full name
+  ("Volkswagen" for a search that said "VW"), the model from the card's own title. The heading
+  states how many offers there are, and further pages are read while a page shows
+  fewer. A price in francs, zloty or kronor is stored as 0, which holds the car:
+  no exchange rates are loaded. The addresses built for the Dutch, French,
+  Swedish and Belgian sites return "page not found" and need to be captured by
+  hand before those countries can be read.
 
 Automated collection from these portals is against their terms of service. This
 is built for single-user, self-hosted use at a polite request rate.

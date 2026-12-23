@@ -63,6 +63,8 @@ export interface CleanupReport {
   readonly holdChanges: number;
   readonly repairs: readonly { why: string; moved: boolean }[];
   readonly merged: number;
+  /** Groups of adverts that left a car they did not belong to. */
+  readonly split: number;
   /** Null when no photo directory was given. */
   readonly photosRelinked: number | null;
   readonly snapshotsDeleted: number;
@@ -96,12 +98,12 @@ export function runCleanup(deps: CleanupDeps): CleanupReport {
     moved: vehicles.moveListing(r.advert, r.into, r.amount),
   }));
   const emptied = vehicles.removeEmptyVehicles();
-  const merged = vehicles.consolidate();
+  const { merged, split } = vehicles.regroup();
   const photosRelinked = deps.dataDir === null ? null : relinkFromDisk(vehicles, deps.dataDir);
   const snapshotsDeleted = vehicles.compactSnapshots();
 
   return {
-    before, after: vehicles.counts(), renamed, hashesCleared, emptied, holdChanges, repairs, merged,
+    before, after: vehicles.counts(), renamed, hashesCleared, emptied, holdChanges, repairs, merged, split,
     photosRelinked, snapshotsDeleted, marketBefore, marketAfter: marketLines(deps),
   };
 }
