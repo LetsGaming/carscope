@@ -26,6 +26,8 @@ export interface PeriodEvidence {
   readonly total: number;
   readonly totalFrom: number | null;
   readonly totalTo: number | null;
+  /** The year after the band mostly holds another generation, so the band is not widened into it. */
+  readonly endContested?: boolean;
 }
 
 export interface Period {
@@ -67,7 +69,7 @@ export const PERIOD_CORE_SHARE = 0.9;
  * read as a period.
  */
 export function coreYears(
-  counts: readonly { readonly year: number; readonly cars: number }[],
+  counts: readonly YearCount[],
   share = PERIOD_CORE_SHARE,
 ): { readonly from: number; readonly to: number } | null {
   const sorted = [...counts].filter((c) => c.cars > 0).sort((a, b) => a.year - b.year);
@@ -90,6 +92,47 @@ export function coreYears(
   return best;
 }
 
+export interface YearCount { readonly year: number; readonly cars: number }
+
+/** Below this many cars without the word, a year says nothing about whose it is. */
+export const MIN_CONTEST_EVIDENCE = 4;
+/** A year is another generation's when the word is this much rarer in it than in the band as a whole. */
+export const CONTESTED_SHARE = 0.5;
+
+/**
+ * The band without the years at its ends that mostly hold another generation,
+ * and whether the year after it is still free to be added.
+ *
+ * Generations overlap: the last 993 and the first 996 were both registered in
+ * 1998. In such a year most cars do not carry the word although inside the band
+ * many do, and a car that does not say what it is cannot be told from its
+ * neighbour. Reading the year as part of the period listed fifteen 996 as 993.
+ * The year stays out. A car that carries the word is listed whatever its year.
+ */
+export function settledYears(
+  band: { readonly from: number; readonly to: number },
+  withWord: readonly YearCount[],
+  all: readonly YearCount[],
+): { readonly from: number; readonly to: number; readonly open: boolean } {
+  const carsIn = (counts: readonly YearCount[], year: number): number =>
+    counts.reduce((sum, c) => (c.year === year ? sum + c.cars : sum), 0);
+  const inBand = (counts: readonly YearCount[]): number =>
+    counts.reduce((sum, c) => (c.year >= band.from && c.year <= band.to ? sum + c.cars : sum), 0);
+  const present = inBand(all);
+  if (present === 0) return { ...band, open: true };
+  const usual = inBand(withWord) / present;
+  const contested = (year: number): boolean => {
+    const cars = carsIn(all, year);
+    const saying = carsIn(withWord, year);
+    return cars - saying >= MIN_CONTEST_EVIDENCE && saying / cars < usual * CONTESTED_SHARE;
+  };
+
+  let { from, to } = band;
+  while (to > from && contested(to)) to -= 1;
+  while (from < to && contested(from)) from += 1;
+  return { from, to, open: to === band.to && !contested(to + 1) };
+}
+
 export function inferPeriod(evidence: PeriodEvidence): Period | null {
   const { withToken, withTokenFrom, withTokenTo, total, totalFrom, totalTo } = evidence;
 
@@ -107,6 +150,6 @@ export function inferPeriod(evidence: PeriodEvidence): Period | null {
   return {
     token: evidence.token,
     fromYear: withTokenFrom,
-    toYear: withTokenTo + PERIOD_PADDING_YEARS,
+    toYear: withTokenTo + (evidence.endContested === true ? 0 : PERIOD_PADDING_YEARS),
   };
 }

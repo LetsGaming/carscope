@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
-  ATTRIBUTE_MILEAGE_KM, BASE_CURRENCY, DAY_MS, EMPTY_CRITERIA, coreYears, displayName, identityKey, inferPeriod,
+  ATTRIBUTE_MILEAGE_KM, BASE_CURRENCY, DAY_MS, EMPTY_CRITERIA, coreYears, displayName, identityKey, inferPeriod, settledYears,
   emptyRange, holdReason, isSameVehicle, matchRank, normaliseName, variantWithoutName, monthlyObservations, lastPriceChange, PLACE_MILEAGE_SHARE, PLACEHOLDER_PRICE_BELOW_EUR, searchWords, toMarket,
   type CarObservation, type MatchInput, type Period, type PeriodEvidence,
   type Photo, type PriceSnapshot, type RawListing, type SourceAdapter,
@@ -1377,15 +1377,23 @@ export class VehicleRepository {
       WHERE ${clauses.join(" AND ")} AND ${said.sql}
       GROUP BY ${YEAR}
     `), ...params, ...said.params);
+    const everyYear = allRows<YearRow>(this.#db.prepare(`
+      SELECT ${YEAR} AS year, COUNT(*) AS cars
+      FROM vehicles v
+      WHERE ${clauses.join(" AND ")}
+      GROUP BY ${YEAR}
+    `), ...params);
     const core = coreYears(years);
+    const settled = core === null ? null : settledYears(core, years, everyYear);
     return {
       token: word.toLowerCase(),
       withToken: row.with_token ?? 0,
-      withTokenFrom: core?.from ?? row.with_from,
-      withTokenTo: core?.to ?? row.with_to,
+      withTokenFrom: settled?.from ?? row.with_from,
+      withTokenTo: settled?.to ?? row.with_to,
       total: row.total,
       totalFrom: row.total_from,
       totalTo: row.total_to,
+      ...(settled !== null && !settled.open ? { endContested: true } : {}),
     };
   }
 

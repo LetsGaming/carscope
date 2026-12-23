@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { coreYears, inferPeriod, MIN_PERIOD_EVIDENCE, type PeriodEvidence } from "@carscope/core";
+import { coreYears, inferPeriod, MIN_PERIOD_EVIDENCE, settledYears, type PeriodEvidence } from "@carscope/core";
 
 const evidence = (over: Partial<PeriodEvidence>): PeriodEvidence => ({
   token: "r34",
@@ -57,4 +57,29 @@ test("one advert with a stray year does not stretch the years a word stands for"
 test("a handful of adverts keeps every year it has", () => {
   assert.deepEqual(coreYears([{ year: 1998, cars: 2 }, { year: 2001, cars: 2 }]), { from: 1998, to: 2001 });
   assert.equal(coreYears([]), null);
+});
+
+test("a year that mostly holds the next generation is not part of the period", () => {
+  // Porsche 911 as collected: the 993 sits in 1994 to 1998, and 1998 is mostly the 996.
+  const saying = [{ year: 1994, cars: 2 }, { year: 1995, cars: 3 }, { year: 1996, cars: 3 }, { year: 1997, cars: 3 }, { year: 1998, cars: 1 }];
+  const all = [{ year: 1994, cars: 4 }, { year: 1995, cars: 4 }, { year: 1996, cars: 7 }, { year: 1997, cars: 3 }, { year: 1998, cars: 15 }, { year: 1999, cars: 24 }];
+  assert.deepEqual(settledYears({ from: 1994, to: 1998 }, saying, all), { from: 1994, to: 1997, open: false });
+  assert.deepEqual(
+    inferPeriod({ token: "993", withToken: 12, withTokenFrom: 1994, withTokenTo: 1997, total: 120, totalFrom: 1970, totalTo: 2026, endContested: true }),
+    { token: "993", fromYear: 1994, toYear: 1997 },
+  );
+});
+
+test("the year after the band is kept out when it belongs to the next generation, and kept when nothing says so", () => {
+  const saying = [{ year: 1999, cars: 6 }, { year: 2000, cars: 5 }];
+  const quiet = [{ year: 1999, cars: 7 }, { year: 2000, cars: 6 }, { year: 2001, cars: 2 }];
+  assert.deepEqual(settledYears({ from: 1999, to: 2000 }, saying, quiet), { from: 1999, to: 2000, open: true });
+  const taken = [{ year: 1999, cars: 7 }, { year: 2000, cars: 6 }, { year: 2001, cars: 9 }];
+  assert.deepEqual(settledYears({ from: 1999, to: 2000 }, saying, taken), { from: 1999, to: 2000, open: false });
+});
+
+test("a few cars that do not say the word leave a year in the period", () => {
+  const saying = [{ year: 1999, cars: 6 }, { year: 2000, cars: 5 }];
+  const all = [{ year: 1999, cars: 7 }, { year: 2000, cars: 8 }];
+  assert.deepEqual(settledYears({ from: 1999, to: 2000 }, saying, all), { from: 1999, to: 2000, open: true });
 });
