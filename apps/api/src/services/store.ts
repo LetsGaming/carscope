@@ -53,6 +53,10 @@ export class SqliteCollectorStore implements CollectorStore {
     return this.#vehicles.markDelisted(sourceId, searchId, seenIds, observedAt, runStartedAt, market ?? null);
   }
 
+  seenSince(sourceId: string, searchId: string, since: string, market: Market): string[] {
+    return this.#vehicles.seenSince(sourceId, searchId, since, market);
+  }
+
   needsDetail(vehicleId: string): boolean {
     return this.#vehicles.needsDetail(vehicleId);
   }

@@ -73,6 +73,7 @@ interface HoldRow extends SqlRow {
   held_reason: string | null; held_released_at: string | null; price: number | null;
 }
 interface YearRow extends SqlRow { year: number; cars: number }
+interface SeenRow extends SqlRow { source_listing_id: string }
 interface OwnPriceRow extends SqlRow { price_base: number; price_at: string | null }
 interface SeriesRow extends SqlRow { amounts: number; same: number | null }
 interface SpanStateRow extends SqlRow {
@@ -687,6 +688,16 @@ export class VehicleRepository {
     `).run(now, runStartedAt);
 
     return listings + untracked;
+  }
+
+  /** The adverts a search recorded on a source, in one country, that were seen at or after a time. */
+  seenSince(sourceId: string, searchId: string, since: string, market: Market): string[] {
+    return allRows<SeenRow>(this.#db.prepare(`
+      SELECT l.source_listing_id FROM listings l
+      JOIN listing_searches p ON p.listing_id = l.id AND p.search_id = ?
+      JOIN vehicles v ON v.id = l.vehicle_id
+      WHERE l.source_id = ? AND l.last_seen_at >= ? AND v.market = ?
+    `), searchId, sourceId, since, market).map((row) => row.source_listing_id);
   }
 
   /**
