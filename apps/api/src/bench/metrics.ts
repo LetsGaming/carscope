@@ -17,7 +17,19 @@ export interface Label {
   readonly live: boolean;
   /** Stated only for an advert that no parser could read, so the true statistics still count it. */
   readonly price: number | null;
+  /** The recording round that first showed the advert. A replay of an earlier round is not asked for it. */
+  readonly since: string;
+  /** The round that found the advert gone, when `live` is false. Earlier rounds saw it for sale. */
+  readonly gone: string | null;
 }
+
+export const FIRST_ROUND = "r1";
+
+/** The answer key as far as a round can know it: adverts first shown by a later round are left out. */
+export const truthUpTo = (truth: Truth, round: string): Truth =>
+  new Map([...truth]
+    .filter(([, label]) => label.since <= round)
+    .map(([key, label]) => [key, label.gone !== null && label.gone > round ? { ...label, live: true } : label] as const));
 
 export type Truth = ReadonlyMap<string, Label>;
 
@@ -35,7 +47,11 @@ export function readTruth(path: string): Truth | null {
     const matches = toMatch(asString(entry["matches"]));
     const car = asString(entry["car"]);
     if (matches === null || car === null) continue;
-    truth.set(key, { matches, car, live: entry["live"] !== false, price: asNumber(entry["price"]) });
+    truth.set(key, {
+      matches, car, live: entry["live"] !== false, price: asNumber(entry["price"]),
+      since: asString(entry["since"]) ?? FIRST_ROUND,
+      gone: asString(entry["gone"]),
+    });
   }
   return truth;
 }

@@ -71,4 +71,11 @@ test("an AutoUncle page that states more offers than it shows is not the whole p
   const all = autoUncle.parseList(page("25", 25), { url });
   assert.equal(more.ok && more.value.hasMore, true);
   assert.equal(all.ok && all.value.hasMore, false);
+
+  // From the second page on the heading counts pages. 177 pages are not 177 offers.
+  const later = (heading: string): string => `<h1>${heading}</h1>${Array.from({ length: 25 }, (_, i) => card(i + 1)).join("")}`;
+  const eighth = autoUncle.parseList(later("Seite 8 von 177: BMW 330"), { url: `${url}?page=8` });
+  const lastPage = autoUncle.parseList(later("Seite 177 von 177: BMW 330"), { url: `${url}?page=177` });
+  assert.equal(eighth.ok && eighth.value.hasMore, true);
+  assert.equal(lastPage.ok && lastPage.value.hasMore, false);
 });

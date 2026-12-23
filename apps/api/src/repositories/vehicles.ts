@@ -733,7 +733,9 @@ export class VehicleRepository {
                ORDER BY ps.observed_at DESC LIMIT 1), 0) AS price_base
       FROM listing_facts f JOIN listings l ON l.id = f.listing_id JOIN vehicles v ON v.id = l.vehicle_id
       WHERE ${HIDDEN_EXCLUDED} AND ${NOT_WANTED}
-      ORDER BY l.first_seen_at, l.id
+      -- Adverts first seen at the same instant are ordered by what they are, never by a random id,
+      -- so the same adverts always leave the same one on the original car.
+      ORDER BY l.first_seen_at, l.source_id, l.source_listing_id
     `));
 
     const parent = new Map<string, string>();

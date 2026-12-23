@@ -64,8 +64,9 @@ export const autoUncle: SourceAdapter = {
 
     const host = HOST[market] ?? HOST["DE"] as string;
     const segment = PATH[market] ?? PATH["DE"] as string;
-    // The site files a make under its full name: "VW" finds nothing, "Volkswagen" does.
-    const path = [host, segment, capitalise(makeLabel(make)), model === null ? null : capitalise(model)]
+    // The make goes into the address as it was typed. "VW/Golf" is a page of the site (the German
+    // one may hold no offers); "Volkswagen/Golf" is not, and returns the list of models instead.
+    const path = [host, segment, capitalise(make), model === null ? null : capitalise(model)]
       .filter(Boolean).join("/");
 
     const q = new URLSearchParams();
@@ -97,6 +98,9 @@ export const autoUncle: SourceAdapter = {
     // the whole market degraded, so pagination is deliberately not followed.
     // The heading states how many offers there are. A page that shows fewer has not shown them all,
     // and a read that stops there must not be taken for the whole portal.
+    // From the second page on the heading counts pages ("Seite 2 von 177"), not offers.
+    const paged = pagesStated(body);
+    if (paged !== null) return ok({ listings, hasMore: paged.page < paged.pages });
     const stated = offersStated(body);
     return ok({
       listings, hasMore: stated !== null && stated > listings.length * pageOf(spec.url),
@@ -375,6 +379,13 @@ function offersStated(html: string): number | null {
   const numbers = heading.match(/\d[\d.']*/g);
   const last = numbers?.[numbers.length - 1];
   return last === undefined ? null : Number.parseInt(last.replace(/\D/g, ""), 10);
+}
+
+/** "Seite 2 von 177", "Pagina 2 di 40", "Página 2 de 12", "Strona 2 z 9". */
+function pagesStated(html: string): { page: number; pages: number } | null {
+  const heading = visibleText(/<h1[^>]*>([\s\S]*?)<\/h1>/.exec(html)?.[1] ?? "");
+  const found = /^\s*\p{L}+\s+(\d+)\s+\p{L}{1,3}\s+(\d+)/u.exec(heading);
+  return found === null ? null : { page: Number(found[1]), pages: Number(found[2]) };
 }
 
 function pageOf(url: string): number {

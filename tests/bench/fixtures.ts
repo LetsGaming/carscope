@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { DERIVED_FILE, readDerived, type DerivedPage } from "../../apps/api/src/bench/derived.ts";
-import { readTruth, type Truth } from "../../apps/api/src/bench/metrics.ts";
+import { FIRST_ROUND, readTruth, truthUpTo, type Truth } from "../../apps/api/src/bench/metrics.ts";
 import { BENCH_SEARCHES, type BenchSearch } from "../../apps/api/src/bench/searches.ts";
 
 export interface Recorded {
@@ -17,7 +17,7 @@ export function recorded(id: string): Recorded {
   const corpus = readDerived(join(dir, DERIVED_FILE));
   const truth = readTruth(join(dir, "truth.json"));
   if (search === undefined || corpus === null || truth === null) throw new Error(`no recorded search ${id}`);
-  return { search, at: new Date(corpus.at), pages: corpus.pages, truth };
+  return { search, at: new Date(corpus.at), pages: corpus.pages, truth: truthUpTo(truth, FIRST_ROUND) };
 }
 
 /** Which adverts share a vehicle, written so two stores can be compared. */

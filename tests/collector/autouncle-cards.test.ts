@@ -36,9 +36,12 @@ test("a price in another currency is held back instead of being read as euros", 
   assert.equal(swiss?.price, 0);
 });
 
-test("the site is asked for a make under its full name", () => {
+test("the site is asked for a make as it was typed, and the cards are stored under its full name", () => {
+  // Recorded on 23 Dec 2026: Volkswagen/Golf answers with the list of models, VW/Golf with the model's page.
   const spec = autoUncle.buildQuery({ ...emptyCriteria(), text: "VW Golf GTI" }, 1, { market: MARKET.de, hints: {} });
-  assert.equal(spec.url, "https://www.autouncle.de/de/gebrauchtwagen/Volkswagen/Golf");
+  assert.equal(spec.url, "https://www.autouncle.de/de/gebrauchtwagen/VW/Golf");
+  const golf = cards.replaceAll("Nissan Skyline", "Volkswagen Golf");
+  assert.equal(domListings(golf, spec.url)[0]?.attributes.make, "Volkswagen");
 });
 
 test("a card is kept when the page writes the model differently from the search", () => {

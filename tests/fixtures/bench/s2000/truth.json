@@ -553,7 +553,8 @@
   "autoscout24:486b74a6-3805-4cd9-949c-5ff1e2a8d89f": {
    "matches": "yes",
    "car": "c44",
-   "live": true
+   "live": false,
+   "gone": "r2"
   },
   "autoscout24:7ceb4436-5e91-41ea-972b-1e86e4e8a566": {
    "matches": "yes",
@@ -613,7 +614,8 @@
   "autoscout24:2a59ba9a-c8c2-4d9f-9b26-ae03d8bd5b61": {
    "matches": "yes",
    "car": "c88",
-   "live": true
+   "live": false,
+   "gone": "r2"
   },
   "autoscout24:53b750b8-8cd5-4b23-b415-da7cd3d0541f": {
    "matches": "yes",

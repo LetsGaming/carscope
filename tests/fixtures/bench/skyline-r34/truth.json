@@ -173,7 +173,8 @@
   "autouncle:222061125": {
    "matches": "no",
    "car": "c28",
-   "live": true
+   "live": false,
+   "gone": "r2"
   },
   "autouncle:225180873": {
    "matches": "no",
@@ -233,7 +234,8 @@
   "autoscout24:eec906b9-c5ef-4324-94ca-d8284808807b": {
    "matches": "no",
    "car": "c28",
-   "live": true
+   "live": false,
+   "gone": "r2"
   },
   "autoscout24:e62679c1-f7b0-40e9-81fb-c396dedd9eb3": {
    "matches": "no",
@@ -518,7 +520,8 @@
   "autoscout24:d7ec7755-532b-462b-bcd8-a93a3baa4d30": {
    "matches": "yes",
    "car": "c74",
-   "live": true
+   "live": false,
+   "gone": "r2"
   },
   "autoscout24:76f177b9-8617-4423-bf3c-5db9c4044f60": {
    "matches": "yes",
@@ -581,6 +584,18 @@
    "matches": "yes",
    "car": "c84",
    "live": true
+  },
+  "kleinanzeigen:3606170047": {
+   "matches": "held",
+   "car": "c85",
+   "live": true,
+   "since": "r2"
+  },
+  "autoscout24:22e6fd1a-fd68-41b1-bfc0-4b17344e2417": {
+   "matches": "no",
+   "car": "c86",
+   "live": true,
+   "since": "r2"
   }
  }
 }

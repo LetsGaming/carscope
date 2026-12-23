@@ -2,9 +2,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadConfig } from "../config.ts";
 import { readManifest } from "../bench/corpus.ts";
-import { DERIVED_FILE, readDerived, writeDerived, type DerivedCorpus } from "../bench/derived.ts";
-import { baselineOf, rates, readTruth, score, type Score } from "../bench/metrics.ts";
-import { derivedRound, rawRound, replay } from "../bench/replay.ts";
+import { DERIVED_FILE, readDerived, writeDerived, type DerivedCorpus, type DerivedPage } from "../bench/derived.ts";
+import { baselineOf, rates, readTruth, score, truthUpTo, type Score } from "../bench/metrics.ts";
+import { derivedRound, rawRound, replay, type ReplayRound } from "../bench/replay.ts";
 import { scenarios } from "../bench/scenarios.ts";
 import { BENCH_SEARCHES } from "../bench/searches.ts";
 import { derive, universeOf } from "../bench/universe.ts";
@@ -40,6 +40,17 @@ const pct = (value: number): string => `${(value * 100).toFixed(1)} %`;
 const json = (value: unknown): string => `${JSON.stringify(value, null, 1)}\n`;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** The first round keeps the plain file name; later rounds carry theirs. */
+const derivedFile = (name: string): string => (name === "r1" ? DERIVED_FILE : `pages-${name}.json.gz`);
+
+/** The pages of one round of one search: as served when they are on this machine, parsed otherwise. */
+function loadRound(name: string, searchId: string): { round: ReplayRound; pages: DerivedPage[]; raw: boolean } | null {
+  const dir = join(dataDir, "bench", name, searchId);
+  const manifest = readManifest(dir);
+  if (manifest !== null) return { round: rawRound(dir, manifest), pages: derive(dir, manifest), raw: true };
+  const stored = readDerived(join(FIXTURES, searchId, derivedFile(name)));
+  return stored === null ? null : { round: derivedRound(new Date(stored.at), stored.pages), pages: [...stored.pages], raw: false };
+}
 const scores: Record<string, Score> = {};
 for (const search of BENCH_SEARCHES) {
   if (only !== null && search.id !== only) continue;
@@ -47,7 +58,7 @@ for (const search of BENCH_SEARCHES) {
   const dir = join(dataDir, "bench", round, search.id);
   const fixtures = join(FIXTURES, search.id);
   const manifest = readManifest(dir);
-  const stored: DerivedCorpus | null = manifest === null ? readDerived(join(fixtures, DERIVED_FILE)) : null;
+  const stored: DerivedCorpus | null = manifest === null ? readDerived(join(fixtures, derivedFile(round))) : null;
   if (manifest === null && stored === null) { process.stdout.write(`${search.id}: not recorded\n`); continue; }
 
   const pages = manifest === null ? stored?.pages ?? [] : derive(dir, manifest);
@@ -56,7 +67,7 @@ for (const search of BENCH_SEARCHES) {
     : rawRound(dir, manifest);
   if (manifest !== null && args.includes("--derive")) {
     mkdirSync(fixtures, { recursive: true });
-    writeDerived(join(fixtures, DERIVED_FILE), { at: replayed.at.toISOString(), pages });
+    writeDerived(join(fixtures, derivedFile(round)), { at: replayed.at.toISOString(), pages });
   }
 
   const universe = universeOf(pages);
@@ -81,11 +92,13 @@ for (const search of BENCH_SEARCHES) {
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, "universe.json"), json(universe));
     writeFileSync(join(dir, "stored.json"), json(result.adverts));
+    writeFileSync(join(dir, "runs.json"), json(result.runs.map((run) => ({ sourceId: run.sourceId, status: run.status, complete: run.complete, note: run.note }))));
     writeFileSync(join(dir, "unread.json"), json(pages.filter((p) => p.page === null).map((p) => ({ url: p.url, status: p.status, reason: p.reason }))));
   }
 
-  const truth = readTruth(join(fixtures, "truth.json"));
-  if (truth === null) { process.stdout.write("  no answer key yet\n"); continue; }
+  const whole = readTruth(join(fixtures, "truth.json"));
+  if (whole === null) { process.stdout.write("  no answer key yet\n"); continue; }
+  const truth = truthUpTo(whole, round);
   const s = score(truth, universe, result);
   const r = rates(s);
   scores[search.id] = s;
@@ -115,6 +128,35 @@ for (const search of BENCH_SEARCHES) {
       + `count ${String(sc.count.got)} vs ${String(sc.count.truth)}, median ${String(Math.round(sc.median.got))} vs ${String(Math.round(sc.median.truth))} (${pct(rc.statistics)}), `
       + `vehicles ${String(result.vehicles)} to ${String(after.vehicles)}\n`,
     );
+  }
+}
+
+// Several rounds in a row: what the store concludes about adverts that left or changed price for real.
+const sequence = flag("rounds")?.split(",") ?? [];
+if (sequence.length > 1) {
+  for (const search of BENCH_SEARCHES) {
+    if (only !== null && search.id !== only) continue;
+    if (search.heldOut && !final) continue;
+    const loaded = sequence.map((name) => loadRound(name, search.id));
+    const truth = readTruth(join(FIXTURES, search.id, "truth.json"));
+    if (truth === null || loaded.some((l) => l === null)) { process.stdout.write(`${search.id}: a round or the answer key is missing\n`); continue; }
+    const rounds = loaded.flatMap((l) => (l === null ? [] : [l]));
+    const result = await replay(search.name, search.criteria, rounds.map((l) => l.round));
+    const s = score(truth, universeOf([...rounds].reverse().flatMap((l) => l.pages)), result);
+    const r = rates(s);
+    scores[`${search.id}/${sequence.join("+")}`] = s;
+    process.stdout.write(
+      `${search.id} ${sequence.join(" then ")}: missed ${String(s.missed.length)}/${String(s.wanted)} (${pct(r.missed)}), wrongly listed ${String(s.wronglyListed.length)}, `
+      + `merged ${String(s.falseMerges.length)}/${String(s.vehicles)}, split ${String(s.falseSplits.length)}/${String(s.cars)}, `
+      + `ended wrongly ${String(s.falseDelistings.length)}/${String(s.live)}, still shown ${String(s.stillShown.length)}/${String(s.ended)}, `
+      + `count ${String(s.count.got)} vs ${String(s.count.truth)}, median ${String(Math.round(s.median.got))} vs ${String(Math.round(s.median.truth))}, unlabelled ${String(s.unlabelled.length)}\n`,
+    );
+    if (args.includes("--dump")) {
+      const dir = join(dataDir, "bench", sequence.join("+"), search.id);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, "stored.json"), json(result.adverts));
+      writeFileSync(join(dir, "score.json"), json(s));
+    }
   }
 }
 

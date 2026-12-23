@@ -71,6 +71,9 @@
   "autoscout24:f85d8678-6a3b-4d73-ad11-2f51e87c02ce",
   "autoscout24:fde85b8a-c36f-4f5e-9cf7-0181ca528a9b",
   "autoscout24:fdeac0f8-83db-4748-a155-7134ae0961ed",
+  "autouncle:101068956",
+  "autouncle:101581097",
+  "autouncle:103841412",
   "kleinanzeigen:3468133980",
   "kleinanzeigen:3496618762",
   "kleinanzeigen:3501751800",
@@ -111,7 +114,6 @@
   "kleinanzeigen:3593753390",
   "kleinanzeigen:3594096855",
   "kleinanzeigen:3595572182",
-  "kleinanzeigen:3596774480",
   "kleinanzeigen:3596943824",
   "kleinanzeigen:3597629123",
   "kleinanzeigen:3598387620",
@@ -208,8 +210,8 @@
   "kleinanzeigen:3605982403",
   "kleinanzeigen:3606020498"
  ],
- "missed": 84,
- "wronglyListedShare": 0.028169014084507043,
+ "missed": 81,
+ "wronglyListedShare": 0.032407407407407406,
  "falseMergeShare": 0,
  "falseSplitShare": 0
 }

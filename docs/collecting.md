@@ -394,8 +394,8 @@ one:
   for a month (`resolveHints`). The Belgian site answers 404 for every search.
 - **AutoUncle** is a Next.js App Router document. Listings come from the rendered
   `<article>` cards only: title, variant, year, mileage, fuel, gearbox, power
-  and place. The make comes from the search URL under its full name
-  ("Volkswagen", not "VW"), the model from the card's own title. The heading
+  and place. The make comes from the search URL and is stored under its full name
+  ("Volkswagen" for a search that said "VW"), the model from the card's own title. The heading
   states how many offers there are, and further pages are read while a page shows
   fewer. A price in francs, zloty or kronor is stored as 0, which holds the car:
   no exchange rates are loaded. The addresses built for the Dutch, French,
