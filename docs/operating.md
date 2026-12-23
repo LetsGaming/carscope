@@ -336,6 +336,8 @@ code tells you nothing. Two ways to look:
 ```
 COLLECT_BROWSER_DEBUG=true      # writes DATA_DIR/debug/<host>/<time>--<page>.{html,png} per fetch
 npm run capture -- "<url>"      # fetches one page and saves it, headed if configured
+npm run bench                   # replays the recorded searches against their answer keys (docs/testing.md)
+npm run bench:record -- r1 <search>   # records one benchmark search from the portals
 ```
 
 `COLLECT_BROWSER_HEADLESS=false` opens a visible window, but a collection run

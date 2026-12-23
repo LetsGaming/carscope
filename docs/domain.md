@@ -106,7 +106,8 @@ variant or advert title carry all three words.
 
 Both the collector's check and the SQL query tolerate one typo (a letter
 missing, wrong or extra) in a word of five or more letters, such as a seller's
-"Skylin". The SQL side builds the spellings as `LIKE` patterns in
+"Skylin". A word that carries a digit is a code and is always exact: 330xi and
+330ci are one letter apart and different cars. The SQL side builds the spellings as `LIKE` patterns in
 `likePatterns` (`repositories/filter.ts`), so a car the collector stored is also
 listed. Shorter words stay exact: R32, R33 and R34 are different cars.
 
@@ -118,6 +119,22 @@ model to be one of the searched words or an alias of one (`MODEL_ALIASES` in
 no model field is judged by the word after the make in the title. The SQL rule
 reads the model from the same make and model split the collector uses, because
 the web client sends make, model and text as one string.
+
+Makes and models are compared by name, however a portal writes them. "VW" finds a
+Volkswagen (`makeSpellings`). A model that carries a digit is found however it
+is spaced: "S 2000", "MX 5" and "330 i" are S2000, MX-5 and 330i, and "Golf8" is
+a Golf. A portal that files a 330i under "330" or a Golf Plus under "Golf Plus"
+agrees with the search, because one name opens the other. A coupé or convertible
+with a C in its code (330Ci) is that model; all-wheel drive (330xi) is another
+one. Letters alone are never joined, or "GTI" would be found in "GT Individual".
+
+On a portal without a model field the model need not follow the make directly:
+"BMW E46 330i" and "BMW Touring 330i" are 330i. An advert that opens with
+another model name and mentions the searched one later is that other model, and
+"(no MX-5)" or "kein GTI" in front of the name says what the car is not
+(`anotherModelLeads`, `offersName`). Kleinanzeigen prints no make on a card, so
+the make comes from the portal's own make filter, and the model from its model
+filter only when the title offers that model.
 
 Some search words name a build period rather than a word an advert must carry.
 "R34" is one, and so are E46, W124, Mk4, 993, B7 and every other generation or
@@ -131,6 +148,12 @@ be missing from every search for one.
 A word spread across the generations stays a word. "GTR" covered twelve of
 twenty-one collected Skyline years, so it is matched literally rather than
 pulling in every Skyline of the era.
+
+The years a word stands for are the narrowest band that holds nine in ten of the
+adverts carrying it, so one advert with a stray year does not stretch the band.
+The band is widened by a year at its end, since registration trails production,
+and not at its start. A car that names another code of the same shape (an R33 in
+a search for the R34) is left out, whatever its year.
 
 This only ever widens: a car the literal match returns is always returned, so a
 wrong guess costs a few rows to skim rather than a car the search will never
@@ -218,14 +241,36 @@ ended, then the later sighting), because after a re-post the old advert's
 odometer and registration are the stale ones. Two prices seen at the same
 instant from the same source both stay: the clashing one moves a millisecond.
 
-Rules 3 to 6 and the described-card rule above also run over what is already stored, once at the end of every
-collection job (`VehicleRepository.consolidate`). A duplicate that predates a
-rule, or whose gearbox only arrived with the detail page, would otherwise stay
-split, because a known advert skips matching. Merging keeps the vehicle with the
-lower rowid, since the webhook watermark and the public cursor ride on it, and
-moves the listings and price snapshots over. Hidden cars are not merged. Photos
-of an advert that was still being fetched while its vehicle was merged can fail
-to save; the next run repeats them.
+Every advert keeps what it states itself (`listing_facts`: mileage, registration,
+power, gearbox, seller, place and its latest price). A car is a group of adverts,
+and the group is formed from those rows at the end of every collection job
+(`VehicleRepository.regroup`). Three things follow:
+
+- The result does not depend on which portal answered first or where on a page an
+  advert stood. Before, an advert was matched against what a car had gathered
+  from its earlier adverts, and replaying the same pages in another order grouped
+  them differently in 5 of 26 trials.
+- A duplicate whose gearbox only arrived with the detail page still becomes one
+  car, because the detail page is written to the advert it belongs to.
+- A merge that a rule no longer supports comes apart. The adverts leave for their
+  own group's car, or for a new one, and each car is described by its own adverts
+  again.
+
+An advert is still matched when it arrives, so a running job shows cars joined
+at once; the pass at the end decides. A group keeps the vehicle with the lowest
+rowid, since the webhook watermark and the public cursor ride on it. Hidden cars
+and buyers' adverts take no part. An advert stored before `listing_facts`
+existed carries its car's figures and stays with that car until it is seen again.
+Photos of an advert that was still being fetched while its vehicle was merged can
+fail to save; the next run repeats them.
+
+Two rules protect a dealer's stock. Cars with under 1,000 km on the odometer are
+told apart by nothing but the place and the price, so the certain rule needs the
+same place for them, the attribute rule needs the same price and mileage to the
+unit, and the same-place rule needs the same wording and, for a car registered
+within a year, the same price. The attribute rule never joins two adverts that
+state different places, and never counts a price that neither states. An old car
+whose advert says 350 km has a mistyped odometer and is treated as a used car.
 
 ## What a portal is asked
 
@@ -240,7 +285,8 @@ list is built. Sending them has three costs, all seen on prod:
   power, so the portal filter was the only check, and it cut 6 candidates to 2.
 - Cards without a power cannot be checked afterwards either.
 
-A run marks cars as removed only after it read every page. A page that adds no
+A run marks cars as removed only after it read every page of a country (see
+Delisting for searches that take several runs). A page that adds no
 unseen advert ends the read (the portal shows its last page again for any page
 past the end), and Kleinanzeigen states its own range ("26 - 40 von 40"). Its
 query asks for offers only (`anzeige:angebote`); without that the results hold
@@ -290,6 +336,20 @@ one source:
 2. A missed advert ends when no saved search has an unmissed pair for it. So a
    car that two saved searches saw ends only after both missed it, and does not
    switch between ended and live from run to run.
+
+Each country is ended on its own. AutoScout24 is asked about eight countries
+and AutoUncle about ten; a country that fails or times out says nothing about
+the adverts of a country that was read to the end. A country the portal has no
+page for (a 404 on the first page) is not a failed read.
+
+A search with more pages than one run may read (`COLLECT_MAX_PAGES`, 15) is read
+over several runs. Each run starts on the last page the run before read, so the
+request rate stays the same and nothing slips past between runs. Such a run
+counts as finished, and its note says which pages it read. Adverts end when the
+portal's last page is reached. For a sweep that took several runs, an advert
+ends only when the sweep before it did not see it either, because an advert can
+move between pages while a sweep is under way. A Golf GTI search on AutoScout24
+Germany has about 150 pages, so one sweep takes about ten runs.
 
 A one-off search (a manual "Suchen", id `adhoc-...`) never holds an advert live,
 because it may never run again. It can end an advert it saw before, if no saved

@@ -388,10 +388,19 @@ one:
 - **Kleinanzeigen** renders to DOM. Each `<article data-adid>` embeds its own
   JSON-LD `ImageObject` carrying the advert title and cover photo.
 - **AutoScout24** ships a Next.js payload; listings come from
-  `props.pageProps.listings`.
+  `props.pageProps.listings`. The portal files models under its own names: a
+  330i under `bmw/330`, a Golf GTI under `volkswagen/golf-gti`. The candidates
+  are tried once on the German site, narrowest first, and the answer is cached
+  for a month (`resolveHints`). The Belgian site answers 404 for every search.
 - **AutoUncle** is a Next.js App Router document. Listings come from the rendered
-  `<article>` cards only. Make and model come from the search URL, and one page
-  per market is read.
+  `<article>` cards only: title, variant, year, mileage, fuel, gearbox, power
+  and place. The make comes from the search URL under its full name
+  ("Volkswagen", not "VW"), the model from the card's own title. The heading
+  states how many offers there are, and further pages are read while a page shows
+  fewer. A price in francs, zloty or kronor is stored as 0, which holds the car:
+  no exchange rates are loaded. The addresses built for the Dutch, French,
+  Swedish and Belgian sites return "page not found" and need to be captured by
+  hand before those countries can be read.
 
 Automated collection from these portals is against their terms of service. This
 is built for single-user, self-hosted use at a polite request rate.

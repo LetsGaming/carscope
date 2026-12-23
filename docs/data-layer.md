@@ -23,7 +23,7 @@ background rather than inside a handler.
 
 `searches`, `vehicles`, `listings`, `price_snapshots`, `photos`, `runs`,
 `fx_rates`, `source_settings`, `lookup_cache`, `api_keys`, `webhooks`,
-`sessions`, `search_submissions`, `listing_searches`, plus `schema_migrations`. Indexes cover the columns the filter sorts and searches on.
+`sessions`, `search_submissions`, `listing_searches`, `listing_facts`, plus `schema_migrations`. Indexes cover the columns the filter sorts and searches on.
 
 `api_keys` and `webhooks` were added in `002_public_api.sql` — `001_init.sql`
 is frozen by its checksum, so a schema change is always a new numbered file,
@@ -47,6 +47,14 @@ or the public list.
 advert, and when that search last missed it. `search_id` has no foreign key,
 because one-off searches have no row in `searches`. Delisting reads it (see
 `domain.md`).
+
+`listing_facts` (`012_listing_facts.sql`) holds what one advert itself states:
+make, model, variant, registration, mileage, power, gearbox, seller, country,
+place and the latest price it asked. The columns of `vehicles` are what a car
+has gathered from all its adverts; grouping reads `listing_facts` only
+(`VehicleRepository.regroup`, see `domain.md`). `inherited = 1` marks a row that
+was filled from the car when the table was introduced. It is replaced the next
+time the advert is seen.
 
 Two shapes carry the model:
 

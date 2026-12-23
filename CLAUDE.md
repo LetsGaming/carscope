@@ -33,6 +33,9 @@ npm run session -- export|import <dir>
 npm run cleanup                    # dry run on a copy: holds, merges, photo links, snapshot volume
 npm run cleanup -- --apply         # backup next to the database, then change it (stop the server first)
 npm run fingerprint [-- <url>]     # run bot-detection test pages, screenshot the result
+npm run bench                      # replay the recorded searches against their answer keys (docs/testing.md)
+npm run bench -- --derive          # after a parser change: rewrite the parsed pages from DATA_DIR/bench
+npm run bench:record -- r1 <search>   # record one benchmark search from the portals
 ```
 
 **CI has four gates, and all four must be green**: `tsc`, `vue-tsc`, `npm test`,

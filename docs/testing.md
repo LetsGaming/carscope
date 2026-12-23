@@ -25,6 +25,7 @@ tests/core/       statistics and dedup scoring, called directly
 tests/collector/  parsing, the run loop, adapters against fixtures
 tests/api/        the HTTP surface through app.inject, on an in-memory database
 tests/web/        web composables and helpers, error texts, the design lint and the state generator
+tests/bench/      the recorded searches replayed against their answer keys
 tests/fixtures/   captured result pages, trimmed to a few listings
 ```
 
@@ -69,6 +70,38 @@ on POSIX file permissions. CI runs on Linux.
 
 Nothing in the suite touches the network. Photos and detail pages are switched
 off in most API tests and exercised deliberately in `photos.test.ts`.
+
+## The benchmark
+
+`tests/fixtures/bench/<search>/` holds seven recorded searches. `pages.json.gz`
+is every result page the collector was served, after its parser ran, with phone
+numbers, addresses and seller names removed. `truth.json` is a hand-made answer
+key: for each advert whether the search should list it, which adverts are the
+same car, and whether it is still online.
+
+`npm run bench` replays the pages through the collector, the store, the grouping,
+the result query and the market report, and prints per search: matching adverts
+missed, adverts listed wrongly, cars stored as one, cars stored as several,
+adverts ended wrongly, and the reported count and median against the true ones.
+`--scenarios` adds later runs built from the recording by a known change (every
+fifth advert removed, repriced, posted again, a run cut short).
+
+`npm run bench:record -- r1 <search>` records a search from the portals into
+`DATA_DIR/bench`, which is not in the repository. With those raw pages present
+the benchmark runs the parsers too. After a parser change run
+`npm run bench -- --derive`, or the committed pages hold the old parser's output.
+
+`tests/bench/baseline.test.ts` replays the five open searches in CI. No advert
+that was ever listed correctly may be lost (`baseline.json`), and no figure may
+fall behind the best state reached (`accepted.json`, rewritten with
+`npm run bench -- --accept`, so a step back is a visible change to that file).
+`tests/bench/order.test.ts` replays the pages in shuffled order and expects the
+same cars. Two searches are held out and are not replayed by any test.
+
+`tests/core/properties.test.ts` checks rules over 10,000 generated cases from a
+seeded generator (`tests/helpers/random.ts`): every duplicate rule gives the same
+answer whichever advert is named first, percentiles rise with the share asked
+for, every price lands in one band.
 
 ## What earns a test
 
