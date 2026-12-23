@@ -117,7 +117,8 @@ export const kleinanzeigen: SourceAdapter = {
           ? listing
           : { ...listing, photoUrls: gallery };
       });
-    return ok({ listings, hasMore: hasMorePages(body, listings.length) });
+    const total = resultsStated(body);
+    return ok({ listings, hasMore: hasMorePages(body, listings.length), ...(total === null ? {} : { total }) });
   },
 
   /** The list article carries one thumbnail and a teaser; the ad page has both in full. */
@@ -144,8 +145,13 @@ export const kleinanzeigen: SourceAdapter = {
  * ("26 - 40 von 40") and links "Nächste" only while one follows. With neither,
  * the runner stops at the first page that adds nothing new.
  */
+const RANGE = /id="srp-breadcrumb-summary"[^>]*>\s*(\d[\d.]*)\s*-\s*(\d[\d.]*)\s*von\s*(\d[\d.]*)/;
+
+/** The last number of "26 - 40 von 631". */
+const resultsStated = (body: string): number | null => germanNumber(RANGE.exec(body)?.[3]);
+
 function hasMorePages(body: string, shown: number): boolean {
-  const range = /id="srp-breadcrumb-summary"[^>]*>\s*(\d[\d.]*)\s*-\s*(\d[\d.]*)\s*von\s*(\d[\d.]*)/.exec(body);
+  const range = RANGE.exec(body);
   if (range !== null) return (germanNumber(range[2]) ?? 0) < (germanNumber(range[3]) ?? 0);
   if (body.includes('aria-label="Nächste"')) return true;
   return shown > 0;

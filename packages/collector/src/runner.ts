@@ -209,6 +209,7 @@ async function collectMarket(
   const since = under?.since ?? startedAt;
   const last = first + deps.options.maxPages - 1;
   const failed = (status: RunStatus, note: string): MarketPass => ({ status, complete: false, note, seenSince: null });
+  let stated: number | null = null;
 
   for (let page = first; page <= last; page += 1) {
     if (deps.now().getTime() > deadline) return failed(RUN_STATUS.error, "Zeitlimit erreicht");
@@ -237,6 +238,7 @@ async function collectMarket(
     for (const id of pageIds) pageSeen.add(id);
 
     if (parsed.value.note !== undefined) notes.push(parsed.value.note);
+    stated ??= parsed.value.total ?? null;
     totals.fetched += parsed.value.listings.length;
     const { kept: usable, dropped } = applyUnsupported(adapter, search.criteria, parsed.value.listings);
     totals.kept += usable.length;
@@ -312,7 +314,8 @@ async function collectMarket(
       deps.cache.set(key, JSON.stringify({ page, since, previous: saved?.previous ?? null } satisfies Sweep));
       return {
         status: RUN_STATUS.ok, complete: true, seenSince: null,
-        note: `Seiten ${String(first)} bis ${String(page)} gelesen, der nächste Lauf liest weiter`,
+        // Says how far the read got, so a result built on part of a portal does not pass for all of it.
+        note: `Seiten ${String(first)} bis ${String(page)} gelesen${stated === null ? "" : `, das Portal nennt ${String(stated)} Treffer`}, der nächste Lauf liest weiter`,
       };
     }
   }

@@ -112,9 +112,11 @@ export const autoScout24: SourceAdapter = {
     if (!Array.isArray(listings)) {
       return err(failure(FAILURE.parse, "AutoScout24 page state has no listings array"));
     }
+    const total = asNumber(pick(state.value, ["props", "pageProps", "numberOfResults"]));
     return ok({
       listings: listings.flatMap((l) => toRaw(l, host)),
       hasMore: listings.length > 0,
+      ...(total === null ? {} : { total }),
     });
     },
 

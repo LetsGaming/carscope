@@ -27,6 +27,8 @@ export interface ListPage {
   readonly hasMore: boolean;
   /** Set when the page implies more results than were understood. */
   readonly note?: string;
+  /** How many results the portal says the query has, where a page says so. */
+  readonly total?: number;
 }
 
 /**

@@ -37,7 +37,7 @@ test("a search with more pages than one run reads is read over several runs, and
     parseList: (body) => {
       const page = Number(body);
       const listings = onSale.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-      return ok({ listings, hasMore: page * PER_PAGE < onSale.length });
+      return ok({ listings, hasMore: page * PER_PAGE < onSale.length, total: onSale.length });
     },
   };
   const http = new HttpClient(new HostThrottle(0), {
@@ -72,7 +72,7 @@ test("a search with more pages than one run reads is read over several runs, and
   assert.deepEqual([one?.pages, two?.pages, three?.pages], [[1, 15], [15, 29], [29, 40]], "each run takes up where the last one stopped");
   assert.ok(asked.length <= MAX_PAGES, "no run reads more pages than it may");
   assert.equal(one?.result.complete, true, "a run that did its share is not a failed run");
-  assert.match(one?.result.note ?? "", /der nächste Lauf liest weiter/);
+  assert.equal(one?.result.note, "DE: Seiten 1 bis 15 gelesen, das Portal nennt 80 Treffer, der nächste Lauf liest weiter");
   assert.equal(one?.result.delisted, 0, "nothing ends before the portal's last page was reached");
   assert.equal(live(), 80, "every advert of the portal is stored after the sweep");
 

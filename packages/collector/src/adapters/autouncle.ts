@@ -98,7 +98,10 @@ export const autoUncle: SourceAdapter = {
     // The heading states how many offers there are. A page that shows fewer has not shown them all,
     // and a read that stops there must not be taken for the whole portal.
     const stated = offersStated(body);
-    return ok({ listings, hasMore: stated !== null && stated > listings.length * pageOf(spec.url) });
+    return ok({
+      listings, hasMore: stated !== null && stated > listings.length * pageOf(spec.url),
+      ...(stated === null ? {} : { total: stated }),
+    });
   },
 
   /**

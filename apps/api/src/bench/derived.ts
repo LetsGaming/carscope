@@ -79,6 +79,7 @@ function readPage(entry: unknown): DerivedPage[] {
     listings: listings.flatMap(readListing),
     hasMore: raw["hasMore"] === true,
     ...(note === null ? {} : { note }),
+    ...(asNumber(raw["total"]) === null ? {} : { total: asNumber(raw["total"]) ?? 0 }),
   };
   return [{ shape, url, status, page, reason: asString(entry["reason"]) }];
 }
