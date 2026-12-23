@@ -25,12 +25,19 @@ export interface ReplayRound {
   readonly answers: ReadonlyMap<string, Answer>;
 }
 
+/**
+ * The first two rounds were recorded while the Kleinanzeigen address still carried the
+ * seller's model filter. Their pages answer the address without it, so a replay of those
+ * rounds shows at least what that filter let through, and no more.
+ */
+const asAskedNow = (url: string): string => url.replace(/\+autos\.model_s:[^+/]*/, "");
+
 /** The pages as the portals served them: the parsers run again. */
 export function rawRound(dir: string, manifest: Manifest): ReplayRound {
   const answers = new Map<string, Answer>();
   for (const capture of manifest.captures) {
     if (capture.shape !== COLLECTOR_SHAPE) continue;
-    answers.set(capture.url, { status: capture.status, body: readCapture(dir, capture), parsed: null });
+    answers.set(asAskedNow(capture.url), { status: capture.status, body: readCapture(dir, capture), parsed: null });
   }
   return { at: new Date(manifest.captures[0]?.at ?? 0), answers };
 }
@@ -39,7 +46,7 @@ export function rawRound(dir: string, manifest: Manifest): ReplayRound {
 export function derivedRound(at: Date, pages: readonly DerivedPage[]): ReplayRound {
   const answers = new Map<string, Answer>();
   for (const page of pages) {
-    if (page.shape === COLLECTOR_SHAPE) answers.set(page.url, { status: page.status, body: null, parsed: page });
+    if (page.shape === COLLECTOR_SHAPE) answers.set(asAskedNow(page.url), { status: page.status, body: null, parsed: page });
   }
   return { at, answers };
 }

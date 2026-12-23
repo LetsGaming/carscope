@@ -24,7 +24,7 @@ const CATEGORY = "c216";
  *   /s-autos/anbieter:privat/nissan-skyline-r34/k0c216l4279+autos.power_i:280,
  */
 const ATTRIBUTE = {
-  make: "autos.marke_s", model: "autos.model_s", mileage: "autos.km_i",
+  make: "autos.marke_s", mileage: "autos.km_i",
   power: "autos.power_i", registration: "autos.ez_i", fuel: "autos.fuel_s",
   gearbox: "autos.shift_s", body: "autos.typ_s",
 } as const;
@@ -73,7 +73,6 @@ export const kleinanzeigen: SourceAdapter = {
 
     const attributes: string[] = [];
     if (make !== null) attributes.push(`${ATTRIBUTE.make}:${normaliseMake(make)}`);
-    if (model !== null) attributes.push(`${ATTRIBUTE.model}:${slug(model)}`);
     if (c.mileageKm.min !== null || c.mileageKm.max !== null) {
       attributes.push(`${ATTRIBUTE.mileage}:${range(c.mileageKm.min, c.mileageKm.max)}`);
     }
@@ -88,16 +87,18 @@ export const kleinanzeigen: SourceAdapter = {
     if (c.bodyStyle) attributes.push(`${ATTRIBUTE.body}:${BODY[c.bodyStyle] ?? ""}`);
 
     const tail = `k0${CATEGORY}${attributes.length > 0 ? `+${attributes.join("+")}` : ""}`;
-    return { url: [BASE, ...segments, tail].join("/") };
+    // The portal's model filter is left out: it is the seller's own choice, and most sellers of a
+    // car do not make it. The search words already name the model.
+    return { url: [BASE, ...segments, tail].join("/"), ...(model === null ? {} : { model }) };
   },
 
   parseList(body: string, spec: RequestSpec): Result<ListPage> {
     // The make is a filter of the portal itself, so every card has it although no card prints it.
     const asked = /autos\.marke_s:([a-z0-9_-]+)/.exec(spec.url)?.[1];
     const make = asked === undefined ? null : makeLabel(asked);
-    // The model filter is the seller's own choice and is wrong often enough (a Stagea filed as a
-    // Skyline), so it only counts when the title names that model as the car on offer.
-    const askedModel = /autos\.model_s:([a-z0-9_-]+)/.exec(spec.url)?.[1] ?? null;
+    // No card prints a model. The one the search names counts only when the title names it as
+    // the car on offer (a Stagea advertised with Skyline parts is no Skyline).
+    const askedModel = spec.model === undefined ? null : slug(spec.model);
     const articles = blocksBy(body, /<article[^>]*\bdata-adid="\d+"/g);
     if (articles.length === 0) {
       return err(failure(FAILURE.parse, "no data-adid articles in kleinanzeigen list page"));

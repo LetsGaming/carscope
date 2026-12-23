@@ -67,9 +67,9 @@ test("an advert that names another model first, or says what the car is not, is 
 test("kleinanzeigen takes the make from the query it was asked, and the model only when the title offers it", () => {
   const page = (title: string): string =>
     `<article data-adid="1" data-href="/s-anzeige/x/1"><script type="application/ld+json">${JSON.stringify({ "@type": "ImageObject", title })}</script><p>6.000 €</p></article>`;
-  const url = "https://www.kleinanzeigen.de/s-autos/nissan/anzeige:angebote/nissan-skyline/k0c216+autos.marke_s:nissan+autos.model_s:skyline";
+  const url = "https://www.kleinanzeigen.de/s-autos/nissan/anzeige:angebote/nissan-skyline/k0c216+autos.marke_s:nissan";
   const read = (title: string): RawListing["attributes"] | undefined => {
-    const parsed = kleinanzeigen.parseList(page(title), { url });
+    const parsed = kleinanzeigen.parseList(page(title), { url, model: "Skyline" });
     return parsed.ok ? parsed.value.listings[0]?.attributes : undefined;
   };
   assert.equal(read("Skyline R34 GTT")?.make, "Nissan");

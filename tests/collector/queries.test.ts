@@ -153,7 +153,9 @@ test("kleinanzeigen mixes path filters and category attributes as the site does"
   assert.ok(url.includes("/nissan-skyline-r34/"), url);
   assert.ok(url.includes("k0c216+"), url);
   assert.ok(url.includes("autos.marke_s:nissan"), url);
-  assert.ok(url.includes("autos.model_s:skyline"), url);
+  // The seller's model filter is not asked: 3 of 17 adverts for a 993 had it set.
+  assert.ok(!url.includes("autos.model_s"), url);
+  assert.equal(kleinanzeigen.buildQuery(R34, 1, DE).model, "Skyline");
   assert.ok(url.includes("autos.ez_i:1998,2002"), url);
   assert.ok(url.includes("autos.km_i:5000,200000"), url);
   assert.ok(url.includes("autos.power_i:280,"), url);
