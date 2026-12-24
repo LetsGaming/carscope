@@ -4,10 +4,12 @@ import { COMPARISON } from "@carscope/core";
 import PhotoGallery from "./PhotoGallery.vue";
 import PriceHistory from "./PriceHistory.vue";
 import PriceScale from "./PriceScale.vue";
+import { carFigures } from "../lib/carFigures";
 import { date, eur, mapsUrl, num, registration, wattToKw, wattToPs } from "../lib/format";
 import { portalRows } from "../lib/portalRows";
 import { lastChangeAt } from "../lib/priceChange";
 import { priceScale } from "../lib/priceScale";
+import type { MarketReport } from "../lib/types";
 import { useVehicle } from "../lib/useVehicle";
 import { comparisonSet, verdict } from "../lib/verdict";
 
@@ -17,9 +19,12 @@ const props = defineProps<{
   searchId: string | null;
   /** The car's own page: with the data table and the seller's text, and as the page heading. */
   full: boolean;
+  /** The market the list beside the pane shows, so both judge the car against the same set. */
+  report?: MarketReport | null;
 }>();
 
-const { vehicle, history, market, marketNote, chosenSearch, warning, portals, error } = useVehicle(props.id, props.searchId);
+const { vehicle, history, market: own, marketNote, chosenSearch, warning, portals, error } = useVehicle(props.id, props.searchId);
+const market = computed(() => props.report ?? own.value);
 
 const title = computed(() =>
   vehicle.value === null
@@ -41,16 +46,7 @@ const scale = computed(() => (comparison.value === null ? null : priceScale(comp
 const say = computed(() => (comparison.value === null ? null : verdict(price.value, comparison.value)));
 const ended = computed(() => vehicle.value !== null && vehicle.value.delistedAt !== null);
 
-const data = computed(() => {
-  const v = vehicle.value;
-  if (v === null) return [];
-  return [
-    { lead: "EZ", figure: registration(v.firstRegistration), unit: "" },
-    v.mileageKm === null ? null : { lead: "", figure: num(v.mileageKm), unit: "km" },
-    v.powerW === null ? null : { lead: "", figure: String(wattToPs(v.powerW)), unit: "PS" },
-    v.gearbox === null ? null : { lead: "", figure: v.gearbox === "manual" ? "Schaltung" : "Automatik", unit: "" },
-  ].filter((part) => part !== null);
-});
+const data = computed(() => (vehicle.value === null ? [] : carFigures(vehicle.value)));
 
 /** The portal's own date where it states one; otherwise only how long this app has seen the advert. */
 const age = computed(() => {
@@ -59,6 +55,11 @@ const age = computed(() => {
   if (v.daysListed === 0) return v.firstListedAt ? "heute eingestellt" : "neu erfasst";
   const days = `${String(v.daysListed)} ${v.daysListed === 1 ? "Tag" : "Tagen"}`;
   return v.firstListedAt ? `seit ${days} online laut Portal` : `seit ${days} beobachtet`;
+});
+const seller = computed(() => {
+  const v = vehicle.value;
+  if (v === null) return null;
+  return v.sellerName ?? (v.sellerType === "private" ? "von privat" : v.sellerType === "dealer" ? "vom Händler" : null);
 });
 const watchedSince = computed(() => history.value.map((p) => p.observedAt).sort()[0] ?? null);
 const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searchId === null ? {} : { suche: props.searchId } }));
@@ -93,18 +94,19 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
             <p class="dim">Verglichen mit {{ comparisonSet(comparison, market.activeCount) }}.</p>
           </template>
           <p v-else class="dim">Noch kein Median: weniger als 5 Fahrzeuge in den letzten 12 Monaten.</p>
-          <p v-if="chosenSearch" class="dim chosen">Vergleich mit der gespeicherten Suche „{{ chosenSearch }}“.</p>
+          <p v-if="chosenSearch && !report" class="dim chosen">Vergleich mit der gespeicherten Suche „{{ chosenSearch }}“.</p>
           <p v-if="warning" class="over">{{ warning }}</p>
         </template>
         <p v-else class="dim">{{ marketNote }}</p>
         <p class="data">
           <span v-for="d in data" :key="d.lead + d.figure + d.unit">
-            <i v-if="d.lead" class="lead">{{ d.lead }}</i><b>{{ d.figure }}</b><i v-if="d.unit" class="unit">{{ d.unit }}</i>
+            <i v-if="d.lead" class="lead">{{ d.lead }}</i><b v-if="d.figure">{{ d.figure }}</b><i v-if="d.unit" class="unit">{{ d.unit }}</i>
           </span>
         </p>
         <p class="where dim">
           <span>{{ vehicle.city ?? vehicle.market }}</span>
           <span v-if="!vehicle.delistedAt">{{ age }}</span>
+          <span v-if="seller">{{ seller }}</span>
         </p>
         <RouterLink v-if="!full" class="link" :to="page">Daten und Beschreibung ansehen</RouterLink>
         </template>
@@ -124,7 +126,7 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
             </span>
             <span class="links">
               <a v-for="(url, i) in row.urls" :key="url" class="link" :href="url" target="_blank" rel="noopener">
-                {{ i === 0 ? "Inserat öffnen" : `Weiteres Inserat ${i + 1}` }}<span class="sr-only"> bei {{ portal(row.sourceId) }}</span>
+                {{ i === 0 ? "Inserat öffnen" : `Inserat ${i + 1} öffnen` }}<span class="sr-only"> bei {{ portal(row.sourceId) }}</span>
               </a>
             </span>
           </li>
@@ -165,7 +167,6 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
           <dd>{{ vehicle.sellerName ?? (vehicle.sellerType === "private" ? "Privat" : "nicht angegeben") }}</dd>
           <dt>{{ vehicle.firstListedAt ? "Online laut Portal" : "Beobachtet" }}</dt>
           <dd>{{ vehicle.daysListed }} {{ vehicle.daysListed === 1 ? "Tag" : "Tage" }}</dd>
-          <dt>Preisänderungen</dt><dd>{{ vehicle.priceChangeCount }}</dd>
         </dl>
       </section>
 

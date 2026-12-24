@@ -4,7 +4,7 @@ import { COMPARISON } from "@carscope/core";
 import PriceChart from "./PriceChart.vue";
 import PriceScale from "./PriceScale.vue";
 import { historyGap } from "../lib/chartData";
-import { eur } from "../lib/format";
+import { eur, monthLabel } from "../lib/format";
 import type { PriceScale as Scale } from "../lib/priceScale";
 import type { MarketReport } from "../lib/types";
 import { comparisonSet } from "../lib/verdict";
@@ -17,6 +17,13 @@ const props = defineProps<{
 }>();
 
 const gap = computed(() => historyGap(props.report.series));
+/** The change from the first to the last month in words, so the chart does not have to be read for it. */
+const moved = computed(() => {
+  const first = props.report.series[0], last = props.report.series.at(-1);
+  if (first === undefined || last === undefined || first === last) return null;
+  const by = last.p50 - first.p50;
+  return by === 0 ? "Seit dem ersten Monat unverändert." : `Seit ${monthLabel(first.month)} um ${eur(Math.abs(by))} ${by > 0 ? "gestiegen" : "gefallen"}.`;
+});
 </script>
 
 <template>
@@ -36,7 +43,10 @@ const gap = computed(() => historyGap(props.report.series));
     <div class="months">
       <h2>Monatsmedian der jeweils laufenden Angebote</h2>
       <p v-if="gap" class="dim">{{ gap }}</p>
-      <PriceChart v-else :series="report.series" compact />
+      <template v-else>
+        <PriceChart :series="report.series" compact />
+        <p v-if="moved" class="dim moved">{{ moved }}</p>
+      </template>
       <slot />
     </div>
   </div>
@@ -59,6 +69,8 @@ h2 { margin: 0 0 var(--s1); font: 400 var(--t1)/1.3 var(--sans); color: var(--in
   .median { flex-direction: row; align-items: baseline; gap: var(--s2); }
   .median strong { font-size: var(--t5); }
   .months { margin-top: var(--s2); }
+  /* A phone keeps the list near the top: the chart is in the market details there. */
+  .months h2, .months > :deep(div), .moved { display: none; }
   .legend { margin-top: var(--s4); }
 }
 </style>

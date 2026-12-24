@@ -4,7 +4,8 @@ import type { RouteLocationRaw } from "vue-router";
 import type { Comparison } from "@carscope/core";
 import PhotoFrame from "./PhotoFrame.vue";
 import PriceScale from "./PriceScale.vue";
-import { date, eur, num, registration, relativeTime, wattToPs } from "../lib/format";
+import { carFigures } from "../lib/carFigures";
+import { date, eur, relativeTime } from "../lib/format";
 import type { PriceScale as Scale } from "../lib/priceScale";
 import type { ChangeMark } from "../lib/useLastVisit";
 import type { Result } from "../lib/types";
@@ -38,15 +39,7 @@ const change = computed(() => {
   return `${eur(Math.abs(by))} ${by < 0 ? "gesenkt" : "erhöht"}${when}`;
 });
 
-/** The figure is what the eye compares down the list; its unit stays quiet. */
-const data = computed(() => [
-  { lead: "EZ", figure: registration(props.result.firstRegistration), unit: "" },
-  props.result.mileageKm === null
-    ? { lead: "", figure: "", unit: "km nicht angegeben" }
-    : { lead: "", figure: num(props.result.mileageKm), unit: "km" },
-  props.result.powerW === null ? null : { lead: "", figure: String(wattToPs(props.result.powerW)), unit: "PS" },
-  props.result.gearbox === null ? null : { lead: "", figure: props.result.gearbox === "manual" ? "Schaltung" : "Automatik", unit: "" },
-].filter((part) => part !== null));
+const data = computed(() => carFigures(props.result));
 
 /**
  * How long the advert has been up, where the portal says so. Otherwise this is
@@ -89,6 +82,7 @@ const age = computed(() => {
         <span>{{ result.city ?? result.market }}</span>
         <span>{{ age }}</span>
         <span>{{ result.sources.map((s) => portals[s] ?? s).join(", ") }}</span>
+        <span v-if="result.photoCount > 1">{{ result.photoCount }} Fotos</span>
       </p>
       <p v-if="change" class="change">{{ change }}</p>
       <div class="foot">

@@ -117,7 +117,7 @@ watch(() => props.deletedName, (name) => {
 
 <style scoped>
 /* The basis is the room the tabs need: with less left in the header row, the rail takes a row of its own. */
-.searches { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); flex: 1 1 36rem; min-width: 0; align-self: stretch; }
+.searches { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); flex: 1 1 28rem; min-width: 0; align-self: stretch; }
 .toggle { display: none; }
 .body { display: flex; align-items: center; gap: var(--s5); flex: 1; min-width: 0; align-self: stretch; }
 ul { display: flex; flex: 1 1 0; align-self: stretch; gap: var(--s5); margin: 0; padding: 0; list-style: none; min-width: 0; overflow-x: auto; }

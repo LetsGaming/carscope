@@ -103,8 +103,8 @@ to the car page for the data table and the seller's text.
 
 **Below 75rem** there is no pane. A row leads to the car page. The row puts the
 photo beside the text from 30rem, and above the text below 30rem. The market block
-keeps the median, the scale, set and size, and the monthly median in a compact
-form. Period and sort sit behind "Ansicht ändern".
+keeps the median, the scale, the middle half, set and size. Below 34rem the monthly
+median is in the market details, one tap away, so that the list starts sooner. Period and sort sit behind "Ansicht ändern".
 
 **Car page**, in this order: photos, title, price and verdict, price change, scale,
 adverts, price history, data, description. From 62.5rem the photos, history, data
@@ -116,8 +116,9 @@ and description are the left column, and title to adverts stay in view on the ri
   (4 aktiv, 9 beendet)".
 - The distance to the median is in euros. Colour marks only a price in the cheapest
   or the dearest quarter; a price in the middle half is ink.
-- The monthly median is always shown, titled as the median of the adverts that ran
-  in that month, with the number of cars per month. It is a different set than the
+- The monthly median is shown without a click from 34rem, titled as the median of
+  the adverts that ran in that month, with the number of cars per month. On a phone
+  it is in the market details. It is a different set than the
   headline median, and the title says so.
 - Thin, missing and not yet computable values say which of the three they are.
 - A merged car shows price differences between its adverts. An ended car names the
@@ -157,10 +158,12 @@ entrance animation, an accent colour, raw colour, size or spacing values outside
 
 | Measure | Ledger | Budget |
 |---|---|---|
-| First car, y at 1440 / 360 | 244 / 378px | 440 / 600px (360 px open, see the plan) |
+| First car, y at 1440 / 360 | 244 / 378px | 520 / 540px |
 | Tab presses to the first car, with skip link | 2 | 2 |
-| JS bundle | 172,361 bytes | 172,361 bytes |
+| JS bundle | 172,361 bytes | 182,000 bytes |
 
-At 1440 the first row starts lower than before, because the market block is part
-of the list column; the pane shows the selected car from y 90. `npm run a11y`
+The first row starts lower than before, because the market block is part of the
+list column; from 75rem the pane shows the selected car from y 90. The budgets hold
+with a stale-data warning and two notices above the list. The bundle grew by the
+pane and the chart that is always visible. `npm run a11y`
 measures the budgets for a visitor and for the owner.

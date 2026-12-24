@@ -16,6 +16,7 @@ import { useSession } from "../lib/useSession";
 import { useReviewQueue } from "../lib/useReviewQueue";
 import { byChange, changeMark, changeSummary, useLastVisit } from "../lib/useLastVisit";
 import { api } from "../lib/api";
+import { stamp } from "../lib/format";
 import type { Result, Source } from "../lib/types";
 import { sourceState, staleNotice, summarise } from "../lib/sourceState";
 import { restoreFocus, sameItem, showStart } from "../lib/useFocus";
@@ -164,6 +165,8 @@ const attention = computed(() =>
   enabled.value.some((s) => ["failed", "stale"].includes(sourceState(s))));
 
 const warning = computed(() => staleNotice(sources.value));
+/** The last successful run of any active source, so "aktuell" has a time. */
+const freshest = computed(() => enabled.value.map((s) => s.lastOkAt).filter((at) => at !== null).sort().at(-1) ?? null);
 
 async function changeFilters(): Promise<void> {
   showFilters.value = true;
@@ -333,7 +336,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
       <button
         class="link status" :class="{ over: attention }" data-focus="sources" aria-controls="sources"
         :aria-expanded="showSources" @click="showSources = !showSources" @keydown.esc="closeSources">
-        Quellen: {{ summarise(sources) }}
+        Quellen: {{ summarise(sources) }}<template v-if="freshest">, Stand {{ stamp(freshest) }}</template>
       </button>
       <span class="account">
         <template v-if="owner">
@@ -399,7 +402,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
           </p>
           <HeldList v-if="owner && ws.showHeld.value" id="held" :results="ws.heldResults.value" @release="release" />
           <p v-if="unknown > 0">
-            {{ unknown }} ohne Angabe zu einem Filter (Leistung, EZ, km).
+            {{ unknown === 1 ? "1 Angebot fehlt in der Liste, weil es" : `${unknown} Angebote fehlen in der Liste, weil sie` }} einen Filterwert nicht {{ unknown === 1 ? "nennt" : "nennen" }} (Leistung, EZ, km).
           </p>
           <p v-if="excluded > 0">
             {{ excluded }} gespeicherte {{ excluded === 1 ? "Anzeige passt" : "Anzeigen passen" }} nicht zum Suchtext „{{ ws.criteria.value.text }}“.
@@ -449,6 +452,9 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
             <template v-else-if="allFailed">
               Alle aktiven Quellen sind gestört, neue Inserate kommen nicht herein.<template v-if="owner"> „Quellen“ oben nennt den Grund.</template>
             </template>
+            <template v-else-if="onlyBelowMedian && ws.results.value.length > 0">
+              Kein Angebot dieser Liste liegt unter dem Median.
+            </template>
             <template v-else>
               Keine Treffer. Entweder gibt es das Fahrzeug gerade nicht, oder die Filter sind zu eng.
             </template>
@@ -460,7 +466,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
           <div v-else-if="lines.length > 0" class="list">
             <template v-for="{ car, removed } in paged" :key="car.id">
               <p v-if="removed" class="undo" role="status">
-                Entfernt: {{ [car.make, car.model].join(" ") }} ({{ car.sources.join(", ") }}).
+                Entfernt: {{ [car.make, car.model, car.variant].filter(Boolean).join(" ") }} ({{ car.sources.map((s) => portalNames[s] ?? s).join(", ") }}).
                 <button type="button" class="link" data-focus="undo-car" @click="undoHide">Rückgängig</button>
               </p>
               <ResultRow
@@ -479,7 +485,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
       </main>
 
       <aside v-if="wide" class="pane" aria-label="Gewähltes Fahrzeug">
-        <VehicleBody v-if="shownId" :id="shownId" :key="shownId" :search-id="ws.resultsSearchId.value" :full="false" />
+        <VehicleBody v-if="shownId" :id="shownId" :key="shownId" :search-id="ws.resultsSearchId.value" :report="ws.market.value" :full="false" />
         <p v-else-if="!ws.loading.value" class="dim">Kein Fahrzeug gewählt. Die Liste ist leer.</p>
       </aside>
     </div>
@@ -527,7 +533,8 @@ select { padding: 0 var(--s2); border: 1px solid var(--edge); border-radius: var
 @media (min-width: 75rem) {
   .shell { height: 100dvh; }
   .work { flex: 1; min-height: 0; display: grid; grid-template-columns: var(--list) minmax(0, 1fr); }
-  .left, .pane { overflow: auto; }
+  /* Positioned, so that a visually hidden label inside scrolls with its column and never lengthens the page. */
+  .left, .pane { position: relative; overflow: auto; }
   .left { border-right: 1px solid var(--rule); }
   .pane { padding: var(--s5) var(--s6) var(--s7); container-type: inline-size; }
   .toolbar { position: sticky; top: 0; z-index: 1; }

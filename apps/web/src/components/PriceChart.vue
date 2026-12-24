@@ -100,7 +100,7 @@ const last = computed(() => props.series[props.series.length - 1] ?? null);
 
       <text v-for="t in monthTicks" :key="t.label" :x="t.at" :y="compact ? H - 22 : H - 6" text-anchor="middle">{{ t.label }}</text>
       <template v-if="compact">
-        <text v-for="t in monthTicks" :key="t.label" :x="t.at" :y="H - 6" text-anchor="middle">{{ t.n }} Fzg.</text>
+        <text v-for="t in monthTicks" :key="t.label" :x="t.at" :y="H - 6" text-anchor="middle">{{ t.n }} Autos</text>
         <text v-for="(p, i) in [series[0], last]" :key="i" class="value" :x="x(i === 0 ? 0 : series.length - 1)" :y="y(p?.p50 ?? 0) - 10" text-anchor="middle">
           {{ eur(p?.p50 ?? 0) }}
         </text>

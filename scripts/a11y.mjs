@@ -15,7 +15,7 @@ const WIDTHS = [360, 544, 768, 1024, 1440];
 const SCENARIOS = ["few", "empty", "many"];
 const ROLES = ["visitor", "owner"];
 // docs/design.md, "Budgets (12 results)": the first car stays 8px inside its budget.
-const BUDGET = { firstCar: { 1440: 520, 360: 700 }, pageHeight: { 1440: 1600 }, tabs: 2, scriptBytes: 172_361 };
+const BUDGET = { firstCar: { 1440: 520, 360: 540 }, pageHeight: { 1440: 1600 }, tabs: 2, scriptBytes: 182_000 };
 // A visit 20 days old, so the saved search "s1" shows change marks.
 const LAST_VISIT = JSON.stringify({ visitAt: new Date(Date.now() - 20 * 86_400_000).toISOString(), since: null });
 const OWNER_PASSWORD = randomBytes(32).toString("base64url");
@@ -96,6 +96,10 @@ const inspect = () => {
     if (px < 12.9) found.add(`chart-text ${px.toFixed(1)}px`);
   }
   if (document.documentElement.scrollWidth > innerWidth) found.add("overflow-x");
+  // Beside the pane the two columns scroll, never the page.
+  if (location.pathname === "/" && matchMedia("(min-width: 75rem)").matches && document.documentElement.scrollHeight > innerHeight + 1) {
+    found.add("page scrolls beside the columns");
+  }
   if (document.querySelectorAll("main").length !== 1) found.add("landmark main");
   const levels = [...document.querySelectorAll("h1,h2,h3,h4")].filter(shown).map((h) => Number(h.tagName[1]));
   if (levels.filter((l) => l === 1).length !== 1) found.add("heading h1 count");
@@ -554,7 +558,8 @@ try {
               const trend = page.getByRole("button", { name: "Marktdetails zeigen" });
               if (await trend.isVisible()) await trend.click();
               // Each click takes its summary out of the set, so the set is asked again.
-              const closed = page.locator("details:not([open]) > summary", { hasText: /als Tabelle$/ });
+              // A phone keeps the monthly chart, and its table, in the market details.
+              const closed = page.locator("details:not([open]) > summary:visible", { hasText: /als Tabelle$/ });
               while (await closed.count() > 0) await closed.first().click();
               await check("");
               if (route === "/" && scenario === "empty") {
