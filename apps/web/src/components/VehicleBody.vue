@@ -66,7 +66,7 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
 
 <template>
   <div :class="['body', { full }]">
-    <PhotoGallery v-if="vehicle" class="photos" :photos="vehicle.photos" :seed="vehicle.id" />
+    <PhotoGallery v-if="vehicle" class="photos" aria-label="Fotos" :photos="vehicle.photos" :seed="vehicle.id" />
 
     <div class="side">
       <section class="sum" aria-label="Preis">
@@ -86,9 +86,13 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
         <p v-if="price !== firstPrice" class="change">
           {{ eur(firstPrice) }} auf {{ eur(price) }}<template v-if="changedAt"> am {{ date(changedAt) }}</template>
         </p>
-        <template v-if="market && scale && comparison">
-          <PriceScale class="strip" :scale="scale" :comparison="comparison" :price="price" :tone="say?.tone ?? null" :ended="ended" ends />
-          <p class="dim">Verglichen mit {{ comparisonSet(comparison, market.activeCount) }}.</p>
+        <template v-if="market">
+          <template v-if="scale && comparison">
+            <PriceScale class="strip" :scale="scale" :comparison="comparison" :price="price" :tone="say?.tone ?? null" :ended="ended" ends />
+            <p class="legend"><i class="sw" />Mittlere Hälfte: {{ eur(comparison.p25) }} bis {{ eur(comparison.p75) }}</p>
+            <p class="dim">Verglichen mit {{ comparisonSet(comparison, market.activeCount) }}.</p>
+          </template>
+          <p v-else class="dim">Noch kein Median: weniger als 5 Fahrzeuge in den letzten 12 Monaten.</p>
           <p v-if="chosenSearch" class="dim chosen">Vergleich mit der gespeicherten Suche „{{ chosenSearch }}“.</p>
           <p v-if="warning" class="over">{{ warning }}</p>
         </template>
@@ -116,8 +120,7 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
               <template v-if="row.endedAt === null && row.price !== null && row.price > price">
                 {{ eur(row.price - price) }} teurer,
               </template>
-              <template v-if="row.endedAt">beendet am {{ date(row.endedAt) }}</template>
-              <template v-else>erfasst am {{ date(row.firstSeenAt) }}</template>
+              erfasst am {{ date(row.firstSeenAt) }}<template v-if="row.endedAt">, beendet am {{ date(row.endedAt) }}</template>
             </span>
             <span class="links">
               <a v-for="(url, i) in row.urls" :key="url" class="link" :href="url" target="_blank" rel="noopener">
@@ -186,7 +189,9 @@ p { margin: 0; }
 .verdict { margin-top: var(--s2); }
 .change { font-size: var(--t2); }
 .strip { margin: var(--s3) 0 var(--s5); }
-.dim, .over { font-size: var(--t1); }
+.legend { font-size: var(--t1); }
+.sw { display: inline-block; width: var(--s5); height: var(--s2); margin-right: var(--s2); border-radius: var(--r); background: var(--band); }
+.dim, p.over { font-size: var(--t1); }
 .chosen { overflow-wrap: anywhere; }
 .data, .where, .facts { display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
 .data { margin-top: var(--s4); font-size: var(--t2); color: var(--ink-2); }

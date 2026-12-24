@@ -337,7 +337,10 @@ async function listRun(browser, width, cookie) {
   await settle();
   const top = await page.evaluate(() => {
     const heading = document.querySelector('[data-focus="list"]');
-    return { focused: document.activeElement === heading, y: heading?.getBoundingClientRect().top ?? -1 };
+    // Beside a pane the list column scrolls by itself, so its top is the start.
+    const column = document.querySelector("main");
+    const start = column !== null && getComputedStyle(column).overflowY === "auto" ? column.getBoundingClientRect().top : 0;
+    return { focused: document.activeElement === heading, y: (heading?.getBoundingClientRect().top ?? -1) - start };
   });
   if (!top.focused || top.y < -1 || top.y > 50) note("pager does not go to the list start", where);
 

@@ -29,5 +29,5 @@ export function verdict(price: number, c: Comparison): Verdict | null {
 export function comparisonSet(c: Comparison, activeCount: number): string {
   return c.basis === COMPARISON.active
     ? `${String(c.n)} aktiven Angeboten dieser Suche`
-    : `${String(c.n)} Angeboten der letzten 12 Monate (${String(activeCount)} aktiv, ${String(Math.max(0, c.n - activeCount))} beendet)`;
+    : `${String(c.n)} Angeboten der letzten 12 Monate (${String(activeCount)} aktiv, ${String(Math.max(0, c.n - activeCount))} beendet), weil weniger als 5 aktiv sind`;
 }

@@ -33,10 +33,11 @@ const maxBand = computed(() => Math.max(1, ...props.report.bands.map((b) => b.co
       </span>
     </p>
 
-    <section class="panel">
+    <!-- Without a history the market block above already says why. -->
+    <section v-if="!gap" class="panel">
       <header class="chart-head">
         <h2>Preisentwicklung</h2>
-        <p v-if="!gap" class="legend">
+        <p class="legend">
           <span><i class="sw ink" />Median</span>
           <span><i class="sw mid" />mittlere Hälfte</span>
           <span><i class="sw soft" />Streubereich</span>
@@ -44,14 +45,11 @@ const maxBand = computed(() => Math.max(1, ...props.report.bands.map((b) => b.co
         </p>
       </header>
 
-      <p v-if="gap" class="faint">{{ gap }}</p>
-      <template v-else>
-        <PriceChart :series="report.series" />
+      <PriceChart :series="report.series" />
         <p class="caveat">
           Beruht auf {{ report.observationCount }} Fahrzeugen, je Fahrzeug und Monat ein Preis. Monate mit weniger als fünf
           Fahrzeugen sind blass hinterlegt und mit einem Ring markiert, weil einzelne Ausreißer sie stark ziehen.
         </p>
-      </template>
     </section>
 
     <div class="two">
@@ -82,11 +80,11 @@ const maxBand = computed(() => Math.max(1, ...props.report.bands.map((b) => b.co
 </template>
 
 <style scoped>
-.mkt { padding: var(--s4) 0; display: grid; gap: var(--s5); }
+.mkt { padding: var(--s4) 0; display: grid; gap: var(--s5); font-size: var(--t2); }
 .facts { margin: 0; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s3); max-width: 90ch; }
 
 .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s4); }
-.chart-head h2 { margin: 0; font-size: var(--t3); font-weight: 600; }
+.chart-head h2 { margin: 0; font: 700 var(--t3)/1.2 var(--serif); }
 .legend { margin: 0; display: flex; gap: var(--s4); flex-wrap: wrap; font-size: var(--t1); color: var(--ink-2); }
 .legend span { display: inline-flex; align-items: center; gap: var(--s2); }
 .sw { width: 16px; height: 8px; border-radius: var(--r); }
@@ -97,7 +95,7 @@ const maxBand = computed(() => Math.max(1, ...props.report.bands.map((b) => b.co
 
 .caveat { font-size: var(--t1); color: var(--ink-2); margin: var(--s3) 0 0; max-width: 62ch; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s5); }
-.panel h2 { margin: 0 0 var(--s4); font-size: var(--t3); font-weight: 600; }
+.panel h2 { margin: 0 0 var(--s3); font: 700 var(--t3)/1.2 var(--serif); }
 .band { display: grid; grid-template-columns: 7rem 1fr 1.75rem; gap: var(--s3); align-items: center; margin-bottom: var(--s2); font-size: var(--t2); }
 .band .r { text-align: right; color: var(--ink-2); }
 .band .bar { height: 15px; border-radius: var(--r); background: var(--sunk); }

@@ -16,7 +16,7 @@ import { useSession } from "../lib/useSession";
 import { useReviewQueue } from "../lib/useReviewQueue";
 import { byChange, changeMark, changeSummary, useLastVisit } from "../lib/useLastVisit";
 import { api } from "../lib/api";
-import type { Source } from "../lib/types";
+import type { Result, Source } from "../lib/types";
 import { sourceState, staleNotice, summarise } from "../lib/sourceState";
 import { restoreFocus, sameItem, showStart } from "../lib/useFocus";
 import { readListQuery, writeListQuery, type Sort } from "../lib/listQuery";
@@ -59,9 +59,12 @@ const SORTERS = {
 
 const visible = computed(() => {
   const rows = onlyBelowMedian.value ? ws.results.value.filter((r) => r.vsMedian !== null && r.vsMedian < 0) : ws.results.value;
-  if (sort.value !== "changes") return [...rows].sort(SORTERS[sort.value]);
   const marked = byChange(since.value);
-  return [...rows].sort((a, b) => marked(a, b) || SORTERS.vsMedian(a, b));
+  const order = sort.value === "changes"
+    ? (a: Result, b: Result): number => marked(a, b) || SORTERS.vsMedian(a, b)
+    : SORTERS[sort.value];
+  // An ended advert cannot be bought: whatever the order, the running ones come first.
+  return [...rows].sort((a, b) => Number(a.delistedAt !== null) - Number(b.delistedAt !== null) || order(a, b));
 });
 
 const changes = computed(() => changeSummary(visible.value, since.value));
@@ -281,11 +284,12 @@ onMounted(async () => {
   ready = true;
   await ws.loadSearches(opened.searchId);
   await loadSources();
+  // Before the list counts as shown: the queue link adds a line to a narrow header, which would move a restored scroll position.
+  if (owner.value) await queue.load();
   await nextTick();
   // Back from a car page: the column scrolls by itself, so the router does not restore it.
   if (left.value !== null && typeof window.history.state?.forward === "string") left.value.scrollTop = listTop();
   listShown();
-  if (owner.value) await queue.load();
 });
 onBeforeRouteLeave(() => keepListTop(left.value?.scrollTop ?? 0));
 onUnmounted(listShown);

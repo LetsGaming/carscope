@@ -85,8 +85,8 @@ const last = computed(() => props.series[props.series.length - 1] ?? null);
         <text v-if="!compact" :x="L - 8" :y="y(v) + 4" text-anchor="end">{{ eur(v) }}</text>
       </g>
 
-      <polygon v-if="series.length > 1" :points="ribbon('p10', 'p90')" fill="var(--ink-2)" opacity=".15" />
-      <polygon v-if="series.length > 1" :points="ribbon('p25', 'p75')" fill="var(--ink-2)" opacity=".35" />
+      <polygon v-if="series.length > 1 && !compact" :points="ribbon('p10', 'p90')" fill="var(--ink-2)" opacity=".15" />
+      <polygon v-if="series.length > 1 && !compact" :points="ribbon('p25', 'p75')" fill="var(--ink-2)" opacity=".35" />
       <path :d="medianPath" fill="none" stroke="var(--ink)" stroke-width="2.25" />
 
       <rect v-for="t in thin" :key="t.month" :x="t.from" :y="T" :width="t.width" :height="H - T - B"

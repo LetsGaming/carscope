@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import { computed, ref, watch } from "vue";
 
 const props = defineProps<{ src: string | null; seed: string; count?: number }>();
 
@@ -13,12 +13,16 @@ const tone = computed(() => {
   for (const ch of props.seed) h = (h * SEED_MULTIPLIER + ch.charCodeAt(0)) % TONE_COUNT;
   return { back: `var(--tone-${h + 1}-back)`, fore: `var(--tone-${h + 1}-fore)` };
 });
+/** A portal takes the photo of an ended advert away; the frame then shows its placeholder. */
+const failed = ref(false);
+watch(() => props.src, () => { failed.value = false; });
+
 const gradientId = computed(() => `g-${props.seed.replace(/[^a-z0-9]/gi, "")}`);
 </script>
 
 <template>
   <div class="frame">
-    <img v-if="src" :src="src" alt="" loading="lazy">
+    <img v-if="src && !failed" :src="src" alt="" loading="lazy" @error="failed = true">
     <svg v-else viewBox="0 0 200 80" preserveAspectRatio="xMidYMid meet" overflow="visible" aria-hidden="true">
       <defs>
         <linearGradient :id="gradientId" x1="0" y1="0" x2="0" y2="1">
