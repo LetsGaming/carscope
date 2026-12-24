@@ -69,5 +69,7 @@ export function staleNotice(
     dated.length === 0 ? null : `ohne neue Daten von ${dated.join(", ")}`,
     never.length === 0 ? null : `ohne Daten von ${never.join(", ")}`,
   ].filter((part) => part !== null);
-  return parts.length === 0 ? null : parts.join("; ");
+  // It stands as a line of its own, so it starts like one.
+  const text = parts.join("; ");
+  return text === "" ? null : text.charAt(0).toUpperCase() + text.slice(1);
 }

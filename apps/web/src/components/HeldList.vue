@@ -31,8 +31,8 @@ const REASON: Readonly<Record<string, string>> = {
 <style scoped>
 .held { list-style: none; margin: 0; padding: var(--s2) 0; display: grid; gap: var(--s2); }
 .held li { flex-wrap: wrap; display: flex; gap: var(--s3); align-items: baseline; font-size: var(--t2); color: var(--ink-2); }
-.reason { font-size: var(--t1); border: 1px solid var(--edge); border-radius: var(--r); padding: 0 var(--s2); color: var(--ink-2); }
+.reason { font-size: var(--t1); color: var(--ink-2); }
 .price { margin-left: auto; color: var(--ink-2); }
 .held a, .held button { display: inline-flex; align-items: center; min-height: var(--target); }
-.held button { color: var(--signal); text-decoration: underline; }
+.held button { color: var(--ink); text-decoration: underline; }
 </style>

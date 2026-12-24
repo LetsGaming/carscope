@@ -1,5 +1,8 @@
 # Redesign audit (baseline)
 
+Superseded on 2026-12-24: the direction chosen from this document is no longer in use.
+The current direction and its rules are in [design.md](design.md).
+
 State of the web app before the redesign. Measured on 2026-12-08 at commit `0d31e8d`.
 
 Surface type: product tool first, public-facing site second. All design tokens are

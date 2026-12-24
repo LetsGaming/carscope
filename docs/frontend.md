@@ -15,13 +15,16 @@ styles/      tokens.
 The test for placement: logic you cannot unit-test without mounting a component
 is in the wrong layer.
 
-- `WorkspaceView.vue` composes the header, the search rail, the filter bar, the
-  market line and the result list, and holds view-only state such as the sort
-  order and the open disclosures.
-- `VehicleView.vue` is the car page; `useVehicle` loads the car, its price
-  history and the market of the saved search in `?suche=`. Without one, or if it
-  no longer exists, it takes the first saved search that lists the car
-  (`comparisonSearch`) and names it under the market line.
+- `WorkspaceView.vue` composes the header with the search rail, the filter bar,
+  the market block, the result list and, from 75rem, the pane with the chosen car.
+  It holds view-only state such as the sort order and the open disclosures.
+- `VehicleBody.vue` shows one car, in the pane and on the car page. `useVehicle`
+  loads the car, its price history and the market of the saved search in
+  `?suche=`. Without one, or if it no longer exists, it takes the first saved
+  search that lists the car (`comparisonSearch`) and names it. In the pane the
+  list hands its own market report in, so the pane and the row judge the car
+  against the same set, also after a filter change.
+- `VehicleView.vue` is the car page: the way back to the list and `VehicleBody`.
 - `useWorkspace` owns searches, criteria, results and the report.
 - `useCollectionProgress` owns the SSE stream, the reconnect attempts and the
   polling fallback.
@@ -29,10 +32,13 @@ is in the wrong layer.
 - `useReviewQueue` owns the proposals that wait for the owner.
 - `useLastVisit` keeps the visit time per saved search for the change marks, the
   change count and the "Änderungen zuerst" sort.
-- `priceScale`, `portalRows`, `sourceState` (also the market line's warning
-  about old portal data) and `criteriaSummary` are pure
-  helpers, as are `listQuery`, `listPage` and `chartData` (what a chart may
-  show and what to say instead); `useWidth` lets a chart draw at its real width.
+- `priceScale`, `portalRows`, `sourceState` (also the warning about old portal
+  data) and `criteriaSummary` are pure helpers, as are `listQuery`, `listPage`,
+  `chartData` (what a chart may show and what to say instead), `verdict` (the
+  sentence about a price: distance to the median in euros and the quarter or half
+  it lies in), `priceChange` (when the car's price last moved) and `carFigures`
+  (the figures of a car with their units). `useWidth` lets a chart draw at its
+  real width, and `useWide` says whether the list has a pane beside it.
 - `useFocus` and `listReady` place the keyboard focus and the scroll position.
 - `errorText.ts` turns an error into the German line on screen.
 - `api.ts` is the only module that calls `fetch`. It sends `x-carscope-request`
@@ -45,24 +51,36 @@ search is saved meant reading exponential polling backoff.
 ## Layout of the two pages
 
 [design.md](design.md) is the source of truth for the look and the budgets. The
-workspace shows, in order: header with the source state, saved searches, filters,
-market line, counts of adverts left out, list. Each row places its car on one
-price scale shared by the list (`PriceStrip`). The car page leads with the price
-and its market position, then one row of adverts per portal, price history,
-photos, data and description.
+header holds the name, the saved searches, the source state with the time of the
+last successful run, and the account links. Under it the list column shows, in
+order: filters, market block, counts of adverts left out, list heading with its
+controls, rows, pager. Each row places its car on one price scale shared by the
+list (`PriceScale`).
 
-Below 34rem the saved searches and the view controls of the list sit behind a
-disclosure that names what is selected. A name without spaces must wrap. A row
-puts photo and price first, then title, data, and place, with "Entfernen" on the
-line of the place.
+From 75rem the list column and the pane sit side by side, and each scrolls by
+itself; the page does not scroll. The title of a row is a link: with a pane it
+leads to the list address with `fahrzeug=<id>`, which chooses the car for the
+pane, and without one it leads to the car page. Nothing intercepts the click.
+`listReady` keeps the scroll position of the list column for the way back from a
+car page, because the router restores only the window.
 
-A visitor reads one sentence under the name that says what the site does. The
-market line, on both pages, names the portals whose data is old (`staleNotice`).
+The pane and the car page lead with the photos, then title, price, the sentence
+about the price, the price change, the scale, the adverts per portal and the
+price history. The car page adds the data table and the seller's text.
+
+Three or more saved searches take a header row of their own, so that none is cut
+off. Below 34rem the saved searches and the view controls of the list sit behind
+a disclosure that names what is selected, the search field is part of the filter
+form, and the monthly chart is in the market details. A name without spaces must
+wrap.
+
+A visitor reads one sentence beside the name that says what the site does. The
+market block and the car name the portals whose data is old (`staleNotice`).
 
 ## List state
 
-Sort, "Nur unter Median", period, page and the open saved search live in the
-address (`listQuery`), so a reload, a shared link and the way back from a car
+Sort, "Nur unter Median", period, page, the open saved search and the car in the
+pane live in the address (`listQuery`), so a reload, a shared link and the way back from a car
 page show the same list. The router restores the scroll position once the rows
 are on screen (`listReady`). Unsaved edits in the filter form are not kept.
 
@@ -159,9 +177,9 @@ an unknown token.
 ## App shell
 
 `index.html` declares an SVG favicon, a 180 px apple-touch-icon and a web
-manifest, all served from `public/` and versioned with the build. The fonts (IBM
-Plex Sans and Sans Condensed) are served from `public/fonts/`; there are no
-third-party style or font requests.
+manifest, all served from `public/` and versioned with the build. The fonts (Source
+Serif 4 and Source Sans 3, one variable file each, with their licence texts) are
+served from `public/fonts/`; there are no third-party style or font requests.
 
 ## Safety and accessibility
 

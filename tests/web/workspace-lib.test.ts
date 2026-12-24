@@ -135,6 +135,7 @@ test("the car page lists one row per portal, the price of the car first", () => 
   assert.deepEqual(rows.map((r) => [r.sourceId, r.price, r.endedAt]),
     [["c", 29_000, null], ["a", 31_000, null], ["b", 20_000, "2026-02-01"]]);
   assert.deepEqual(rows[0]?.urls, ["new", "old"]);
+  assert.equal(rows[0]?.titles.length, 2);
 });
 
 const SINCE = "2026-12-01T00:00:00Z";
@@ -151,4 +152,8 @@ test("the list counts what changed, and says nothing otherwise", () => {
 
 test("changes first puts new cars before changed prices", () => {
   assert.deepEqual([same, repriced, fresh].sort(byChange(SINCE)).map((c) => c.id), ["new", "priced", "same"]);
+});
+
+test("a range from a value to the same value names it once", () => {
+  assert.equal(criteriaSummary({ ...EMPTY_CRITERIA, markets: ["DE"], powerPs: { min: 280, max: 280 } }), "DE, 280 PS");
 });

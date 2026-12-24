@@ -134,11 +134,11 @@ watch(index, () => {
 }
 .strip button {
   flex: 0 0 6.5rem; padding: 0; border-radius: var(--r);
-  overflow: hidden; scroll-snap-align: start; opacity: .55;
+  overflow: hidden; scroll-snap-align: start; opacity: .75;
   transition: opacity .15s ease;
 }
 .strip button:hover { opacity: .85; }
-.strip button[aria-current="true"] { opacity: 1; outline: 2px solid var(--signal); outline-offset: -2px; }
+.strip button[aria-current="true"] { opacity: 1; outline: 2px solid var(--ink); outline-offset: -2px; }
 
 @media (prefers-reduced-motion: reduce) {
   .step, .strip button { transition: none; }

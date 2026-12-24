@@ -19,6 +19,10 @@ export const pct = (v: number): string => (v > 0 ? "+" : "") + PCT.format(v);
 const DATE = new Intl.DateTimeFormat(LOCALE, { day: "2-digit", month: "2-digit", year: "numeric" });
 export const date = (iso: string): string => DATE.format(new Date(iso));
 
+const STAMP = new Intl.DateTimeFormat(LOCALE, { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+/** "23.12., 22:40": day and time without the year, for something recent. */
+export const stamp = (iso: string): string => STAMP.format(new Date(iso));
+
 /** "2026-03" as "03/26". */
 export function monthLabel(month: string): string {
   const [year, number] = month.split("-");

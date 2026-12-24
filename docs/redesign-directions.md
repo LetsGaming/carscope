@@ -1,5 +1,8 @@
 # Redesign directions
 
+Superseded on 2026-12-24: the direction chosen from this document is no longer in use.
+The current direction and its rules are in [design.md](design.md).
+
 Three candidates. One becomes binding and goes into the design document.
 
 Fact that bears on all three: the real Skyline search held 4 live cars and 12 in

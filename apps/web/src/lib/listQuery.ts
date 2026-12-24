@@ -8,19 +8,22 @@ export interface ListState {
   readonly scope: "active" | "all";
   readonly page: number;
   readonly searchId: string | null;
+  /** The car the pane shows. */
+  readonly carId: string | null;
 }
 
 const PAGE = /^[1-9]\d{0,4}$/;
 
 /** The address is typed by anyone: a value it does not know counts as absent. */
 export function readListQuery(query: Readonly<Record<string, unknown>>): ListState {
-  const { sort, unter, zeitraum, seite, suche } = query;
+  const { sort, unter, zeitraum, seite, suche, fahrzeug } = query;
   return {
     sort: SORTS.find((known) => known === sort) ?? "vsMedian",
     belowMedian: unter === "1",
     scope: zeitraum === "alle" ? "all" : "active",
     page: typeof seite === "string" && PAGE.test(seite) ? Number(seite) : 1,
     searchId: typeof suche === "string" && suche !== "" ? suche : null,
+    carId: typeof fahrzeug === "string" && fahrzeug !== "" ? fahrzeug : null,
   };
 }
 
@@ -32,5 +35,6 @@ export function writeListQuery(state: ListState): Record<string, string> {
     ...(state.belowMedian ? { unter: "1" } : {}),
     ...(state.scope === "all" ? { zeitraum: "alle" } : {}),
     ...(state.page === 1 ? {} : { seite: String(state.page) }),
+    ...(state.carId === null ? {} : { fahrzeug: state.carId }),
   };
 }
