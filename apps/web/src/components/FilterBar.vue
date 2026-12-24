@@ -63,7 +63,7 @@ function toggleCountry(code: Market): void {
 </script>
 
 <template>
-  <form class="filters" @submit.prevent="submit">
+  <form :class="['filters', { open }]" @submit.prevent="submit">
     <div class="search">
       <input v-model="criteria.text" data-focus="query" placeholder="Marke, Modell oder Stichwort" aria-label="Marke, Modell oder Stichwort">
       <button class="btn primary" type="submit" :aria-disabled="loading || collecting">
@@ -75,7 +75,7 @@ function toggleCountry(code: Market): void {
       <button type="button" class="link" aria-controls="criteria" :aria-expanded="open" @click="open = !open">
         {{ open ? "Filter schließen" : "Filter ändern" }}
       </button>
-      <span class="dim">{{ summary }}</span>
+      <span class="dim"><span v-if="criteria.text" class="q">{{ criteria.text }}, </span>{{ summary }}</span>
     </p>
 
     <div v-show="open" id="criteria" class="criteria">
@@ -130,26 +130,29 @@ function toggleCountry(code: Market): void {
 </template>
 
 <style scoped>
-.filters { padding: var(--s2) var(--s5) var(--s1); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); }
-.search { display: flex; flex: 1 1 20rem; gap: var(--s3); max-width: 48rem; }
+.filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s4); padding: var(--s3) var(--s5); border-bottom: 1px solid var(--rule); }
+.search { display: flex; flex: 0 1 22rem; gap: var(--s2); }
+input, select { padding: var(--s2) var(--s3); border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg); }
 .search input { flex: 1; min-width: 0; }
-input:not([type="checkbox"]), select {
-  padding: var(--s1) var(--s3); min-height: var(--target);
-  border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg);
-}
-.summary { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s3); }
-.criteria { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s4); padding: var(--s4); background: var(--sunk); }
-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
-legend, .field { font-size: var(--t1); color: var(--ink-2); padding: 0; }
-.field { display: grid; gap: var(--s1); align-content: start; }
-.pair { display: flex; gap: var(--s1); margin-top: var(--s1); }
-.pair input { width: 6.5rem; }
-.countries { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); }
+.summary { display: flex; flex: 1 1 14rem; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s3); margin: 0; font-size: var(--t2); }
+.q { display: none; }
+.criteria { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: var(--s3) var(--s4); padding: var(--s2) 0; }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend, .field { padding: 0; font-size: var(--t1); color: var(--ink-2); }
+.field { display: flex; flex-direction: column; }
+.field select { font-size: var(--t3); color: var(--ink); }
+.pair { display: flex; gap: var(--s2); }
+.pair input, .pair select { flex: 1; min-width: 0; }
+.countries { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
 .countries label { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--target); }
-.countries input { accent-color: var(--signal); }
+.countries input { accent-color: var(--ink); }
 @media (max-width: 34rem) {
-  .filters { padding: var(--s1) var(--s4) 0; }
-  .search { flex-basis: 100%; }
-  .pair input { width: 5.5rem; }
+  .filters { padding: var(--s2) var(--s4); }
+  /* The search field belongs to the form that "Filter ändern" opens, so the list starts sooner. */
+  .search { display: none; }
+  .filters.open .search { display: flex; flex-basis: 100%; }
+  .summary { display: block; }
+  .summary .link { float: right; margin-left: var(--s3); }
+  .q { display: inline; color: var(--ink); }
 }
 </style>

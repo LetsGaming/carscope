@@ -116,27 +116,34 @@ watch(() => props.deletedName, (name) => {
 </template>
 
 <style scoped>
-.searches {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5);
-  padding: var(--s2) var(--s5); border-bottom: 1px solid var(--rule);
-}
-.body { display: contents; }
+/* The basis is the room the tabs need: with less left in the header row, the rail takes a row of its own. */
+.searches { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); flex: 1 1 36rem; min-width: 0; align-self: stretch; }
 .toggle { display: none; }
-ul { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); list-style: none; margin: 0; padding: 0; min-width: 0; }
-li { border-bottom: 2px solid transparent; min-width: 0; }
-li.on { border-bottom-color: var(--signal); font-weight: 600; }
-.pick { display: flex; gap: var(--s2); align-items: baseline; max-width: 100%; padding: var(--s1) 0; text-align: left; }
-.name, .undo { min-width: 0; overflow-wrap: anywhere; }
-.count { color: var(--ink-2); font-weight: 400; }
-.actions { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); align-items: center; margin-left: auto; }
+.body { display: flex; align-items: center; gap: var(--s5); flex: 1; min-width: 0; align-self: stretch; }
+ul { display: flex; flex: 1 1 0; align-self: stretch; gap: var(--s5); margin: 0; padding: 0; list-style: none; min-width: 0; overflow-x: auto; }
+li { display: flex; }
+.pick {
+  display: inline-flex; align-items: center; gap: var(--s2); max-width: 18rem; white-space: nowrap;
+  border-bottom: 3px solid transparent; color: var(--ink-2);
+}
+.pick[aria-current="true"] { border-bottom-color: var(--ink); color: var(--ink); font-weight: 600; }
+.name { overflow: hidden; text-overflow: ellipsis; }
+.count { font-weight: 400; color: var(--ink-2); }
+.actions { display: flex; align-items: center; gap: var(--s1) var(--s4); margin-left: auto; font-size: var(--t2); white-space: nowrap; }
 .actions input { padding: var(--s1) var(--s2); border: 1px solid var(--edge); border-radius: var(--r); background: var(--bg); }
-.sent, .undo { flex-basis: 100%; margin: 0; }
-p { margin: 0; }
+p { margin: 0; font-size: var(--t2); }
+.sent, .undo { flex-basis: 100%; }
+@media (max-width: 74.99rem) {
+  .searches { flex-basis: 100%; order: 4; }
+}
 @media (max-width: 34rem) {
-  .searches { padding: 0 var(--s4); }
-  .toggle { display: inline-block; max-width: 100%; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+  .searches { flex: 1 1 60%; min-width: 0; }
+  .toggle { display: inline-flex; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
   .body { display: none; }
-  .body.open { display: flex; flex-basis: 100%; flex-direction: column; align-items: flex-start; gap: var(--s2); }
-  .actions { margin-left: 0; }
+  .body.open { display: block; flex-basis: 100%; padding-bottom: var(--s2); }
+  ul { display: block; overflow: visible; }
+  .pick { max-width: none; white-space: normal; text-align: left; border-bottom: 0; }
+  .name { overflow: visible; overflow-wrap: anywhere; }
+  .actions { margin: 0; flex-wrap: wrap; white-space: normal; }
 }
 </style>

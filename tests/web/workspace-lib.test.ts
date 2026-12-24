@@ -152,3 +152,7 @@ test("the list counts what changed, and says nothing otherwise", () => {
 test("changes first puts new cars before changed prices", () => {
   assert.deepEqual([same, repriced, fresh].sort(byChange(SINCE)).map((c) => c.id), ["new", "priced", "same"]);
 });
+
+test("a range from a value to the same value names it once", () => {
+  assert.equal(criteriaSummary({ ...EMPTY_CRITERIA, markets: ["DE"], powerPs: { min: 280, max: 280 } }), "DE, 280 PS");
+});

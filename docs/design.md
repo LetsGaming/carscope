@@ -85,7 +85,7 @@ The ink bar on the selected row shows real state. It is the only bar of its kind
 
 ## Layouts
 
-**List**, from 62.5rem: two columns under the header. The left column is `--list`
+**List**, from 75rem: two columns under the header. The left column is `--list`
 wide and scrolls by itself; the right column is the pane and scrolls by itself.
 The left column holds, in this order: filters as one line that opens the form,
 market block (median, scale, legend of the middle half, set and size, monthly
@@ -101,8 +101,8 @@ price, verdict, price change, set and size, scale, data on the left; adverts per
 portal with price, state and link on the right. Then the price history, and a link
 to the car page for the data table and the seller's text.
 
-**Below 62.5rem** there is no pane. A row leads to the car page. The row puts the
-photo beside the text from 34rem, and above the text below 34rem. The market block
+**Below 75rem** there is no pane. A row leads to the car page. The row puts the
+photo beside the text from 30rem, and above the text below 30rem. The market block
 keeps the median, the scale, set and size, and the monthly median in a compact
 form. Period and sort sit behind "Ansicht ändern".
 
@@ -157,7 +157,7 @@ entrance animation, an accent colour, raw colour, size or spacing values outside
 
 | Measure | Ledger | Budget |
 |---|---|---|
-| First car, y at 1440 / 360 | 244 / 378px | 420 / 378px |
+| First car, y at 1440 / 360 | 244 / 378px | 440 / 600px (360 px open, see the plan) |
 | Tab presses to the first car, with skip link | 2 | 2 |
 | JS bundle | 172,361 bytes | 172,361 bytes |
 

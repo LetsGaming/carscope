@@ -34,5 +34,5 @@ const REASON: Readonly<Record<string, string>> = {
 .reason { font-size: var(--t1); border: 1px solid var(--edge); border-radius: var(--r); padding: 0 var(--s2); color: var(--ink-2); }
 .price { margin-left: auto; color: var(--ink-2); }
 .held a, .held button { display: inline-flex; align-items: center; min-height: var(--target); }
-.held button { color: var(--signal); text-decoration: underline; }
+.held button { color: var(--ink); text-decoration: underline; }
 </style>

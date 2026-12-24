@@ -6,7 +6,8 @@ import { useWidth } from "../lib/useWidth";
 import { hasPriceLine } from "../lib/chartData";
 import type { PriceSnapshot } from "../lib/api";
 
-const props = defineProps<{ history: PriceSnapshot[] }>();
+const props = defineProps<{ history: PriceSnapshot[]; portals: Readonly<Record<string, string>> }>();
+const portal = (id: string): string => props.portals[id] ?? id;
 
 const H = 210, L = 80, R = 10, T = 12, B = 28;
 /** Portals differ by dash and by filled or open marker, not by colour. */
@@ -52,7 +53,7 @@ const lines = computed(() => [...new Set(points.value.map((p) => p.sourceId))].m
       ? `M${x(p.observedAt)} ${y(p.baseAmount)}`
       : `L${x(p.observedAt)} ${y(before.baseAmount)} L${x(p.observedAt)} ${y(p.baseAmount)}`;
   }).join(" ");
-  return { sourceId, own, d, dash: DASHES[index % DASHES.length], marker: index % 2 === 0 ? "var(--signal)" : "var(--bg)" };
+  return { sourceId, own, d, dash: DASHES[index % DASHES.length], marker: index % 2 === 0 ? "var(--ink)" : "var(--bg)" };
 }));
 
 const gridLines = computed(() => {
@@ -75,10 +76,10 @@ const gridLines = computed(() => {
           <text :x="L - 8" :y="y(v) + 4" text-anchor="end">{{ eur(v) }}</text>
         </g>
         <g v-for="line in lines" :key="line.sourceId">
-          <path :d="line.d" fill="none" stroke="var(--signal)" stroke-width="2" :stroke-dasharray="line.dash" />
+          <path :d="line.d" fill="none" stroke="var(--ink)" stroke-width="2" :stroke-dasharray="line.dash" />
           <circle v-for="p in line.own" :key="p.observedAt" :cx="x(p.observedAt)" :cy="y(p.baseAmount)"
-                  r="4" :fill="line.marker" stroke="var(--signal)" stroke-width="2">
-            <title>{{ date(p.observedAt) }}, {{ p.sourceId }}: {{ eur(p.baseAmount) }}</title>
+                  r="4" :fill="line.marker" stroke="var(--ink)" stroke-width="2">
+            <title>{{ date(p.observedAt) }}, {{ portal(p.sourceId) }}: {{ eur(p.baseAmount) }}</title>
           </circle>
         </g>
         <text :x="L" :y="H - 6">{{ date(span.first) }}</text>
@@ -87,10 +88,10 @@ const gridLines = computed(() => {
       <p v-if="drawn && lines.length > 1" class="legend">
         <span v-for="line in lines" :key="line.sourceId">
           <svg width="28" height="10" viewBox="0 -1 28 10" aria-hidden="true">
-            <line x1="0" y1="4" x2="28" y2="4" stroke="var(--signal)" stroke-width="2" :stroke-dasharray="line.dash" />
-            <circle cx="14" cy="4" r="3" :fill="line.marker" stroke="var(--signal)" stroke-width="2" />
+            <line x1="0" y1="4" x2="28" y2="4" stroke="var(--ink)" stroke-width="2" :stroke-dasharray="line.dash" />
+            <circle cx="14" cy="4" r="3" :fill="line.marker" stroke="var(--ink)" stroke-width="2" />
           </svg>
-          {{ line.sourceId }}
+          {{ portal(line.sourceId) }}
         </span>
       </p>
       <details class="values" :open="!drawn">
@@ -99,7 +100,7 @@ const gridLines = computed(() => {
           <thead><tr><th scope="col">Datum</th><th scope="col">Portal</th><th scope="col">Preis</th></tr></thead>
           <tbody>
             <tr v-for="p in points" :key="`${p.sourceId} ${p.observedAt}`">
-              <td>{{ date(p.observedAt) }}</td><td>{{ p.sourceId }}</td><td>{{ eur(p.baseAmount) }}</td>
+              <td>{{ date(p.observedAt) }}</td><td>{{ portal(p.sourceId) }}</td><td>{{ eur(p.baseAmount) }}</td>
             </tr>
           </tbody>
         </table>

@@ -53,13 +53,6 @@
   --photo: 13rem;
   --bar: 3.75rem;
   --ended: .5;
-
-  /* Names the components that are not rebuilt yet still use. */
-  --signal: var(--focus);
-  --signal-hover: var(--ink);
-  --on-signal: var(--bg);
-  --ui: var(--sans);
-  --figures: var(--sans);
 }
 
 [data-theme="dark"] {

@@ -4,9 +4,14 @@ import { eur, monthLabel } from "../lib/format";
 import { useWidth } from "../lib/useWidth";
 import type { MonthlyPoint } from "../lib/types";
 
-const props = defineProps<{ series: MonthlyPoint[] }>();
+const props = defineProps<{
+  series: MonthlyPoint[];
+  /** A small chart beside the median: values at both ends in place of an axis, and the cars per month. */
+  compact?: boolean;
+}>();
 
-const H = 260, L = 80, R = 22, T = 12, B = 30;
+const H = props.compact ? 124 : 260, L = props.compact ? 34 : 80, R = props.compact ? 34 : 22;
+const T = props.compact ? 22 : 12, B = props.compact ? 40 : 30;
 const MONTH_LABELS = 5;
 const MONTH_LABEL_ROOM = 72;
 
@@ -64,8 +69,8 @@ const monthTicks = computed(() => {
   return Array.from({ length: count }, (_, k) => {
     const i = Math.round((k / Math.max(1, count - 1)) * (props.series.length - 1));
     const point = props.series[i];
-    return point ? { at: x(i), label: monthLabel(point.month) } : null;
-  }).filter((t): t is { at: number; label: string } => t !== null);
+    return point ? { at: x(i), label: monthLabel(point.month), n: point.n } : null;
+  }).filter((t) => t !== null);
 });
 
 const last = computed(() => props.series[props.series.length - 1] ?? null);
@@ -77,7 +82,7 @@ const last = computed(() => props.series[props.series.length - 1] ?? null);
          :aria-label="`Angebotspreise über ${series.length} Monate, die Werte stehen in der Tabelle darunter`">
       <g v-for="v in gridLines" :key="v">
         <line :x1="L" :y1="y(v)" :x2="width - R" :y2="y(v)" stroke="var(--rule)" />
-        <text :x="L - 8" :y="y(v) + 4" text-anchor="end">{{ eur(v) }}</text>
+        <text v-if="!compact" :x="L - 8" :y="y(v) + 4" text-anchor="end">{{ eur(v) }}</text>
       </g>
 
       <polygon v-if="series.length > 1" :points="ribbon('p10', 'p90')" fill="var(--ink-2)" opacity=".15" />
@@ -93,7 +98,13 @@ const last = computed(() => props.series[props.series.length - 1] ?? null);
         <title>{{ monthLabel(p.month) }}: Median {{ eur(p.p50) }}, {{ p.n }} Fahrzeuge</title>
       </circle>
 
-      <text v-for="t in monthTicks" :key="t.label" :x="t.at" :y="H - 6" text-anchor="middle">{{ t.label }}</text>
+      <text v-for="t in monthTicks" :key="t.label" :x="t.at" :y="compact ? H - 22 : H - 6" text-anchor="middle">{{ t.label }}</text>
+      <template v-if="compact">
+        <text v-for="t in monthTicks" :key="t.label" :x="t.at" :y="H - 6" text-anchor="middle">{{ t.n }} Fzg.</text>
+        <text v-for="(p, i) in [series[0], last]" :key="i" class="value" :x="x(i === 0 ? 0 : series.length - 1)" :y="y(p?.p50 ?? 0) - 10" text-anchor="middle">
+          {{ eur(p?.p50 ?? 0) }}
+        </text>
+      </template>
     </svg>
 
     <details class="values">
@@ -122,4 +133,5 @@ const last = computed(() => props.series[props.series.length - 1] ?? null);
 <style scoped>
 svg { display: block; max-width: 100%; }
 text { font-size: var(--t1); fill: var(--ink-2); }
+.value { fill: var(--ink); font-weight: 600; }
 </style>

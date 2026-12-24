@@ -18,10 +18,14 @@ export function useVehicle(id: string, searchId: string | null) {
   /** Named only where the page chose the search itself. */
   const chosenSearch = ref<string | null>(null);
   const warning = ref<string | null>(null);
+  /** Portal names by source id. */
+  const portals = shallowRef<Readonly<Record<string, string>>>({});
 
   async function loadWarning(): Promise<void> {
     // The page stands without it; the header of the list reports the sources too.
-    warning.value = staleNotice(await api.sources().catch(() => []));
+    const sources = await api.sources().catch(() => []);
+    warning.value = staleNotice(sources);
+    portals.value = Object.fromEntries(sources.map((s) => [s.id, s.label]));
   }
 
   async function loadCar(): Promise<void> {
@@ -57,5 +61,5 @@ export function useVehicle(id: string, searchId: string | null) {
     if (!await loadMarket(holding.id)) marketNote.value = "Die Suche dieses Vergleichs ist nicht mehr vorhanden.";
   });
 
-  return { vehicle, history, market, marketNote, chosenSearch, warning, error };
+  return { vehicle, history, market, marketNote, chosenSearch, warning, portals, error };
 }

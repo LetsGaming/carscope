@@ -54,6 +54,6 @@ ul {
 }
 .name { display: flex; align-items: center; gap: var(--s2); min-height: var(--target); font-size: var(--t2); }
 label.name { cursor: pointer; }
-input { accent-color: var(--signal); }
+input { accent-color: var(--ink); }
 label ~ .state, label ~ .note { padding-left: var(--s5); }
 </style>

@@ -37,7 +37,7 @@ function area({ postalCode, radiusKm }: Criteria): string | null {
 
 function range({ min, max }: Range, unit: string, format = (n: number) => NUMBER.format(n)): string | null {
   const suffix = unit === "" ? "" : ` ${unit}`;
-  if (min !== null && max !== null) return `${format(min)}–${format(max)}${suffix}`;
+  if (min !== null && max !== null) return min === max ? `${format(min)}${suffix}` : `${format(min)}–${format(max)}${suffix}`;
   if (min !== null) return `ab ${format(min)}${suffix}`;
   if (max !== null) return `bis ${format(max)}${suffix}`;
   return null;

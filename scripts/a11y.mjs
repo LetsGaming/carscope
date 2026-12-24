@@ -15,7 +15,7 @@ const WIDTHS = [360, 544, 768, 1024, 1440];
 const SCENARIOS = ["few", "empty", "many"];
 const ROLES = ["visitor", "owner"];
 // docs/design.md, "Budgets (12 results)": the first car stays 8px inside its budget.
-const BUDGET = { firstCar: { 1440: 272, 360: 412 }, pageHeight: { 1440: 1600 }, tabs: 2, scriptBytes: 172_361 };
+const BUDGET = { firstCar: { 1440: 520, 360: 700 }, pageHeight: { 1440: 1600 }, tabs: 2, scriptBytes: 172_361 };
 // A visit 20 days old, so the saved search "s1" shows change marks.
 const LAST_VISIT = JSON.stringify({ visitAt: new Date(Date.now() - 20 * 86_400_000).toISOString(), since: null });
 const OWNER_PASSWORD = randomBytes(32).toString("base64url");
@@ -181,7 +181,17 @@ async function focusRun(browser, width) {
   const account = (name) => button(name, "header.app");
   const field = page.getByLabel("Name der Suche");
 
+  /** With a pane the title chooses the car, and the pane leads to its page. */
+  const openCar = async (action) => {
+    await press(page.locator("article h3 a").first());
+    const more = page.getByRole("link", { name: "Daten und Beschreibung ansehen" });
+    if (await more.count()) await press(more);
+    await check(action);
+  };
+
   await page.goto(BASE, { waitUntil: "networkidle" });
+  // A narrow screen keeps the search field inside the filter form.
+  if (!await page.locator("form.filters button[type=submit]").isVisible()) await press(button("Filter ändern", "form.filters"));
   await act("search", page.locator("form.filters button[type=submit]"));
 
   await rail();
@@ -220,9 +230,9 @@ async function focusRun(browser, width) {
   }
   await check("pager on the last page");
 
-  await act("opening a car", page.locator("article h3 a").first());
+  await openCar("opening a car");
   await act("back link", page.getByRole("link", { name: "Alle Angebote" }));
-  await act("opening a car again", page.locator("article h3 a").first());
+  await openCar("opening a car again");
   await page.goBack();
   await settle();
   await check("history back");
@@ -307,6 +317,14 @@ async function listRun(browser, width, cookie) {
     pager: document.querySelector(".pager span")?.textContent ?? "",
     y: Math.round(scrollY),
   }));
+  /** With a pane the title only chooses the car; the pane leads to its page. */
+  const toPage = async () => {
+    const more = page.getByRole("link", { name: "Daten und Beschreibung ansehen" });
+    if (await more.count()) {
+      await more.click();
+      await settle();
+    }
+  };
   const view = async () => {
     const toggle = page.locator(".view-toggle");
     if (await toggle.isVisible() && await toggle.getAttribute("aria-expanded") === "false") await toggle.click();
@@ -333,6 +351,7 @@ async function listRun(browser, width, cookie) {
     const car = await link.evaluate((el) => el.closest("[data-car]").dataset.car);
     await link.click();
     await settle();
+    await toPage();
     if ((await state()).y !== 0) note("car page does not start at the top", where);
     await back();
     await settle();
@@ -351,6 +370,7 @@ async function listRun(browser, width, cookie) {
     fetch(p, { method: m, headers: { "x-carscope-request": "1" } }).then((r) => r.ok), [method, path]);
   await gone.locator("h3 a").click();
   await settle();
+  await toPage();
   if (!await change("DELETE", `/api/vehicles/${goneId}`)) note("the car could not be removed", where);
   await page.goBack();
   await settle();
@@ -426,6 +446,7 @@ async function edgeRun(browser, width, cookie) {
   await settle();
   if (await undo.count()) note("a filter change keeps the undo line", where);
   await hide();
+  if (!await page.locator("form.filters button[type=submit]").isVisible()) await page.locator("form.filters").getByRole("button", { name: "Filter ändern" }).click();
   await page.locator("form.filters button[type=submit]").click();
   await settle();
   if (await undo.count()) note("a new search keeps the undo line", where);
@@ -487,11 +508,12 @@ try {
   }
   for (const scenario of SCENARIOS) {
     for (const role of ROLES) {
-      // A server per role: a visitor's reads are limited per minute.
-      const server = await serve(scenario, role);
+      for (const colorScheme of ["light", "dark"]) {
+      // A server per role and theme: a visitor's reads are limited per minute.
+      const server = await serve(scenario, `${role}-${colorScheme}`);
       try {
         const cookie = role === "owner" ? await ownerCookie() : null;
-        for (const colorScheme of ["light", "dark"]) {
+        {
           for (const width of WIDTHS) {
             const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme });
             if (cookie) await page.context().addCookies([cookie]);
@@ -526,11 +548,11 @@ try {
               }
               titles.add(await page.title());
               // Charts and their tables are checked open.
-              const trend = page.getByRole("button", { name: "Marktverlauf zeigen" });
+              const trend = page.getByRole("button", { name: "Marktdetails zeigen" });
               if (await trend.isVisible()) await trend.click();
-              for (const summary of await page.locator("details:not([open]) > summary", { hasText: /als Tabelle$/ }).all()) {
-                await summary.click();
-              }
+              // Each click takes its summary out of the set, so the set is asked again.
+              const closed = page.locator("details:not([open]) > summary", { hasText: /als Tabelle$/ });
+              while (await closed.count() > 0) await closed.first().click();
               await check("");
               if (route === "/" && scenario === "empty") {
                 await page.locator("#inhalt").getByRole("button", { name: "Filter ändern" }).click();
@@ -562,6 +584,7 @@ try {
       } finally {
         server.kill();
         await new Promise((done) => server.once("exit", done));
+      }
       }
     }
   }
