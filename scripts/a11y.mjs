@@ -1,6 +1,6 @@
 import { spawn, execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { chromium } from "playwright";
@@ -11,11 +11,11 @@ const shots = process.argv[2] ? resolve(process.argv[2]) : null;
 const work = mkdtempSync(join(tmpdir(), "carscope-a11y-"));
 const PORT = 8400 + Math.floor(Math.random() * 400);
 const BASE = `http://127.0.0.1:${PORT}`;
-const WIDTHS = [360, 544, 1024, 1440];
+const WIDTHS = [360, 544, 768, 1024, 1440];
 const SCENARIOS = ["few", "empty", "many"];
 const ROLES = ["visitor", "owner"];
 // docs/design.md, "Budgets (12 results)": the first car stays 8px inside its budget.
-const BUDGET = { firstCar: { 1440: 272, 360: 412 }, pageHeight: { 1440: 1600 }, tabs: 2 };
+const BUDGET = { firstCar: { 1440: 272, 360: 412 }, pageHeight: { 1440: 1600 }, tabs: 2, scriptBytes: 172_361 };
 // A visit 20 days old, so the saved search "s1" shows change marks.
 const LAST_VISIT = JSON.stringify({ visitAt: new Date(Date.now() - 20 * 86_400_000).toISOString(), since: null });
 const OWNER_PASSWORD = randomBytes(32).toString("base64url");
@@ -447,6 +447,10 @@ async function edgeRun(browser, width, cookie) {
 
 const failures = new Map();
 const note = (finding, where) => failures.set(finding, [...(failures.get(finding) ?? []), where]);
+const assets = join(work, "web", "assets");
+const scriptBytes = readdirSync(assets).filter((f) => f.endsWith(".js")).reduce((sum, f) => sum + statSync(join(assets, f)).size, 0);
+console.log(`script: ${scriptBytes} bytes`);
+if (scriptBytes > BUDGET.scriptBytes) note(`budget script over ${BUDGET.scriptBytes} bytes`, "build");
 const browser = await chromium.launch();
 try {
   for (const scenario of ["twelve", "notices"]) {
