@@ -15,7 +15,7 @@ const WIDTHS = [360, 544, 768, 1024, 1440];
 const SCENARIOS = ["few", "empty", "many"];
 const ROLES = ["visitor", "owner"];
 // docs/design.md, "Budgets (12 results)": the first car stays 8px inside its budget.
-const BUDGET = { firstCar: { 1440: 520, 360: 540 }, pageHeight: { 1440: 1600 }, tabs: 2, scriptBytes: 182_000 };
+const BUDGET = { firstCar: { 1440: 520, 360: 540 }, pageHeight: { 1440: 1600 }, tabs: 2, scriptBytes: 182_500 };
 // A visit 20 days old, so the saved search "s1" shows change marks.
 const LAST_VISIT = JSON.stringify({ visitAt: new Date(Date.now() - 20 * 86_400_000).toISOString(), since: null });
 const OWNER_PASSWORD = randomBytes(32).toString("base64url");

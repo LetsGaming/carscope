@@ -90,12 +90,15 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
         <template v-if="market">
           <template v-if="scale && comparison">
             <PriceScale class="strip" :scale="scale" :comparison="comparison" :price="price" :tone="say?.tone ?? null" :ended="ended" ends />
-            <p class="legend"><i class="sw" />Mittlere Hälfte: {{ eur(comparison.p25) }} bis {{ eur(comparison.p75) }}</p>
-            <p class="dim">Verglichen mit {{ comparisonSet(comparison, market.activeCount) }}.</p>
+            <!-- Beside the list its market block already says both. -->
+            <template v-if="full">
+              <p class="legend"><i class="sw" />Mittlere Hälfte: {{ eur(comparison.p25) }} bis {{ eur(comparison.p75) }}</p>
+              <p class="dim">Verglichen mit {{ comparisonSet(comparison, market.activeCount) }}.</p>
+            </template>
           </template>
           <p v-else class="dim">Noch kein Median: weniger als 5 Fahrzeuge in den letzten 12 Monaten.</p>
           <p v-if="chosenSearch && !report" class="dim chosen">Vergleich mit der gespeicherten Suche „{{ chosenSearch }}“.</p>
-          <p v-if="warning" class="over">{{ warning }}</p>
+          <p v-if="warning && full" class="over">{{ warning }}</p>
         </template>
         <p v-else class="dim">{{ marketNote }}</p>
         <p class="data">
@@ -126,7 +129,7 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
             </span>
             <span class="links">
               <a v-for="(url, i) in row.urls" :key="url" class="link" :href="url" target="_blank" rel="noopener">
-                {{ row.urls.length === 1 ? "Inserat öffnen" : `Inserat ${i + 1} öffnen` }}<span class="sr-only"> bei {{ portal(row.sourceId) }}</span>
+                {{ row.urls.length === 1 ? "Inserat öffnen" : `„${row.titles[i] ?? ""}“ öffnen` }}<span class="sr-only"> bei {{ portal(row.sourceId) }}</span>
               </a>
             </span>
           </li>
@@ -210,7 +213,7 @@ p { margin: 0; }
 .source { font-weight: 600; overflow-wrap: anywhere; }
 .figure { font-weight: 700; text-align: right; }
 .adverts .dim, .links { grid-column: 1 / -1; }
-.links { display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
+.links { display: flex; flex-wrap: wrap; gap: 0 var(--s4); min-width: 0; overflow-wrap: anywhere; }
 .adverts + p { margin-top: var(--s2); }
 .hist, .facts-table, .text { margin-top: var(--s5); padding-top: var(--s5); border-top: 1px solid var(--rule); }
 .facts { margin-bottom: var(--s2); font-size: var(--t2); color: var(--ink-2); }

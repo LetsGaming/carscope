@@ -390,10 +390,10 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
         <!-- Above the list: below a pager nobody reads why a car is missing. -->
         <div v-if="periods.length || held || unknown || excluded" class="left-out">
           <p v-for="p in periods" :key="p.token">
-            „{{ p.token.toUpperCase() }}“ wird als Baujahre {{ p.fromYear }}–{{ p.toYear }} gelesen, auch wenn die Anzeige das Wort nicht nennt.
+            „{{ p.token.toUpperCase() }}“ wird als Baujahre {{ p.fromYear }}–{{ p.toYear }} gelesen, auch wenn das Inserat das Wort nicht nennt.
           </p>
           <p v-if="held > 0">
-            {{ held }} {{ held === 1 ? "Anzeige" : "Anzeigen" }} zurückgehalten (Gesuche, Platzhalterpreise).
+            {{ held }} {{ held === 1 ? "Inserat" : "Inserate" }} zurückgehalten (Gesuche, Platzhalterpreise).
             <button
               v-if="owner" type="button" class="link" data-focus="held" aria-controls="held"
               :aria-expanded="ws.showHeld.value" @click="ws.toggleHeld">
@@ -405,7 +405,7 @@ watch(() => ws.collecting.value, (busy) => { if (!busy) void loadSources(); });
             {{ unknown === 1 ? "1 Angebot fehlt in der Liste, weil es" : `${unknown} Angebote fehlen in der Liste, weil sie` }} einen Filterwert nicht {{ unknown === 1 ? "nennt" : "nennen" }} (Leistung, EZ, km).
           </p>
           <p v-if="excluded > 0">
-            {{ excluded }} gespeicherte {{ excluded === 1 ? "Anzeige passt" : "Anzeigen passen" }} nicht zum Suchtext „{{ ws.criteria.value.text }}“.
+            {{ excluded }} {{ excluded === 1 ? "gespeichertes Inserat passt" : "gespeicherte Inserate passen" }} nicht zum Suchtext „{{ ws.criteria.value.text }}“.
           </p>
         </div>
 

@@ -94,7 +94,7 @@ const age = computed(() => {
           :aria-label="`${title} entfernen`" :aria-describedby="described"
           title="Passt nicht? Aus der Liste entfernen. Bleibt auch nach einer neuen Abfrage entfernt."
           @click="emit('remove', result.id)">
-          Entfernen
+          Aus Liste entfernen
         </button>
       </div>
     </div>

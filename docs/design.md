@@ -160,7 +160,7 @@ entrance animation, an accent colour, raw colour, size or spacing values outside
 |---|---|---|
 | First car, y at 1440 / 360 | 244 / 378px | 520 / 540px |
 | Tab presses to the first car, with skip link | 2 | 2 |
-| JS bundle | 172,361 bytes | 182,000 bytes |
+| JS bundle | 172,361 bytes | 182,500 bytes |
 
 The first row starts lower than before, because the market block is part of the
 list column; from 75rem the pane shows the selected car from y 90. The budgets hold

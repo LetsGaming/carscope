@@ -21,6 +21,7 @@ const search = route.query["suche"];
 <template>
   <div>
     <header class="app">
+      <a href="/" class="name">Fahrzeugmarkt</a>
       <a :href="list ?? '/'" class="link" @click="toList">Alle Angebote</a>
     </header>
 
@@ -31,7 +32,8 @@ const search = route.query["suche"];
 </template>
 
 <style scoped>
-.app { padding: var(--s3) var(--s6); border-bottom: 1px solid var(--ink); }
+.app { display: flex; align-items: baseline; gap: var(--s5); padding: var(--s3) var(--s6); border-bottom: 1px solid var(--ink); }
+.name { font: 700 var(--t4)/1.2 var(--serif); text-decoration: none; }
 .detail { max-width: 80rem; margin: 0 auto; padding: var(--s5) var(--s6) var(--s7); }
 @media (max-width: 34rem) {
   .app, .detail { padding-left: var(--s4); padding-right: var(--s4); }
