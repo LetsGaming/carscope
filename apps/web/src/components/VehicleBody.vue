@@ -34,7 +34,7 @@ watch(title, (name) => { if (name && props.full) document.title = `${name} | Fah
 
 const price = computed(() => vehicle.value?.currentPrice.baseAmount ?? 0);
 const firstPrice = computed(() => vehicle.value?.firstPrice.baseAmount ?? 0);
-const changedAt = computed(() => lastChangeAt(history.value, price.value));
+const changedAt = computed(() => lastChangeAt(history.value));
 const rows = computed(() => portalRows(vehicle.value?.listings ?? []));
 const portal = (id: string): string => portals.value[id] ?? id;
 
@@ -43,8 +43,8 @@ const comparison = computed(() => {
   return c === undefined || c.basis === COMPARISON.none ? null : c;
 });
 const scale = computed(() => (comparison.value === null ? null : priceScale(comparison.value)));
-const say = computed(() => (comparison.value === null ? null : verdict(price.value, comparison.value)));
 const ended = computed(() => vehicle.value !== null && vehicle.value.delistedAt !== null);
+const say = computed(() => (comparison.value === null ? null : verdict(price.value, comparison.value, ended.value)));
 
 const data = computed(() => (vehicle.value === null ? [] : carFigures(vehicle.value)));
 
@@ -77,15 +77,15 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
         <p v-else-if="!vehicle" class="dim state">Lädt …</p>
         <template v-else>
         <p v-if="vehicle.delistedAt" class="notice">
-          Inserat beendet am {{ date(vehicle.delistedAt) }}. Der Preis ist der letzte Angebotspreis, erfasst am
+          Inserat beendet am {{ date(vehicle.delistedAt) }}. Der Preis ist der letzte Angebotspreis, zuletzt gesehen am
           {{ date(vehicle.currentPrice.observedAt) }} bei {{ portal(vehicle.currentPrice.sourceId) }}.
         </p>
         <p class="amount">{{ eur(price) }}</p>
         <p v-if="say" class="verdict">
-          <strong :class="ended ? null : say.tone">{{ ended ? `Zuletzt ${say.distance.replace("Am", "am")}` : say.distance }}</strong>, {{ say.zone }}
+          <strong :class="ended ? null : say.tone">{{ say.distance }}</strong>, {{ say.zone }}
         </p>
         <p v-if="price !== firstPrice" class="change">
-          {{ eur(firstPrice) }} auf {{ eur(price) }}<template v-if="changedAt"> am {{ date(changedAt) }}</template>
+          {{ price < firstPrice ? "Gesenkt" : "Erhöht" }} von {{ eur(firstPrice) }} auf {{ eur(price) }}<template v-if="changedAt">, zuletzt am {{ date(changedAt) }}</template>
         </p>
         <template v-if="market">
           <template v-if="scale && comparison">
@@ -112,8 +112,8 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
         </template>
       </section>
 
-      <section v-if="vehicle" class="ads" :aria-labelledby="`inserate-${id}`">
-        <component :is="full ? 'h2' : 'h3'" :id="`inserate-${id}`" class="sub">Inserate</component>
+      <section v-if="vehicle" class="ads" aria-label="Inserate">
+        <component :is="full ? 'h2' : 'h3'" class="sub">Inserate</component>
         <ul class="adverts">
           <li v-for="row in rows" :key="row.sourceId">
             <span class="source">{{ portal(row.sourceId) }}</span>
@@ -126,7 +126,7 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
             </span>
             <span class="links">
               <a v-for="(url, i) in row.urls" :key="url" class="link" :href="url" target="_blank" rel="noopener">
-                {{ i === 0 ? "Inserat öffnen" : `Inserat ${i + 1} öffnen` }}<span class="sr-only"> bei {{ portal(row.sourceId) }}</span>
+                {{ row.urls.length === 1 ? "Inserat öffnen" : `Inserat ${i + 1} öffnen` }}<span class="sr-only"> bei {{ portal(row.sourceId) }}</span>
               </a>
             </span>
           </li>
@@ -138,8 +138,8 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
       </section>
     </div>
 
-    <section v-if="vehicle" class="hist" :aria-labelledby="`verlauf-${id}`">
-      <component :is="full ? 'h2' : 'h3'" :id="`verlauf-${id}`" class="sub">Preisverlauf</component>
+    <section v-if="vehicle" class="hist" aria-label="Preisverlauf">
+      <component :is="full ? 'h2' : 'h3'" class="sub">Preisverlauf</component>
       <p class="facts">
         <span v-if="watchedSince">beobachtet seit <b>{{ date(watchedSince) }}</b></span>
         <span><b>{{ vehicle.priceChangeCount }}</b> {{ vehicle.priceChangeCount === 1 ? "Preisänderung" : "Preisänderungen" }}</span>
@@ -173,6 +173,7 @@ const page = computed(() => ({ path: `/fahrzeug/${props.id}`, query: props.searc
       <section v-if="vehicle.description" class="text" aria-labelledby="beschreibung">
         <h2 id="beschreibung" class="sub">Beschreibung des Anbieters</h2>
         <p class="description">{{ vehicle.description }}</p>
+        <p class="dim">Der Text kann gekürzt sein.</p>
       </section>
     </template>
   </div>

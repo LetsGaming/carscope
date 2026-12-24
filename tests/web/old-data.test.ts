@@ -20,10 +20,10 @@ test("the market line names the portals whose data is old, and since when", () =
       source("AutoScout24", { ok: at(DAY_MS + 6 * HOUR_MS), failures: 1 }),
       source("Kleinanzeigen", { ok: at(3 * DAY_MS) }),
     ], NOW),
-    "ohne neue Daten von AutoScout24 seit gestern, Kleinanzeigen seit 06.12.",
+    "Ohne neue Daten von AutoScout24 seit gestern, Kleinanzeigen seit 06.12.",
   );
-  assert.equal(staleNotice([source("A", { ok: at(HOUR_MS), failures: 2 })], NOW), "ohne neue Daten von A seit heute");
-  assert.equal(staleNotice([source("A", { ok: null, failures: 2 })], NOW), "ohne Daten von A");
+  assert.equal(staleNotice([source("A", { ok: at(HOUR_MS), failures: 2 })], NOW), "Ohne neue Daten von A seit heute");
+  assert.equal(staleNotice([source("A", { ok: null, failures: 2 })], NOW), "Ohne Daten von A");
 });
 
 test("portals that are current, off or never run are not named", () => {

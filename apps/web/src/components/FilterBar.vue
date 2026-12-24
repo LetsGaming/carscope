@@ -143,6 +143,7 @@ legend, .field { padding: 0; font-size: var(--t1); color: var(--ink-2); }
 .field select { font-size: var(--t3); color: var(--ink); }
 .pair { display: flex; gap: var(--s2); }
 .pair input, .pair select { flex: 1; min-width: 0; }
+.pair select { flex: 2; }
 .countries { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0 var(--s4); }
 .countries label { display: inline-flex; align-items: center; gap: var(--s2); min-height: var(--target); }
 .countries input { accent-color: var(--ink); }

@@ -134,7 +134,7 @@ watch(index, () => {
 }
 .strip button {
   flex: 0 0 6.5rem; padding: 0; border-radius: var(--r);
-  overflow: hidden; scroll-snap-align: start; opacity: .55;
+  overflow: hidden; scroll-snap-align: start; opacity: .75;
   transition: opacity .15s ease;
 }
 .strip button:hover { opacity: .85; }

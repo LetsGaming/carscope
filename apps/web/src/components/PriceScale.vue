@@ -58,7 +58,7 @@ const label = computed(() => [
 
 <style scoped>
 .scale { padding-top: var(--s2); }
-.track { position: relative; height: var(--s2); border-radius: var(--s1); background: var(--sunk); }
+.track { position: relative; height: var(--s2); border: 1px solid var(--rule); border-radius: var(--s1); background: var(--sunk); }
 .track span { position: absolute; }
 .half { top: 0; bottom: 0; background: var(--band); }
 .median { top: calc(var(--s1) * -1); bottom: calc(var(--s1) * -1); width: 2px; transform: translateX(-50%); background: var(--ink); }

@@ -19,7 +19,9 @@ const props = defineProps<{
 const gap = computed(() => historyGap(props.report.series));
 /** The change from the first to the last month in words, so the chart does not have to be read for it. */
 const moved = computed(() => {
-  const first = props.report.series[0], last = props.report.series.at(-1);
+  // A month with too few cars says nothing about a trend.
+  const sound = props.report.series.filter((p) => p.reliable);
+  const first = sound[0], last = sound.at(-1);
   if (first === undefined || last === undefined || first === last) return null;
   const by = last.p50 - first.p50;
   return by === 0 ? "Seit dem ersten Monat unverändert." : `Seit ${monthLabel(first.month)} um ${eur(Math.abs(by))} ${by > 0 ? "gestiegen" : "gefallen"}.`;

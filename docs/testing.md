@@ -56,14 +56,18 @@ visitor or owner; a route that is missing from it fails the test.
 `session.test.ts` covers the login and `submissions.test.ts` the review queue.
 
 `npm run a11y [-- <screenshot-dir>]` is not a CI gate. It builds the web app and
-checks seeded states in a real browser, as visitor and as owner, at four widths
-in both themes: contrast, text and target size, horizontal overflow (also with an
-80-character search name without spaces), landmarks, headings, titles and the
-layout budgets of [design.md](design.md). Each state database carries a
+checks seeded states in a real browser, as visitor and as owner, at five widths
+(360, 544, 768, 1024, 1440) in both themes: contrast, text and target size,
+horizontal overflow (also with an 80-character search name without spaces), a page
+that scrolls beside the list and the pane, landmarks, headings, titles, and the
+layout and script budgets of [design.md](design.md). It also drives every action
+that removes or replaces a control by keyboard and checks that the focus and the
+scroll position survive. It starts one server per role and theme, because a
+visitor's reads are limited per minute. Each state database carries a
 `carscope.offline` file, so no portal is contacted.
 
-`scripts/states.ts <data-dir> empty|few|twelve|many` builds the same states for a
-look by hand. It refuses a directory that already holds a database.
+`scripts/states.ts <data-dir> empty|one|few|twelve|notices|many|thousand` builds
+the same states for a look by hand. It refuses a directory that already holds a database.
 
 On Windows, three data-directory tests in `tests/api/` fail because they rely
 on POSIX file permissions. CI runs on Linux.

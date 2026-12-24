@@ -2,7 +2,7 @@ import { COMPARISON, type Comparison } from "@carscope/core";
 import { eur } from "./format.ts";
 
 export interface Verdict {
-  /** "1.200 € über dem Median", or "Am Median". */
+  /** "1.200 € über dem Median", or "Am Median"; with "Zuletzt" before it for an ended advert. */
   readonly distance: string;
   /** The quarter or half of the set the price lies in. */
   readonly zone: string;
@@ -14,12 +14,14 @@ export interface Verdict {
 const AT_MEDIAN = 0.01;
 
 /** Where a price stands in its comparison set; null where the set is too small for a median. */
-export function verdict(price: number, c: Comparison): Verdict | null {
+export function verdict(price: number, c: Comparison, ended = false): Verdict | null {
   if (c.basis === COMPARISON.none) return null;
   const diff = price - c.p50;
-  const distance = Math.abs(diff) < c.p50 * AT_MEDIAN
+  const now = Math.abs(diff) < c.p50 * AT_MEDIAN
     ? "Am Median"
     : `${eur(Math.abs(diff))} ${diff < 0 ? "unter" : "über"} dem Median`;
+  // An ended advert has no price now, only a last one.
+  const distance = ended ? `Zuletzt ${now.replace("Am", "am")}` : now;
   if (price < c.p25) return { distance, zone: "im günstigsten Viertel", tone: "under" };
   if (price > c.p75) return { distance, zone: "im teuersten Viertel", tone: "over" };
   return { distance, zone: "in der mittleren Hälfte", tone: null };

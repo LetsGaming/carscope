@@ -39,3 +39,8 @@ test("the set names its size and what it holds", () => {
   assert.equal(comparisonSet(set, 4), "13 Angeboten der letzten 12 Monate (4 aktiv, 9 beendet), weil weniger als 5 aktiv sind");
   assert.equal(comparisonSet({ ...set, basis: COMPARISON.active, n: 12 }, 12), "12 aktiven Angeboten dieser Suche");
 });
+
+test("an ended advert states its last distance", () => {
+  assert.equal(plain(verdict(20_000, set, true)?.distance ?? ""), "Zuletzt 16.800 € unter dem Median");
+  assert.equal(verdict(36_800, set, true)?.distance, "Zuletzt am Median");
+});

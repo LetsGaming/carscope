@@ -120,7 +120,9 @@ watch(() => props.deletedName, (name) => {
 .searches { display: flex; flex-wrap: wrap; align-items: center; gap: 0 var(--s5); flex: 1 1 28rem; min-width: 0; align-self: stretch; }
 .toggle { display: none; }
 .body { display: flex; align-items: center; gap: var(--s5); flex: 1; min-width: 0; align-self: stretch; }
-ul { display: flex; flex: 1 1 0; align-self: stretch; gap: var(--s5); margin: 0; padding: 0; list-style: none; min-width: 0; overflow-x: auto; }
+ul { display: flex; flex: 1 1 0; flex-wrap: wrap; align-self: stretch; gap: 0 var(--s5); margin: 0; padding: 0; list-style: none; min-width: 0; }
+/* Three or more searches get a row of their own, so none is cut off. */
+.searches:has(li:nth-child(3)) { flex-basis: 100%; order: 4; }
 li { display: flex; }
 .pick {
   display: inline-flex; align-items: center; gap: var(--s2); max-width: 18rem; white-space: nowrap;
@@ -141,7 +143,7 @@ p { margin: 0; font-size: var(--t2); }
   .toggle { display: inline-flex; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
   .body { display: none; }
   .body.open { display: block; flex-basis: 100%; padding-bottom: var(--s2); }
-  ul { display: block; overflow: visible; }
+  ul { display: block; }
   .pick { max-width: none; white-space: normal; text-align: left; border-bottom: 0; }
   .name { overflow: visible; overflow-wrap: anywhere; }
   .actions { margin: 0; flex-wrap: wrap; white-space: normal; }

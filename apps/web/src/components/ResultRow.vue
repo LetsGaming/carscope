@@ -30,7 +30,7 @@ const priceId = computed(() => `price-${props.result.id}`);
 const placeId = computed(() => `place-${props.result.id}`);
 const described = computed(() => `${priceId.value} ${placeId.value}`);
 const ended = computed(() => props.result.delistedAt !== null);
-const say = computed(() => (props.comparison === null ? null : verdict(props.result.price, props.comparison)));
+const say = computed(() => (props.comparison === null ? null : verdict(props.result.price, props.comparison, ended.value)));
 
 const change = computed(() => {
   const by = props.result.price - props.result.firstPrice;
@@ -71,7 +71,7 @@ const age = computed(() => {
         <p :id="priceId" class="amount">{{ eur(result.price) }}</p>
       </div>
       <p v-if="say" class="verdict">
-        <strong :class="ended ? null : say.tone">{{ ended ? `Zuletzt ${say.distance.replace("Am", "am")}` : say.distance }}</strong>, {{ say.zone }}
+        <strong :class="ended ? null : say.tone">{{ say.distance }}</strong>, {{ say.zone }}
       </p>
       <p class="data">
         <span v-for="d in data" :key="d.lead + d.figure + d.unit">
@@ -120,7 +120,7 @@ const age = computed(() => {
 h3 { margin: 0; font: 700 var(--t4)/1.2 var(--serif); overflow-wrap: anywhere; }
 h3 a { display: inline-block; padding: var(--s1) 0; text-decoration: none; }
 h3 a:hover { text-decoration: underline; }
-.mark { margin-right: var(--s1); font: 600 var(--t2) var(--sans); }
+.mark { display: block; font: 600 var(--t1) var(--sans); }
 p { margin: 0; }
 .amount { font: 700 var(--t5)/1 var(--serif); white-space: nowrap; }
 .verdict { margin-top: var(--s1); font-size: var(--t2); }
